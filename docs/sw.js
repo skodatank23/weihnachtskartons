@@ -1,7 +1,7 @@
 // Offline-Fähigkeit: Die App-Dateien werden auf dem Handy zwischengespeichert.
 // Bei jeder Änderung an den Dateien VERSION hochzählen, damit Handys die neue Fassung holen.
-const VERSION = 'kartons-v2';
-const SHELL = ['./', './index.html', './app.css', './tokens.css', './base.css', './store.js', './app.js',
+const VERSION = 'kartons-v3';
+const SHELL = ['./', './index.html', './app.css', './tokens.css', './base.css', './config.js', './store.js', './app.js',
   './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', e => {

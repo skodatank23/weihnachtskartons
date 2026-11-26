@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Weihnachtskartons</title>
-  <meta name="description" content="Was steckt in welchem Weihnachtskarton? Kartons, Fotos und Suche, gespeichert nur auf dem Handy.">
+  <meta name="description" content="Was steckt in welchem Weihnachtskarton? Kartons, Fotos und Suche, gemeinsam für die Familie.">
   <meta name="theme-color" content="#f3efe6">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
@@ -29,6 +29,7 @@
     <noscript><p class="state">Diese App braucht JavaScript. Bitte im Browser einschalten.</p></noscript>
   </main>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script src="./config.js"></script>
   <script src="./store.js"></script>
   <script src="./app.js"></script>
   <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});</script>

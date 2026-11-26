@@ -16,11 +16,9 @@ async function hydratePhotos(root) {
 }
 new MutationObserver(() => hydratePhotos(app)).observe(app, { childList: true, subtree: true });
 
-let persistAsked = false;
 async function api(path, opts = {}) {
-  const data = await Store.api(path, opts);
-  if (opts.method && opts.method !== 'GET' && !persistAsked) { persistAsked = true; Store.persist().catch(() => {}); }
-  return data;
+  try { return await Store.api(path, opts); }
+  catch (err) { if (err.auth) { location.hash = '#/anmelden'; } throw err; }
 }
 const fmtMB = b => b == null ? 'unbekannt' : (b / 1048576 >= 1000 ? (b / 1073741824).toFixed(1).replace('.', ',') + ' GB' : Math.max(0.1, b / 1048576).toFixed(1).replace('.', ',') + ' MB');
 
@@ -84,34 +82,101 @@ async function viewHome() {
     : `<div class="state"><h2>Noch kein Karton eingetragen</h2><p>Leg deinen ersten Karton mit seiner Nummer an. Danach fotografierst du, was drin ist, oder wählst die Fotos aus der Galerie.</p>
        <a class="btn btn-primary" href="#/karton/neu">Ersten Karton anlegen</a></div>`;
   app.querySelector('#count').textContent = boxes.length ? `${boxes.length} ${boxes.length === 1 ? 'Karton' : 'Kartons'}, ${items} ${items === 1 ? 'Gegenstand' : 'Gegenstände'}` : '';
-  const last = localStorage.getItem('lastBackup');
-  const stale = items > 0 && (!last || Date.now() - Date.parse(last) > 30 * 864e5);
-  app.insertAdjacentHTML('beforeend', `<div class="backup-note${stale ? ' due' : ''}">
-    <p>${stale ? (last ? 'Deine letzte Sicherung ist über einen Monat alt.' : 'Du hast noch keine Sicherung gemacht.') + ' Alles liegt nur auf diesem Handy.' : (last ? `Letzte Sicherung: ${new Date(last).toLocaleDateString('de-DE')}` : 'Alles wird nur auf diesem Handy gespeichert.')}</p>
-    <a class="btn${stale ? ' btn-primary' : ' btn-quiet'}" href="#/sicherung">Sicherung</a></div>`);
+  const local = localStorage.getItem('kartons-migrated') ? null : await Store.localData().catch(() => null);
+  if (local) {
+    app.insertAdjacentHTML('afterbegin', `<div class="backup-note due" style="margin: 0 0 var(--space-lg)">
+      <p>Auf diesem Handy liegen noch ${local.boxes.length} ${local.boxes.length === 1 ? 'Karton' : 'Kartons'} mit ${local.photoCount} ${local.photoCount === 1 ? 'Foto' : 'Fotos'} aus der ersten Fassung. Übertrag sie, damit die ganze Familie sie sieht.</p>
+      <a class="btn btn-primary" href="#/einstellungen">Jetzt übertragen</a></div>`);
+  }
+  app.insertAdjacentHTML('beforeend', `<div class="backup-note">
+    <p>Angemeldet als ${esc(Store.email())}</p>
+    <a class="btn btn-quiet" href="#/einstellungen">Einstellungen</a></div>`);
 }
 
-async function viewBackup() {
-  document.title = 'Sicherung';
+async function viewLogin() {
+  document.title = 'Anmelden';
+  if (!Store.configured) {
+    app.innerHTML = `<div class="state error"><h2>Noch nicht eingerichtet</h2><p>In der Datei config.js fehlen die Adresse und der Schlüssel der Datenbank.</p></div>`;
+    return;
+  }
+  app.innerHTML = `<div class="page-head"><div><h1 class="page-title">Anmelden</h1>
+      <p class="sub">Nur für unsere Familie. Mit deiner E-Mail-Adresse und deinem Passwort.</p></div></div>
+    <form class="form" id="login" novalidate>
+      <label class="field"><span>E-Mail-Adresse</span><input type="email" name="email" autocomplete="username" required inputmode="email"></label>
+      <label class="field"><span>Passwort</span><input type="password" name="password" autocomplete="current-password" required></label>
+      <p class="field-hint" id="login-error" role="alert" hidden></p>
+      <div class="actions"><button class="btn btn-primary" type="submit">Anmelden</button></div>
+    </form>`;
+  const form = app.querySelector('#login');
+  form.elements.email.focus();
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const err = form.querySelector('#login-error'), btn = form.querySelector('[type=submit]');
+    const { email, password } = Object.fromEntries(new FormData(form));
+    if (!email.trim() || !password) { err.hidden = false; err.textContent = 'Bitte E-Mail-Adresse und Passwort eingeben.'; return; }
+    btn.disabled = true; btn.setAttribute('aria-busy', 'true');
+    try {
+      await Store.signIn(email, password); toast('Angemeldet');
+      if (location.hash === '#/' || location.hash === '') { history.replaceState(null, '', '#/'); route(); } else location.hash = '#/';
+    }
+    catch (ex) { err.hidden = false; err.textContent = ex.message; btn.disabled = false; btn.removeAttribute('aria-busy'); }
+  });
+}
+
+async function viewSettings() {
+  document.title = 'Einstellungen';
   app.innerHTML = skeletonList(2);
-  const u = await Store.usage();
+  const local = localStorage.getItem('kartons-migrated') ? null : await Store.localData().catch(() => null);
   const last = localStorage.getItem('lastBackup');
   app.innerHTML = `<a class="back" href="#/">Alle Kartons</a>
-    <div class="page-head"><div><h1 class="page-title">Sicherung</h1>
-      <p class="sub">${u.boxes} Kartons, ${u.items} Gegenstände, ${u.photos} Fotos, belegt ${fmtMB(u.used)}</p></div></div>
+    <div class="page-head"><div><h1 class="page-title">Einstellungen</h1><p class="sub">Angemeldet als ${esc(Store.email())}</p></div>
+      <button class="btn" type="button" id="logout">Abmelden</button></div>
     <div class="form">
-      <p>Alles liegt nur auf diesem Handy. Wenn das Handy kaputtgeht oder du die Browserdaten löschst, ist es weg. Speichere deshalb ab und zu eine Sicherungsdatei, z. B. in Google Drive oder auf den PC.</p>
-      <p class="sub">${last ? `Letzte Sicherung: ${new Date(last).toLocaleString('de-DE')}` : 'Noch keine Sicherung gemacht.'}${u.persisted ? '' : ' Der Browser hat den Speicher noch nicht als dauerhaft markiert. Installier die App auf dem Startbildschirm, dann löscht er nichts von selbst.'}</p>
-      <div class="actions"><button class="btn btn-primary" type="button" id="export">Sicherungsdatei speichern</button></div>
-      <h2 class="section-title">Sicherung einspielen</h2>
-      <p>Zum Beispiel auf einem neuen Handy. <strong>Achtung:</strong> Das ersetzt alles, was jetzt in der App steht.</p>
-      <div class="actions"><label class="btn file-btn">Sicherungsdatei wählen<input type="file" id="import" accept=".kartons,application/octet-stream"></label></div>
+      ${local ? `<h2 class="section-title" style="margin-top: 0">Daten von diesem Handy übertragen</h2>
+        <p>Auf diesem Handy liegen noch <strong>${local.boxes.length} Kartons, ${local.items.length} Gegenstände und ${local.photoCount} Fotos</strong> aus der ersten Fassung der App. Beim Übertragen kommen sie in die gemeinsame Datenbank. Gibt es eine Kartonnummer dort schon, landen die Sachen in diesem Karton.</p>
+        <div class="actions"><button class="btn btn-primary" type="button" id="migrate">Jetzt übertragen</button></div>
+        <div id="migrate-progress"></div>` : ''}
+      <h2 class="section-title"${local ? '' : ' style="margin-top: 0"'}>Sicherungsdatei</h2>
+      <p>Alles liegt online in eurer Familien-Datenbank. Zur Sicherheit kannst du trotzdem ab und zu eine Datei mit allen Kartons und Fotos speichern, z. B. auf dem PC.</p>
+      <p class="sub">${last ? `Letzte Sicherung auf diesem Gerät: ${new Date(last).toLocaleString('de-DE')}` : 'Auf diesem Gerät noch keine Sicherung gemacht.'}</p>
+      <div class="actions"><button class="btn" type="button" id="export">Sicherungsdatei speichern</button>
+        <label class="btn btn-quiet file-btn">Sicherungsdatei einspielen<input type="file" id="import" accept=".kartons,application/octet-stream"></label></div>
       <div id="progress"></div>
     </div>`;
+
+  app.querySelector('#logout').addEventListener('click', async () => { await Store.signOut(); location.hash = '#/anmelden'; });
+
+  const runImport = async (source, progEl, label) => {
+    const prog = app.querySelector(progEl);
+    app.querySelectorAll('button, input').forEach(b => b.disabled = true);
+    prog.innerHTML = `<div class="progress" role="status">${label}: wird vorbereitet …</div>`;
+    const r = await Store.importData(source, (done, total) => { prog.innerHTML = `<div class="progress" role="status">${label}: ${done} von ${total} Gegenständen</div>`; });
+    toast(`Übertragen: ${r.items} Gegenstände, ${r.photos} Fotos`);
+    return r;
+  };
+  const mig = app.querySelector('#migrate');
+  if (mig) mig.addEventListener('click', async () => {
+    try {
+      await runImport(local, '#migrate-progress', 'Übertrage');
+      localStorage.setItem('kartons-migrated', new Date().toISOString());
+      if (confirm('Fertig übertragen. Die alte Kopie auf diesem Handy jetzt löschen? Die Daten sind ja jetzt online.')) await local.clear();
+      location.hash = '#/';
+    } catch (err) { toast(err.message, true); viewSettings(); }
+  });
+  app.querySelector('#import').addEventListener('change', async e => {
+    const f = e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    try {
+      const source = await Store.readBackupFile(f);
+      if (!confirm(`„${f.name}“ mit ${source.boxes.length} Kartons und ${source.items.length} Gegenständen einspielen? Es wird zu dem dazugefügt, was schon da ist.`)) return;
+      await runImport(source, '#progress', 'Spiele ein');
+      location.hash = '#/';
+    } catch (err) { toast(err.message, true); viewSettings(); }
+  });
   app.querySelector('#export').addEventListener('click', async e => {
     const btn = e.currentTarget; btn.disabled = true; btn.setAttribute('aria-busy', 'true'); btn.textContent = 'Wird erstellt …';
     try {
-      const blob = await Store.exportBackup();
+      const blob = await Store.exportBackup((n, total) => { btn.textContent = `Lade Fotos: ${n} von ${total}`; });
       const name = `weihnachtskartons-${new Date().toISOString().slice(0, 10)}.kartons`;
       const file = new File([blob], name, { type: 'application/octet-stream' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -123,19 +188,8 @@ async function viewBackup() {
       }
       localStorage.setItem('lastBackup', new Date().toISOString());
       toast(`Sicherung erstellt (${fmtMB(blob.size)})`);
-      viewBackup();
+      viewSettings();
     } catch (err) { toast(err.message, true); btn.disabled = false; btn.removeAttribute('aria-busy'); btn.textContent = 'Sicherungsdatei speichern'; }
-  });
-  app.querySelector('#import').addEventListener('change', async e => {
-    const f = e.target.files[0]; e.target.value = '';
-    if (!f) return;
-    if (!confirm(`„${f.name}“ einspielen? Alles, was jetzt in der App steht, wird dadurch ersetzt.`)) return;
-    app.querySelector('#progress').innerHTML = '<div class="progress" role="status">Sicherung wird eingespielt …</div>';
-    try {
-      const r = await Store.importBackup(f);
-      toast(`Eingespielt: ${r.boxes} Kartons, ${r.items} Gegenstände, ${r.photos} Fotos`);
-      location.hash = '#/';
-    } catch (err) { app.querySelector('#progress').innerHTML = ''; toast(err.message, true); }
   });
 }
 
@@ -341,17 +395,20 @@ async function route() {
   const [path, query] = hash.split('?');
   const parts = path.split('/').filter(Boolean);
   if (parts[0] !== 'suche' && document.activeElement !== qInput) qInput.value = '';
+  const loggedIn = Store.configured && Store.signedIn();
+  document.getElementById('search-form').hidden = !loggedIn;
   try {
-    if (parts[0] === 'karton' && parts[1] === 'neu') await viewBoxForm(null);
+    if (!loggedIn || parts[0] === 'anmelden') { if (loggedIn) { location.hash = '#/'; return; } await viewLogin(); }
+    else if (parts[0] === 'karton' && parts[1] === 'neu') await viewBoxForm(null);
     else if (parts[0] === 'karton' && parts[2] === 'bearbeiten') await viewBoxForm(parts[1]);
     else if (parts[0] === 'karton' && parts[1]) await viewBox(parts[1]);
     else if (parts[0] === 'ding' && parts[1]) await viewItem(parts[1]);
-    else if (parts[0] === 'sicherung') await viewBackup();
+    else if (parts[0] === 'einstellungen' || parts[0] === 'sicherung') await viewSettings();
     else if (parts[0] === 'suche') {
       const q = new URLSearchParams(query).get('q') || '';
       if (q.trim()) await viewSearch(q.trim()); else { location.hash = '#/'; return; }
     } else { qInput.value = ''; await viewHome(); }
-  } catch (err) { app.innerHTML = errorState(err); }
+  } catch (err) { if (err.auth) { if (parts[0] !== 'anmelden') location.hash = '#/anmelden'; return; } app.innerHTML = errorState(err); }
   if (parts[0] !== 'suche') window.scrollTo(0, 0);
 }
 

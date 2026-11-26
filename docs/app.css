@@ -25,7 +25,7 @@ main { padding-block: var(--space-lg) var(--space-2xl); outline: none; }
 .search input { width: 100%; }
 
 /* ---------- controls ---------- */
-input[type="text"], input[type="search"], input[type="number"], textarea, select {
+input[type="text"], input[type="search"], input[type="number"], input[type="email"], input[type="password"], textarea, select {
   min-height: var(--control-h); padding: var(--space-xs) var(--space-sm);
   background: var(--color-paper); color: var(--color-ink);
   border: var(--rule-hair) solid var(--color-muted); border-radius: var(--radius-card);

@@ -1,68 +1,108 @@
 'use strict';
-// Speicher auf dem Handy (IndexedDB). Bietet dieselben Routen wie früher der Server, nur lokal.
-// Kartons und Gegenstände liegen zusätzlich im Arbeitsspeicher, Fotos werden erst bei Bedarf geladen.
+// Gemeinsamer Speicher für die Familie (Supabase). Ohne Zusatzbibliothek, nur fetch.
+// Bietet dieselben "Routen" wie früher (api('/boxes') usw.), damit die Oberfläche gleich bleibt.
 
 const Store = (() => {
-  const DB_NAME = 'weihnachtskartons';
-  let dbp = null;
-  const mem = { boxes: [], items: [] };
+  const CFG = window.KARTONS_CONFIG || {};
+  const BASE = (CFG.url || '').replace(/\/+$/, '');
+  const KEY = CFG.key || '';
+  const BUCKET = 'photos';
+  const configured = !!(BASE && KEY);
 
-  function open() {
-    if (dbp) return dbp;
-    dbp = new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB_NAME, 1);
-      req.onupgradeneeded = () => {
-        const db = req.result;
-        db.createObjectStore('boxes', { keyPath: 'id' });
-        db.createObjectStore('items', { keyPath: 'id' });
-        db.createObjectStore('photos', { keyPath: 'name' });
-      };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(new Error('Speicher auf dem Handy konnte nicht geöffnet werden.'));
-    }).then(async db => {
-      const [boxes, items] = await Promise.all([all(db, 'boxes'), all(db, 'items')]);
-      mem.boxes = boxes; mem.items = items;
-      return db;
-    });
-    return dbp;
-  }
-  const reqP = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
-  const all = (db, store) => reqP(db.transaction(store).objectStore(store).getAll());
-  async function tx(stores, fn) {
-    const db = await open();
-    return new Promise((resolve, reject) => {
-      const t = db.transaction(stores, 'readwrite');
-      fn(t);
-      t.oncomplete = () => resolve();
-      t.onerror = () => reject(t.error);
-      t.onabort = () => reject(t.error || new Error('Speichern abgebrochen. Ist der Handyspeicher voll?'));
-    });
-  }
-  const put = (store, obj) => tx([store], t => t.objectStore(store).put(obj));
-
-  const uid = () => [...crypto.getRandomValues(new Uint8Array(6))].map(b => b.toString(16).padStart(2, '0')).join('');
-  const now = () => new Date().toISOString();
+  const fail = msg => { throw new Error(msg); };
   const str = (v, max = 500) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
   const qtyOf = v => Math.max(1, Math.min(9999, parseInt(v, 10) || 1));
-  const fail = msg => { throw new Error(msg); };
-  const clone = o => JSON.parse(JSON.stringify(o));
 
-  function boxSummary(b) {
-    const items = mem.items.filter(i => i.boxId === b.id);
-    const cover = items.find(i => i.photos.length);
-    return { ...clone(b), itemCount: items.length, cover: cover ? cover.photos[0] : null,
-      preview: items.slice(0, 4).map(i => i.name).filter(Boolean) };
+  // ---------- Anmeldung ----------
+  const SESSION_KEY = 'kartons-session';
+  let session = null;
+  try { session = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch { session = null; }
+  const saveSession = s => { session = s; s ? localStorage.setItem(SESSION_KEY, JSON.stringify(s)) : localStorage.removeItem(SESSION_KEY); };
+  const fromAuth = d => ({ access: d.access_token, refresh: d.refresh_token, expiresAt: Date.now() + (d.expires_in || 3600) * 1000, email: d.user?.email || '' });
+
+  async function authCall(grant, body) {
+    let res;
+    try {
+      res = await fetch(`${BASE}/auth/v1/token?grant_type=${grant}`, {
+        method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    } catch { fail('Keine Internetverbindung.'); }
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      if (grant === 'password') fail(res.status === 400 ? 'E-Mail oder Passwort stimmt nicht.' : 'Anmeldung fehlgeschlagen.');
+      fail('Bitte neu anmelden.');
+    }
+    return fromAuth(d);
+  }
+  async function signIn(email, password) { saveSession(await authCall('password', { email: email.trim(), password })); }
+  async function signOut() {
+    if (session) fetch(`${BASE}/auth/v1/logout`, { method: 'POST', headers: { apikey: KEY, Authorization: `Bearer ${session.access}` } }).catch(() => {});
+    saveSession(null); cache = null;
+  }
+  let refreshing = null;
+  async function token() {
+    if (!session) throw Object.assign(new Error('Bitte anmelden.'), { auth: true });
+    if (Date.now() < session.expiresAt - 60000) return session.access;
+    refreshing = refreshing || authCall('refresh_token', { refresh_token: session.refresh })
+      .then(s => { saveSession({ ...s, email: s.email || session.email }); return s; })
+      .catch(err => { if (navigator.onLine) saveSession(null); throw Object.assign(err, { auth: !session }); })
+      .finally(() => { refreshing = null; });
+    return (await refreshing).access;
+  }
+
+  // ---------- HTTP ----------
+  async function http(path, { method = 'GET', body, headers = {}, raw = false } = {}) {
+    const h = { apikey: KEY, Authorization: `Bearer ${await token()}`, ...headers };
+    if (body !== undefined && !(body instanceof Blob)) { h['Content-Type'] = 'application/json'; body = JSON.stringify(body); }
+    let res;
+    try { res = await fetch(BASE + path, { method, headers: h, body }); }
+    catch { fail('Keine Internetverbindung. Die Kartons liegen online, dafür braucht das Handy Netz.'); }
+    if (res.status === 401) { saveSession(null); throw Object.assign(new Error('Bitte neu anmelden.'), { auth: true }); }
+    if (raw) { if (!res.ok) fail(`Fehler ${res.status}`); return res; }
+    const text = await res.text();
+    const data = text ? JSON.parse(text) : null;
+    if (!res.ok) {
+      if (data && data.code === '23505') fail('DUPLICATE');
+      if (res.status === 403 || (data && /row-level security/i.test(data.message || ''))) fail('Kein Zugriff. Ist deine E-Mail-Adresse in der Familienliste eingetragen?');
+      fail((data && (data.message || data.error)) || `Fehler ${res.status}`);
+    }
+    return data;
+  }
+  const rest = (path, opts) => http('/rest/v1/' + path, opts);
+
+  // ---------- Daten laden (alles auf einmal; für Hunderte Kartons klein genug) ----------
+  let cache = null;            // { boxes, items, at }
+  const toBox = r => ({ id: r.id, number: r.number, title: r.title, location: r.location, note: r.note, createdAt: r.created_at });
+  const toItem = r => ({ id: r.id, boxId: r.box_id, name: r.name, note: r.note, qty: r.qty, photos: r.photos || [], createdAt: r.created_at });
+  async function fetchAll(table) {
+    const out = [];
+    for (let from = 0; ; from += 1000) {
+      const page = await rest(`${table}?select=*&order=created_at.asc,id.asc&offset=${from}&limit=1000`);
+      out.push(...page);
+      if (page.length < 1000) return out;
+    }
+  }
+  async function load(force) {
+    if (!force && cache && Date.now() - cache.at < 3000) return cache;
+    const [boxes, items] = await Promise.all([fetchAll('boxes'), fetchAll('items')]);
+    cache = { boxes: boxes.map(toBox), items: items.map(toItem), at: Date.now() };
+    return cache;
+  }
+  const touch = () => { if (cache) cache.at = 0; };
+
+  function boxSummary(b, items) {
+    const own = items.filter(i => i.boxId === b.id);
+    const cover = own.find(i => i.photos.length);
+    return { ...b, itemCount: own.length, cover: cover ? cover.photos[0] : null, preview: own.slice(0, 4).map(i => i.name).filter(Boolean) };
   }
   function sortBoxes(a, b) {
     const na = parseFloat(a.number), nb = parseFloat(b.number);
     if (!isNaN(na) && !isNaN(nb) && na !== nb) return na - nb;
     return String(a.number).localeCompare(String(b.number), 'de', { numeric: true });
   }
-  const findBox = id => mem.boxes.find(b => b.id === id) || fail('Karton nicht gefunden.');
-  const findItem = id => mem.items.find(i => i.id === id) || fail('Gegenstand nicht gefunden.');
-  const numberTaken = (number, exceptId) => mem.boxes.some(x => x.id !== exceptId && x.number.toLowerCase() === number.toLowerCase());
 
   // ---------- Fotos ----------
+  // Ein Foto heißt "itemId/zufall"; gespeichert als "<name>.jpg" (groß) und "<name>_t.jpg" (Vorschau).
+  const fileOf = (name, size) => `${name}${size === 'full' ? '.jpg' : '_t.jpg'}`;
   async function makeThumb(blob) {
     const bmp = await createImageBitmap(blob);
     const s = Math.min(1, 480 / Math.max(bmp.width, bmp.height));
@@ -71,174 +111,233 @@ const Store = (() => {
     c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
     return new Promise(r => c.toBlob(r, 'image/jpeg', 0.8));
   }
-  const urlCache = new Map();
-  async function photoURL(name, size = 'thumb') {
-    const key = name + '|' + size;
-    if (urlCache.has(key)) return urlCache.get(key);
-    const db = await open();
-    const rec = await reqP(db.transaction('photos').objectStore('photos').get(name));
-    if (!rec) return '';
-    const url = URL.createObjectURL(size === 'full' ? rec.full : (rec.thumb || rec.full));
-    urlCache.set(key, url);
-    return url;
+  const upload = (path, blob) => http(`/storage/v1/object/${BUCKET}/${path}`, { method: 'POST', body: blob, headers: { 'Content-Type': 'image/jpeg', 'x-upsert': 'true' } });
+  const removeFiles = paths => paths.length ? http(`/storage/v1/object/${BUCKET}`, { method: 'DELETE', body: { prefixes: paths } }) : null;
+  const filesOfItems = items => items.flatMap(i => i.photos.flatMap(n => [fileOf(n, 'full'), fileOf(n, 'thumb')]));
+
+  // Signierte Links (1 Stunde gültig), gesammelt in einem Aufruf je Bildschirm
+  const urlCache = new Map();      // path -> { url, until }
+  let queue = new Map();           // path -> [resolve]
+  let queued = false;
+  function photoURL(name, size = 'thumb') {
+    const path = fileOf(name, size);
+    const hit = urlCache.get(path);
+    if (hit && hit.until > Date.now()) return Promise.resolve(hit.url);
+    return new Promise(resolve => {
+      if (!queue.has(path)) queue.set(path, []);
+      queue.get(path).push(resolve);
+      if (!queued) { queued = true; setTimeout(flushSign, 0); }
+    });
   }
-  function forgetPhoto(name) {
-    for (const s of ['thumb', 'full']) { const k = name + '|' + s; if (urlCache.has(k)) { URL.revokeObjectURL(urlCache.get(k)); urlCache.delete(k); } }
+  async function flushSign() {
+    const batch = queue; queue = new Map(); queued = false;
+    const paths = [...batch.keys()];
+    try {
+      const res = await http(`/storage/v1/object/sign/${BUCKET}`, { method: 'POST', body: { expiresIn: 3600, paths } });
+      for (const r of res) {
+        const url = r.signedURL ? `${BASE}/storage/v1${r.signedURL}` : '';
+        if (url) urlCache.set(r.path, { url, until: Date.now() + 50 * 60000 });
+        (batch.get(r.path) || []).forEach(fn => fn(url));
+        batch.delete(r.path);
+      }
+    } catch { /* Bilder bleiben leer */ }
+    for (const fns of batch.values()) fns.forEach(fn => fn(''));
   }
 
-  // ---------- Routen (wie die frühere Server-API) ----------
+  // ---------- Routen ----------
   async function api(path, opts = {}) {
-    await open();
     const m = opts.method || 'GET', body = opts.json || {};
     const [p, query] = path.split('?');
     const parts = p.split('/').filter(Boolean);
+    const dupMsg = n => `Karton ${n} gibt es schon.`;
 
     if (parts[0] === 'boxes' && parts.length === 1) {
-      if (m === 'GET') return mem.boxes.slice().sort(sortBoxes).map(boxSummary);
+      if (m === 'GET') { const { boxes, items } = await load(true); return boxes.slice().sort(sortBoxes).map(b => boxSummary(b, items)); }
       if (m === 'POST') {
         const number = str(body.number, 20) || fail('Bitte eine Kartonnummer angeben.');
-        if (numberTaken(number)) fail(`Karton ${number} gibt es schon.`);
-        const box = { id: uid(), number, title: str(body.title, 120), location: str(body.location, 120), note: str(body.note, 2000), createdAt: now() };
-        await put('boxes', box); mem.boxes.push(box);
-        return boxSummary(box);
+        let row;
+        try { [row] = await rest('boxes', { method: 'POST', headers: { Prefer: 'return=representation' },
+          body: { number, title: str(body.title, 120), location: str(body.location, 120), note: str(body.note, 2000) } }); }
+        catch (e) { if (e.message === 'DUPLICATE') fail(dupMsg(number)); throw e; }
+        touch(); return { ...toBox(row), itemCount: 0, cover: null, preview: [] };
       }
     }
     if (parts[0] === 'boxes' && parts.length === 2) {
-      const box = findBox(parts[1]);
+      const { boxes, items } = await load(m === 'GET');
+      const box = boxes.find(b => b.id === parts[1]) || fail('Karton nicht gefunden. Vielleicht hat ihn jemand gelöscht.');
       if (m === 'GET') {
-        const items = mem.items.filter(i => i.boxId === box.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-        return { ...boxSummary(box), items: clone(items) };
+        return { ...boxSummary(box, items), items: items.filter(i => i.boxId === box.id) };
       }
       if (m === 'PUT') {
-        const next = { ...box };
-        if (body.number !== undefined) {
-          next.number = str(body.number, 20) || fail('Bitte eine Kartonnummer angeben.');
-          if (numberTaken(next.number, box.id)) fail(`Karton ${next.number} gibt es schon.`);
-        }
-        for (const k of ['title', 'location']) if (body[k] !== undefined) next[k] = str(body[k], 120);
-        if (body.note !== undefined) next.note = str(body.note, 2000);
-        await put('boxes', next); Object.assign(box, next);
-        return boxSummary(box);
+        const patch = {};
+        if (body.number !== undefined) patch.number = str(body.number, 20) || fail('Bitte eine Kartonnummer angeben.');
+        for (const k of ['title', 'location']) if (body[k] !== undefined) patch[k] = str(body[k], 120);
+        if (body.note !== undefined) patch.note = str(body.note, 2000);
+        let row;
+        try { [row] = await rest(`boxes?id=eq.${box.id}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: patch }); }
+        catch (e) { if (e.message === 'DUPLICATE') fail(dupMsg(patch.number)); throw e; }
+        touch(); return boxSummary(toBox(row), items);
       }
       if (m === 'DELETE') {
-        const items = mem.items.filter(i => i.boxId === box.id);
-        await tx(['boxes', 'items', 'photos'], t => {
-          t.objectStore('boxes').delete(box.id);
-          for (const it of items) { t.objectStore('items').delete(it.id); it.photos.forEach(n => t.objectStore('photos').delete(n)); }
-        });
-        items.forEach(it => it.photos.forEach(forgetPhoto));
-        mem.items = mem.items.filter(i => i.boxId !== box.id);
-        mem.boxes = mem.boxes.filter(b => b.id !== box.id);
-        return { ok: true };
+        await removeFiles(filesOfItems(items.filter(i => i.boxId === box.id)));
+        await rest(`boxes?id=eq.${box.id}`, { method: 'DELETE' });   // Gegenstände werden mitgelöscht
+        touch(); return { ok: true };
       }
     }
     if (parts[0] === 'items' && parts.length === 1 && m === 'POST') {
-      findBox(body.boxId);
-      const item = { id: uid(), boxId: body.boxId, name: str(body.name, 200), note: str(body.note, 2000), qty: qtyOf(body.qty), photos: [], createdAt: now() };
-      await put('items', item); mem.items.push(item);
-      return clone(item);
+      const [row] = await rest('items', { method: 'POST', headers: { Prefer: 'return=representation' },
+        body: { id: body.id || crypto.randomUUID(), box_id: body.boxId, name: str(body.name, 200), note: str(body.note, 2000), qty: qtyOf(body.qty) } });
+      touch(); return toItem(row);
     }
     if (parts[0] === 'items' && parts.length >= 2) {
-      const item = findItem(parts[1]);
+      const id = parts[1];
+      const getRow = async () => { const [r] = await rest(`items?id=eq.${id}&select=*`); return r ? toItem(r) : fail('Gegenstand nicht gefunden. Vielleicht hat ihn jemand gelöscht.'); };
       if (parts.length === 2) {
-        if (m === 'GET') return { ...clone(item), box: clone(findBox(item.boxId)) };
+        if (m === 'GET') {
+          const item = await getRow();
+          const [b] = await rest(`boxes?id=eq.${item.boxId}&select=*`);
+          return { ...item, box: b ? toBox(b) : null };
+        }
         if (m === 'PUT') {
-          const next = { ...item, photos: item.photos.slice() };
-          if (body.name !== undefined) next.name = str(body.name, 200);
-          if (body.note !== undefined) next.note = str(body.note, 2000);
-          if (body.qty !== undefined) next.qty = qtyOf(body.qty);
-          if (body.boxId !== undefined) { findBox(body.boxId); next.boxId = body.boxId; }
-          await put('items', next); Object.assign(item, next);
-          return clone(item);
+          const patch = {};
+          if (body.name !== undefined) patch.name = str(body.name, 200);
+          if (body.note !== undefined) patch.note = str(body.note, 2000);
+          if (body.qty !== undefined) patch.qty = qtyOf(body.qty);
+          if (body.boxId !== undefined) patch.box_id = body.boxId;
+          const [row] = await rest(`items?id=eq.${id}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: patch });
+          touch(); return toItem(row);
         }
         if (m === 'DELETE') {
-          await tx(['items', 'photos'], t => { t.objectStore('items').delete(item.id); item.photos.forEach(n => t.objectStore('photos').delete(n)); });
-          item.photos.forEach(forgetPhoto);
-          mem.items = mem.items.filter(i => i.id !== item.id);
-          return { ok: true };
+          const item = await getRow();
+          await removeFiles(filesOfItems([item]));
+          await rest(`items?id=eq.${id}`, { method: 'DELETE' });
+          touch(); return { ok: true };
         }
       }
       if (parts[2] === 'photos' && parts.length === 3 && m === 'POST') {
         const full = opts.blob || fail('Kein Bild.');
-        const thumb = await makeThumb(full);
-        const name = `${item.id}-${uid()}.jpg`;
-        const next = { ...item, photos: [...item.photos, name] };
-        await tx(['items', 'photos'], t => { t.objectStore('photos').put({ name, full, thumb }); t.objectStore('items').put(next); });
-        Object.assign(item, next);
-        return clone(item);
+        const thumb = opts.thumb || await makeThumb(full);
+        const name = `${id}/${crypto.randomUUID()}`;
+        await upload(fileOf(name, 'full'), full);
+        await upload(fileOf(name, 'thumb'), thumb);
+        const item = await getRow();   // aktuell lesen, falls jemand anderes gleichzeitig ein Foto ergänzt
+        const [row] = await rest(`items?id=eq.${id}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: { photos: [...item.photos, name] } });
+        touch(); return toItem(row);
       }
       if (parts[2] === 'photos' && parts.length === 4 && m === 'DELETE') {
         const name = decodeURIComponent(parts[3]);
-        if (!item.photos.includes(name)) fail('Foto nicht gefunden.');
-        const next = { ...item, photos: item.photos.filter(n => n !== name) };
-        await tx(['items', 'photos'], t => { t.objectStore('photos').delete(name); t.objectStore('items').put(next); });
-        forgetPhoto(name); Object.assign(item, next);
-        return clone(item);
+        const item = await getRow();
+        await removeFiles([fileOf(name, 'full'), fileOf(name, 'thumb')]);
+        const [row] = await rest(`items?id=eq.${id}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: { photos: item.photos.filter(n => n !== name) } });
+        touch(); return toItem(row);
       }
     }
     if (parts[0] === 'search') {
       const q = (new URLSearchParams(query).get('q') || '').trim().toLowerCase();
       if (!q) return { items: [], boxes: [] };
+      const { boxes, items } = await load(true);
       const words = q.split(/\s+/);
       const hit = text => words.every(w => text.toLowerCase().includes(w));
-      const boxById = Object.fromEntries(mem.boxes.map(b => [b.id, b]));
-      const items = mem.items.filter(i => hit(`${i.name} ${i.note}`)).map(i => ({ ...clone(i), box: clone(boxById[i.boxId]) })).slice(0, 200);
-      const boxes = mem.boxes.filter(b => hit(`${b.number} ${b.title} ${b.location} ${b.note}`)).sort(sortBoxes).map(boxSummary);
-      return { items, boxes };
+      const boxById = Object.fromEntries(boxes.map(b => [b.id, b]));
+      return {
+        items: items.filter(i => hit(`${i.name} ${i.note}`)).map(i => ({ ...i, box: boxById[i.boxId] })).slice(0, 200),
+        boxes: boxes.filter(b => hit(`${b.number} ${b.title} ${b.location} ${b.note}`)).sort(sortBoxes).map(b => boxSummary(b, items)),
+      };
     }
     fail('Unbekannte Anfrage.');
   }
 
-  // ---------- Sicherung: eine Datei mit allen Daten und Fotos ----------
-  // Aufbau: "KARTONS1" | 8 Ziffern Länge | JSON (Kartons, Gegenstände, Foto-Liste mit Größen) | Fotos hintereinander
+  // ---------- Übernehmen: Daten in die Familien-Datenbank einspielen ----------
+  // source = { boxes, items, getPhoto(name) -> { full, thumb } }. Kartons mit gleicher Nummer werden zusammengeführt.
+  async function importData(source, onProgress) {
+    const { boxes: existing } = await load(true);
+    const byNumber = new Map(existing.map(b => [b.number.toLowerCase(), b.id]));
+    const boxMap = new Map();
+    for (const b of source.boxes) {
+      let id = byNumber.get(b.number.toLowerCase());
+      if (!id) {
+        const created = await api('/boxes', { method: 'POST', json: b });
+        id = created.id; byNumber.set(b.number.toLowerCase(), id);
+      }
+      boxMap.set(b.id, id);
+    }
+    const total = source.items.length; let done = 0, photos = 0;
+    for (const it of source.items) {
+      const boxId = boxMap.get(it.boxId);
+      if (!boxId) { done++; continue; }
+      const created = await api('/items', { method: 'POST', json: { boxId, name: it.name, note: it.note, qty: it.qty } });
+      for (const n of it.photos) {
+        const ph = await source.getPhoto(n);
+        if (ph && ph.full) { await api(`/items/${created.id}/photos`, { method: 'POST', blob: ph.full, thumb: ph.thumb || undefined }); photos++; }
+      }
+      done++; onProgress && onProgress(done, total);
+    }
+    touch();
+    return { boxes: source.boxes.length, items: total, photos };
+  }
+
+  // ---------- Sicherungsdatei (dasselbe Format wie die Handy-Fassung) ----------
   const MAGIC = 'KARTONS1';
   async function exportBackup(onProgress) {
-    const db = await open();
-    const photos = await all(db, 'photos');
-    const index = []; const blobs = [];
-    for (const p of photos) {
-      index.push({ name: p.name, full: p.full.size, thumb: p.thumb ? p.thumb.size : 0 });
-      blobs.push(p.full); if (p.thumb) blobs.push(p.thumb);
+    const { boxes, items } = await load(true);
+    const index = [], blobs = [];
+    const names = items.flatMap(i => i.photos);
+    let n = 0;
+    for (const name of names) {
+      const get = async size => { const url = await photoURL(name, size); if (!url) return null; const r = await fetch(url); return r.ok ? r.blob() : null; };
+      const full = await get('full');
+      if (!full) continue;
+      const thumb = await get('thumb');
+      index.push({ name, full: full.size, thumb: thumb ? thumb.size : 0 });
+      blobs.push(full); if (thumb) blobs.push(thumb);
+      onProgress && onProgress(++n, names.length);
     }
-    onProgress && onProgress(photos.length);
-    const meta = new TextEncoder().encode(JSON.stringify({ version: 1, exportedAt: now(), boxes: mem.boxes, items: mem.items, photos: index }));
-    const len = String(meta.length).padStart(8, '0');
-    return new Blob([MAGIC, len, meta, ...blobs], { type: 'application/octet-stream' });
+    const meta = new TextEncoder().encode(JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), boxes, items, photos: index }));
+    return new Blob([MAGIC, String(meta.length).padStart(8, '0'), meta, ...blobs], { type: 'application/octet-stream' });
   }
-  async function importBackup(file) {
+  async function readBackupFile(file) {
     const head = await file.slice(0, 16).text();
     if (head.slice(0, 8) !== MAGIC) fail('Das ist keine Sicherungsdatei dieser App.');
     const len = parseInt(head.slice(8, 16), 10);
     const meta = JSON.parse(await file.slice(16, 16 + len).text());
-    let off = 16 + len;
-    // Bestehende Daten ersetzen
-    await tx(['boxes', 'items', 'photos'], t => { ['boxes', 'items', 'photos'].forEach(s => t.objectStore(s).clear()); });
-    for (const k of urlCache.keys()) URL.revokeObjectURL(urlCache.get(k));
-    urlCache.clear();
-    await tx(['boxes', 'items'], t => { meta.boxes.forEach(b => t.objectStore('boxes').put(b)); meta.items.forEach(i => t.objectStore('items').put(i)); });
-    for (const p of meta.photos) {
-      const full = file.slice(off, off + p.full, 'image/jpeg'); off += p.full;
-      const thumb = p.thumb ? file.slice(off, off + p.thumb, 'image/jpeg') : null; off += p.thumb;
-      // Blob-Ausschnitte einer Datei in echte Blobs kopieren, damit sie unabhängig von der Datei gespeichert werden
-      const rec = { name: p.name, full: new Blob([await full.arrayBuffer()], { type: 'image/jpeg' }),
-        thumb: thumb ? new Blob([await thumb.arrayBuffer()], { type: 'image/jpeg' }) : null };
-      await put('photos', rec);
-    }
-    mem.boxes = meta.boxes; mem.items = meta.items;
-    return { boxes: meta.boxes.length, items: meta.items.length, photos: meta.photos.length };
+    const where = new Map(); let off = 16 + len;
+    for (const p of meta.photos) { where.set(p.name, { off, full: p.full, thumb: p.thumb }); off += p.full + p.thumb; }
+    return {
+      boxes: meta.boxes, items: meta.items,
+      getPhoto: async name => {
+        const w = where.get(name); if (!w) return null;
+        return { full: new Blob([await file.slice(w.off, w.off + w.full).arrayBuffer()], { type: 'image/jpeg' }),
+          thumb: w.thumb ? new Blob([await file.slice(w.off + w.full, w.off + w.full + w.thumb).arrayBuffer()], { type: 'image/jpeg' }) : null };
+      },
+    };
   }
 
-  async function usage() {
-    await open();
-    const est = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null;
-    const persisted = navigator.storage && navigator.storage.persisted ? await navigator.storage.persisted() : false;
-    return { boxes: mem.boxes.length, items: mem.items.length, photos: mem.items.reduce((s, i) => s + i.photos.length, 0),
-      used: est ? est.usage : null, quota: est ? est.quota : null, persisted };
+  // ---------- Alte Daten, die nur auf diesem Handy liegen (erste Fassung der App) ----------
+  function openLocal() {
+    return new Promise(resolve => {
+      if (!window.indexedDB) return resolve(null);
+      const req = indexedDB.open('weihnachtskartons');
+      req.onupgradeneeded = () => { req.transaction.abort(); };   // gab es nicht: nichts anlegen
+      req.onsuccess = () => resolve(req.result.objectStoreNames.contains('boxes') ? req.result : (req.result.close(), null));
+      req.onerror = () => resolve(null);
+    });
   }
-  async function persist() {
-    if (navigator.storage && navigator.storage.persist) return navigator.storage.persist();
-    return false;
+  const getAll = (db, s) => new Promise((res, rej) => { const r = db.transaction(s).objectStore(s).getAll(); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  async function localData() {
+    const db = await openLocal();
+    if (!db) return null;
+    const [boxes, items] = await Promise.all([getAll(db, 'boxes'), getAll(db, 'items')]);
+    if (!boxes.length) { db.close(); return null; }
+    return {
+      boxes, items, photoCount: items.reduce((s, i) => s + i.photos.length, 0),
+      getPhoto: name => new Promise(res => { const r = db.transaction('photos').objectStore('photos').get(name); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); }),
+      clear: () => new Promise(res => { const t = db.transaction(['boxes', 'items', 'photos'], 'readwrite'); ['boxes', 'items', 'photos'].forEach(s => t.objectStore(s).clear()); t.oncomplete = res; t.onerror = res; }),
+    };
   }
 
-  return { api, photoURL, exportBackup, importBackup, usage, persist };
+  return {
+    configured, api, photoURL, signIn, signOut,
+    signedIn: () => !!session, email: () => session?.email || '',
+    importData, exportBackup, readBackupFile, localData,
+  };
 })();
