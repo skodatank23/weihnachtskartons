@@ -44,6 +44,11 @@ const Store = (() => {
     const d = await call('/login', { method: 'POST', json: { email: email.trim(), password }, noAuth: true });
     saveSession({ token: d.token, email: d.email, expiresAt: d.expiresAt });
   }
+  async function redeem(code) {
+    const d = await call('/redeem', { method: 'POST', json: { code }, noAuth: true });
+    saveSession({ token: d.token, email: d.email, expiresAt: d.expiresAt });
+    return d.email;
+  }
   async function signOut() {
     if (session) await fetch(`${API}?r=%2Flogout`, { method: 'POST', headers: { Authorization: `Bearer ${session.token}` } }).catch(() => {});
     saveSession(null);
@@ -214,7 +219,7 @@ const Store = (() => {
   }
 
   return {
-    configured, api, photoURL, signIn, signOut, lookupProduct, LOCATIONS,
+    configured, api, photoURL, signIn, signOut, redeem, lookupProduct, LOCATIONS,
     signedIn: () => !!session, email: () => session?.email || '',
     importData, exportBackup, readBackupFile, localData,
   };

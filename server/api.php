@@ -77,22 +77,46 @@ function auth(): string {
   }
   return $s['email'];
 }
-function login(array $b): void {
+// einfache Bremse gegen Durchprobieren: max. 10 Fehlversuche pro Stunde und Adresse
+function throttleCheck(): void {
   global $DATA;
-  $email = strtolower(str($b['email'] ?? '', 200)); $pw = (string)($b['password'] ?? '');
-  // einfache Bremse gegen Durchprobieren: max. 10 Fehlversuche pro Stunde und Adresse
   $ip = $_SERVER['REMOTE_ADDR'] ?? '?';
   $tooMany = withFile($DATA . '/login_fails.json', function (&$f, &$ch) use ($ip) {
     $f = array_filter($f, fn($t) => $t > time() - 3600); $ch = true;
     return count(array_filter(array_keys($f), fn($k) => str_starts_with($k, $ip . '|'))) >= 10;
   }, []);
   if ($tooMany) fail('Zu viele Versuche. Bitte in einer Stunde nochmal.', 429);
+}
+function throttleFail(): void {
+  global $DATA;
+  $ip = $_SERVER['REMOTE_ADDR'] ?? '?';
+  withFile($DATA . '/login_fails.json', function (&$f, &$ch) use ($ip) { $f[$ip . '|' . bin2hex(random_bytes(4))] = time(); $ch = true; }, []);
+  usleep(400000);
+}
+function login(array $b): void {
+  $email = strtolower(str($b['email'] ?? '', 200)); $pw = (string)($b['password'] ?? '');
+  throttleCheck();
   $u = users()[$email] ?? null;
-  if (!$u || !password_verify($pw, $u['hash'])) {
-    withFile($DATA . '/login_fails.json', function (&$f, &$ch) use ($ip) { $f[$ip . '|' . bin2hex(random_bytes(4))] = time(); $ch = true; }, []);
-    usleep(400000);
-    fail('E-Mail oder Passwort stimmt nicht.', 400);
-  }
+  if (!$u || empty($u['hash']) || !password_verify($pw, $u['hash'])) { throttleFail(); fail('E-Mail oder Passwort stimmt nicht.', 400); }
+  startSession($email);
+}
+// Anmelde-Link einlösen: gilt nur einmal und höchstens 7 Tage (angelegt mit user.php link <name>)
+function redeem(array $b): void {
+  global $DATA;
+  throttleCheck();
+  $code = (string)($b['code'] ?? '');
+  $who = preg_match('/^[a-f0-9]{64}$/', $code) ? withFile($DATA . '/invites.json', function (&$inv, &$ch) use ($code) {
+    $inv = array_filter($inv, fn($x) => $x['until'] > time()); $ch = true;
+    $h = hash('sha256', $code);
+    if (!isset($inv[$h])) return null;
+    $who = $inv[$h]['email']; unset($inv[$h]);            // nur einmal benutzbar
+    return $who;
+  }, []) : null;
+  if (!$who || !isset(users()[$who])) { throttleFail(); fail('Dieser Anmelde-Link wurde schon benutzt oder ist abgelaufen. Bitte lass dir einen neuen schicken.', 400); }
+  startSession($who);
+}
+function startSession(string $email): void {
+  global $DATA;
   $token = bin2hex(random_bytes(32));
   $until = time() + SESSION_DAYS * 86400;
   withFile($DATA . '/sessions.json', function (&$s, &$ch) use ($token, $email, $until) {
@@ -167,6 +191,7 @@ $parts = array_map('rawurldecode', array_values(array_filter(explode('/', $r), '
 
 if ($r === '/photo') servePhoto();
 if ($r === '/login' && $m === 'POST') login(body());
+if ($r === '/redeem' && $m === 'POST') redeem(body());
 if ($r === '/logout' && $m === 'POST') logout();
 if ($r === '/ping') out(['ok' => true]);
 

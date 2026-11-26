@@ -20,6 +20,8 @@ async function api(path, opts = {}) {
   try { return await Store.api(path, opts); }
   catch (err) { if (err.auth) { location.hash = '#/anmelden'; } throw err; }
 }
+// Namen aus Anmelde-Links sind klein gespeichert ("frank"): für die Anzeige groß schreiben
+const displayName = s => /@/.test(s || '') ? s : String(s || '').replace(/(^|[\s-])(\p{L})/gu,(m, a, b) => a + b.toUpperCase());
 const fmtMB = b => b == null ? 'unbekannt' : (b / 1048576 >= 1000 ? (b / 1073741824).toFixed(1).replace('.', ',') + ' GB' : Math.max(0.1, b / 1048576).toFixed(1).replace('.', ',') + ' MB');
 
 let toastTimer;
@@ -89,7 +91,7 @@ async function viewHome() {
       <a class="btn btn-primary" href="#/einstellungen">Jetzt übertragen</a></div>`);
   }
   app.insertAdjacentHTML('beforeend', `<div class="backup-note">
-    <p>Angemeldet als ${esc(Store.email())}</p>
+    <p>Angemeldet als ${esc(displayName(Store.email()))}</p>
     <a class="btn btn-quiet" href="#/einstellungen">Einstellungen</a></div>`);
 }
 
@@ -100,7 +102,7 @@ async function viewLogin() {
     return;
   }
   app.innerHTML = `<div class="page-head"><div><h1 class="page-title">Anmelden</h1>
-      <p class="sub">Nur für unsere Familie. Mit deiner E-Mail-Adresse und deinem Passwort.</p></div></div>
+      <p class="sub">Nur für unsere Familie. Am einfachsten mit deinem persönlichen Anmelde-Link, dann brauchst du kein Passwort.</p></div></div>
     <form class="form" id="login" novalidate>
       <label class="field"><span>E-Mail-Adresse</span><input type="email" name="email" autocomplete="username" required inputmode="email"></label>
       <label class="field"><span>Passwort</span><input type="password" name="password" autocomplete="current-password" required></label>
@@ -129,7 +131,7 @@ async function viewSettings() {
   const local = localStorage.getItem('kartons-migrated') ? null : await Store.localData().catch(() => null);
   const last = localStorage.getItem('lastBackup');
   app.innerHTML = `<a class="back" href="#/">Alle Kartons</a>
-    <div class="page-head"><div><h1 class="page-title">Einstellungen</h1><p class="sub">Angemeldet als ${esc(Store.email())}</p></div>
+    <div class="page-head"><div><h1 class="page-title">Einstellungen</h1><p class="sub">Angemeldet als ${esc(displayName(Store.email()))}</p></div>
       <button class="btn" type="button" id="logout">Abmelden</button></div>
     <div class="form">
       ${local ? `<h2 class="section-title" style="margin-top: 0">Daten von diesem Handy übertragen</h2>
@@ -395,6 +397,19 @@ async function route() {
   const [path, query] = hash.split('?');
   const parts = path.split('/').filter(Boolean);
   if (parts[0] !== 'suche' && document.activeElement !== qInput) qInput.value = '';
+  // Anmelde-Link: #/einladung/<code>. Den Code sofort aus der Adresszeile und dem Verlauf entfernen.
+  if (parts[0] === 'einladung' && parts[1]) {
+    history.replaceState(null, '', '#/');
+    app.innerHTML = '<div class="progress" role="status">Anmeldung …</div>';
+    try {
+      const who = await Store.redeem(parts[1]);
+      toast(`Willkommen, ${displayName(who)}. Dieses Handy bleibt angemeldet.`);
+    } catch (err) {
+      app.innerHTML = `<div class="state error" role="alert"><h2>Anmelde-Link funktioniert nicht</h2><p>${esc(err.message)}</p></div>`;
+      return;
+    }
+    return route();
+  }
   const loggedIn = Store.configured && Store.signedIn();
   const inPantry = parts[0] === 'vorrat';
   Scanner.stop();
