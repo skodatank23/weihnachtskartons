@@ -12,7 +12,8 @@ Der Schlüssel in `docs/config.js` ist der öffentliche "anon"-Schlüssel; ohne 
 - `docs/` – die App (über GitHub Pages ausgeliefert)
   - `config.js` – Adresse und öffentlicher Schlüssel der Datenbank
   - `store.js` – Anmeldung, Datenbank, Fotos, Sicherung, Übernahme alter Handy-Daten
-  - `app.js` – Oberfläche
+  - `app.js` – Oberfläche Kartons, Anmeldung, Einstellungen
+  - `vorrat.js` – Bereich Vorrat: EAN-Scan, MHD, Entnehmen (älteste Packung zuerst)
   - `sw.js` – App-Dateien offline zwischenspeichern. **Bei jeder Änderung `VERSION` hochzählen.**
 - `supabase-setup.sql` – einmal im Supabase-SQL-Editor ausführen
 - `.github/workflows/keep-alive.yml` – hält das kostenlose Supabase-Projekt wach

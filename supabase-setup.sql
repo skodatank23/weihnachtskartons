@@ -68,3 +68,38 @@ create policy "fotos loeschen"  on storage.objects for delete to authenticated u
 -- 5) Kurzer Lebenszeichen-Aufruf, damit das kostenlose Projekt nicht einschläft (siehe .github/workflows)
 create or replace function public.ping() returns text language sql stable as $$ select 'ok'::text $$;
 grant execute on function public.ping() to anon;
+
+-- =====================================================================
+-- 6) VORRAT (Vorratskammer mit EAN-Scan und MHD)
+-- Dieser Abschnitt kann auch einzeln ausgeführt werden (markieren und "Run"),
+-- wenn die Teile 1 bis 5 schon einmal gelaufen sind. Mehrfaches Ausführen schadet nicht.
+-- =====================================================================
+create table if not exists public.pantry_products (
+  ean text primary key check (length(ean) between 1 and 64),   -- Barcode, oder "ohne-..." für Sachen ohne Code
+  name text not null default '',
+  brand text not null default '',
+  quantity text not null default '',          -- Füllmenge, z. B. "500 g"
+  image_url text not null default '',         -- Bild von Open Food Facts
+  photo text not null default '',             -- eigenes Foto im Speicher "photos"
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.pantry_items (
+  id uuid primary key default gen_random_uuid(),
+  ean text not null references public.pantry_products(ean) on delete cascade on update cascade,
+  best_before date,
+  qty int not null default 1 check (qty between 1 and 9999),
+  location text not null default 'Vorratskammer' check (location in ('Vorratskammer', 'Kühlschrank', 'Gefriertruhe')),
+  created_at timestamptz not null default now()
+);
+create index if not exists pantry_items_ean on public.pantry_items (ean);
+create index if not exists pantry_items_best_before on public.pantry_items (best_before);
+
+alter table public.pantry_products enable row level security;
+alter table public.pantry_items    enable row level security;
+drop policy if exists "nur familie" on public.pantry_products;
+create policy "nur familie" on public.pantry_products for all to authenticated using (public.is_family()) with check (public.is_family());
+drop policy if exists "nur familie" on public.pantry_items;
+create policy "nur familie" on public.pantry_items for all to authenticated using (public.is_family()) with check (public.is_family());
+revoke all on public.pantry_products, public.pantry_items from anon;
+grant select, insert, update, delete on public.pantry_products, public.pantry_items to authenticated;

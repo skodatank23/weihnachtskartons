@@ -396,7 +396,22 @@ async function route() {
   const parts = path.split('/').filter(Boolean);
   if (parts[0] !== 'suche' && document.activeElement !== qInput) qInput.value = '';
   const loggedIn = Store.configured && Store.signedIn();
-  document.getElementById('search-form').hidden = !loggedIn;
+  const inPantry = parts[0] === 'vorrat';
+  Scanner.stop();
+  document.getElementById('search-form').hidden = !loggedIn || inPantry;
+  const tabbar = document.getElementById('tabbar');
+  tabbar.hidden = !loggedIn;
+  tabbar.querySelectorAll('a').forEach(a => a.toggleAttribute('aria-current', (a.dataset.tab === 'vorrat') === inPantry));
+  if (loggedIn && parts[0] === 'vorrat') {
+    try {
+      if (parts[1] === 'neu') await viewPantryScan('in');
+      else if (parts[1] === 'entnehmen') await viewPantryScan('out');
+      else if (parts[1] === 'posten' && parts[2]) await viewPantryLot(parts[2]);
+      else await viewPantry(query);
+    } catch (err) { if (err.auth) { location.hash = '#/anmelden'; return; } app.innerHTML = errorState(err); }
+    if (parts[1] !== undefined || !query) window.scrollTo(0, 0);
+    return;
+  }
   try {
     if (!loggedIn || parts[0] === 'anmelden') { if (loggedIn) { location.hash = '#/'; return; } await viewLogin(); }
     else if (parts[0] === 'karton' && parts[1] === 'neu') await viewBoxForm(null);

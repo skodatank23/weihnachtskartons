@@ -28,9 +28,14 @@
   <main id="app" class="shell" tabindex="-1">
     <noscript><p class="state">Diese App braucht JavaScript. Bitte im Browser einschalten.</p></noscript>
   </main>
+  <nav class="tabbar" id="tabbar" aria-label="Bereiche" hidden>
+    <a href="#/" data-tab="kartons"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.5 12 4l9 4.5v9L12 22l-9-4.5z"/><path d="M3 8.5 12 13l9-4.5M12 13v9"/></svg><span>Kartons</span></a>
+    <a href="#/vorrat" data-tab="vorrat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v3H7z"/><path d="M6 6h12v13a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"/><path d="M9 11h6M9 15h4"/></svg><span>Vorrat</span></a>
+  </nav>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <script src="./config.js"></script>
   <script src="./store.js"></script>
+  <script src="./vorrat.js"></script>
   <script src="./app.js"></script>
   <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});</script>
 </body>

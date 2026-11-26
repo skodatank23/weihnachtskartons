@@ -244,7 +244,90 @@ const Store = (() => {
         boxes: boxes.filter(b => hit(`${b.number} ${b.title} ${b.location} ${b.note}`)).sort(sortBoxes).map(b => boxSummary(b, items)),
       };
     }
+    if (parts[0] === 'pantry') return pantry(m, parts.slice(1), body, opts);
     fail('Unbekannte Anfrage.');
+  }
+
+  // ---------- Vorrat ----------
+  const LOCATIONS = ['Vorratskammer', 'Kühlschrank', 'Gefriertruhe'];
+  const toProduct = r => ({ ean: r.ean, name: r.name, brand: r.brand, quantity: r.quantity, imageUrl: r.image_url, photo: r.photo, createdAt: r.created_at });
+  const toLot = r => ({ id: r.id, ean: r.ean, bestBefore: r.best_before, qty: r.qty, location: r.location, createdAt: r.created_at });
+  const isoDate = v => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
+  const byBestBefore = (a, b) => (a.bestBefore || '9999-12-31').localeCompare(b.bestBefore || '9999-12-31') || a.createdAt.localeCompare(b.createdAt);
+
+  async function pantry(m, parts, body, opts) {
+    // GET /pantry  -> { products, items } (Posten nach MHD sortiert)
+    if (!parts.length && m === 'GET') {
+      const [products, items] = await Promise.all([fetchAll('pantry_products'), fetchAll('pantry_items')]);
+      return { products: products.map(toProduct), items: items.map(toLot).sort(byBestBefore) };
+    }
+    // GET /pantry/products/:ean  -> Artikel samt seinen Posten, oder null
+    if (parts[0] === 'products' && parts[1] && m === 'GET') {
+      const ean = decodeURIComponent(parts[1]);
+      const [p] = await rest(`pantry_products?ean=eq.${encodeURIComponent(ean)}&select=*`);
+      if (!p) return null;
+      const lots = await rest(`pantry_items?ean=eq.${encodeURIComponent(ean)}&select=*`);
+      return { ...toProduct(p), items: lots.map(toLot).sort(byBestBefore) };
+    }
+    // POST /pantry/products  -> anlegen oder ändern (nach EAN)
+    if (parts[0] === 'products' && !parts[1] && m === 'POST') {
+      const ean = str(body.ean, 64) || `ohne-${crypto.randomUUID().slice(0, 8)}`;
+      const row = { ean, name: str(body.name, 200) || fail('Bitte einen Namen angeben.'), brand: str(body.brand, 120), quantity: str(body.quantity, 60) };
+      if (body.imageUrl !== undefined) row.image_url = /^https:\/\//.test(body.imageUrl || '') ? body.imageUrl.slice(0, 500) : '';
+      if (opts.blob) {
+        const name = `pantry/${ean.replace(/[^\w-]/g, '_')}/${crypto.randomUUID()}`;
+        await upload(fileOf(name, 'full'), opts.blob);
+        await upload(fileOf(name, 'thumb'), await makeThumb(opts.blob));
+        row.photo = name;
+      }
+      const [r] = await rest('pantry_products?on_conflict=ean', { method: 'POST', headers: { Prefer: 'return=representation,resolution=merge-duplicates' }, body: row });
+      return toProduct(r);
+    }
+    // POST /pantry/items  -> einlagern
+    if (parts[0] === 'items' && !parts[1] && m === 'POST') {
+      const loc = LOCATIONS.includes(body.location) ? body.location : 'Vorratskammer';
+      const [r] = await rest('pantry_items', { method: 'POST', headers: { Prefer: 'return=representation' },
+        body: { ean: body.ean, best_before: isoDate(body.bestBefore), qty: qtyOf(body.qty), location: loc } });
+      return toLot(r);
+    }
+    // PUT/DELETE /pantry/items/:id
+    if (parts[0] === 'items' && parts[1]) {
+      const id = parts[1];
+      if (m === 'PUT') {
+        const patch = {};
+        if (body.bestBefore !== undefined) patch.best_before = isoDate(body.bestBefore);
+        if (body.qty !== undefined) patch.qty = qtyOf(body.qty);
+        if (body.location !== undefined && LOCATIONS.includes(body.location)) patch.location = body.location;
+        const [r] = await rest(`pantry_items?id=eq.${id}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: patch });
+        return r ? toLot(r) : fail('Posten nicht gefunden.');
+      }
+      if (m === 'DELETE') { await rest(`pantry_items?id=eq.${id}`, { method: 'DELETE' }); return { ok: true }; }
+    }
+    // POST /pantry/take {ean} oder {id}  -> eine Packung entnehmen, älteste zuerst (FEFO)
+    if (parts[0] === 'take' && m === 'POST') {
+      let lot;
+      if (body.id) { const [r] = await rest(`pantry_items?id=eq.${body.id}&select=*`); lot = r && toLot(r); }
+      else { lot = (await rest(`pantry_items?ean=eq.${encodeURIComponent(body.ean)}&select=*`)).map(toLot).sort(byBestBefore)[0]; }
+      if (!lot) fail('Davon ist nichts mehr im Vorrat.');
+      if (lot.qty > 1) { await rest(`pantry_items?id=eq.${lot.id}`, { method: 'PATCH', body: { qty: lot.qty - 1 } }); return { ...lot, qty: lot.qty - 1 }; }
+      await rest(`pantry_items?id=eq.${lot.id}`, { method: 'DELETE' });
+      return { ...lot, qty: 0 };
+    }
+    fail('Unbekannte Anfrage.');
+  }
+
+  // Produktdaten von Open Food Facts (freie Datenbank). Gesendet wird nur die EAN.
+  async function lookupProduct(ean) {
+    if (!/^\d{8,14}$/.test(ean)) return null;
+    try {
+      const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${ean}.json?fields=product_name,product_name_de,brands,quantity,image_front_small_url,image_front_url`);
+      if (!res.ok) return null;
+      const d = await res.json();
+      if (d.status !== 1 || !d.product) return null;
+      const p = d.product;
+      return { ean, name: (p.product_name_de || p.product_name || '').trim(), brand: (p.brands || '').split(',')[0].trim(),
+        quantity: (p.quantity || '').trim(), imageUrl: p.image_front_small_url || p.image_front_url || '' };
+    } catch { return null; }
   }
 
   // ---------- Übernehmen: Daten in die Familien-Datenbank einspielen ----------
@@ -336,7 +419,7 @@ const Store = (() => {
   }
 
   return {
-    configured, api, photoURL, signIn, signOut,
+    configured, api, photoURL, signIn, signOut, lookupProduct, LOCATIONS,
     signedIn: () => !!session, email: () => session?.email || '',
     importData, exportBackup, readBackupFile, localData,
   };

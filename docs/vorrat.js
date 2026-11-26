@@ -1,0 +1,326 @@
+'use strict';
+// Bereich "Vorrat": einlagern per EAN-Scan mit MHD, Übersicht nach MHD, entnehmen (älteste Packung zuerst).
+// Nutzt die Hilfsfunktionen aus app.js (esc, api, toast, photoAttr, shrink, skeletonList).
+
+// ---------- Datum ----------
+const DAY = 864e5;
+const todayISO = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return toISO(d); };
+const toISO = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const parseISO = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const fmtDate = s => s ? parseISO(s).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : 'ohne MHD';
+const daysLeft = s => s ? Math.round((parseISO(s) - parseISO(todayISO())) / DAY) : null;
+function addTo(iso, { days = 0, months = 0, years = 0 }) {
+  const d = parseISO(iso || todayISO());
+  if (days) d.setDate(d.getDate() + days);
+  if (months || years) { const day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + months + years * 12); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); }
+  return toISO(d);
+}
+function status(iso) {
+  const n = daysLeft(iso);
+  if (n === null) return { cls: 'none', text: 'Ohne MHD' };
+  if (n < 0) return { cls: 'expired', text: n === -1 ? 'Seit gestern abgelaufen' : `Seit ${-n} Tagen abgelaufen` };
+  if (n === 0) return { cls: 'soon', text: 'Läuft heute ab' };
+  if (n <= 7) return { cls: 'soon', text: n === 1 ? 'Noch 1 Tag' : `Noch ${n} Tage` };
+  return { cls: 'ok', text: `Bis ${fmtDate(iso)}` };
+}
+
+// ---------- GS1 (DataMatrix / GS1-128): GTIN (01) und MHD (15/17) auslesen ----------
+function parseGS1(raw) {
+  let s = String(raw || '').replace(/^\][A-Za-z]\d/, '');     // Symbologie-Kennung wie "]d2" entfernen
+  const GS = '\u001d';
+  if (!/^(01|02|10|11|13|15|17|21)\d/.test(s.replace(/^\u001d/, ''))) return null;
+  s = s.replace(/^\u001d/, '');
+  const fixed = { '00': 18, '01': 14, '02': 14, '11': 6, '12': 6, '13': 6, '15': 6, '16': 6, '17': 6, '20': 2 };
+  const out = {}; let i = 0, guard = 0;
+  while (i < s.length && guard++ < 20) {
+    const ai = s.slice(i, i + 2);
+    if (fixed[ai]) { out[ai] = s.slice(i + 2, i + 2 + fixed[ai]); i += 2 + fixed[ai]; }
+    else if (/^(10|21|22|30|37|90|91|92|93|94|95|96|97|98|99)$/.test(ai)) { const end = s.indexOf(GS, i); out[ai] = s.slice(i + 2, end < 0 ? s.length : end); i = end < 0 ? s.length : end + 1; }
+    else break;
+    if (s[i] === GS) i++;
+  }
+  if (!out['01'] && !out['17'] && !out['15']) return null;
+  const date = v => {
+    if (!v || !/^\d{6}$/.test(v)) return null;
+    const y = 2000 + +v.slice(0, 2), m = +v.slice(2, 4); let d = +v.slice(4, 6);
+    if (m < 1 || m > 12) return null;
+    if (d === 0) d = new Date(y, m, 0).getDate();               // "00" = Monatsende
+    return toISO(new Date(y, m - 1, d));
+  };
+  const gtin = out['01'] || out['02'] || '';
+  return { ean: gtin.length === 14 && gtin[0] === '0' ? gtin.slice(1) : gtin, bestBefore: date(out['17']) || date(out['15']) };
+}
+function readCode(raw) {
+  const gs1 = parseGS1(raw);
+  if (gs1 && gs1.ean) return gs1;
+  const digits = String(raw || '').trim();
+  return { ean: /^\d{8,14}$/.test(digits) ? digits : digits.slice(0, 64), bestBefore: gs1 ? gs1.bestBefore : null };
+}
+
+// ---------- Kamera-Scanner (BarcodeDetector, auf Android-Chrome eingebaut) ----------
+const Scanner = (() => {
+  let stream = null, timer = null, detector = null;
+  const supported = () => 'BarcodeDetector' in window && !!navigator.mediaDevices?.getUserMedia;
+  async function start(video, onCode) {
+    stop();
+    if (!supported()) throw new Error('Dieser Browser kann keine Codes mit der Kamera lesen. Tipp die Nummer unter dem Strichcode ein.');
+    const wanted = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'data_matrix', 'qr_code'];
+    const formats = (await BarcodeDetector.getSupportedFormats()).filter(f => wanted.includes(f));
+    detector = new BarcodeDetector({ formats });
+    try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }, audio: false }); }
+    catch (e) { throw new Error(e.name === 'NotAllowedError' ? 'Kein Zugriff auf die Kamera. Erlaube ihn in den Browser-Einstellungen oder tipp die Nummer ein.' : 'Kamera konnte nicht gestartet werden.'); }
+    video.srcObject = stream; await video.play().catch(() => {});
+    let last = '', lastAt = 0;
+    timer = setInterval(async () => {
+      if (!stream || video.readyState < 2) return;
+      try {
+        const codes = await detector.detect(video);
+        if (!codes.length) return;
+        const raw = codes[0].rawValue;
+        if (raw === last && Date.now() - lastAt < 2500) return;   // denselben Code nicht doppelt zählen
+        last = raw; lastAt = Date.now();
+        if (navigator.vibrate) navigator.vibrate(60);
+        onCode(raw);
+      } catch { /* nächstes Bild */ }
+    }, 250);
+  }
+  function stop() {
+    clearInterval(timer); timer = null;
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    stream = null;
+  }
+  return { start, stop, supported };
+})();
+
+// ---------- Darstellung ----------
+const productImg = p => p.photo ? `<img ${photoAttr(p.photo)} alt="">` : p.imageUrl ? `<img src="${esc(p.imageUrl)}" alt="" referrerpolicy="no-referrer">` : '';
+const productLine = p => [p.brand, p.quantity].filter(Boolean).map(esc).join(', ');
+const locationChoices = (name, current) => `<fieldset class="segmented"><legend class="visually-hidden">Ort</legend>
+  ${Store.LOCATIONS.map(l => `<label><input type="radio" name="${name}" value="${esc(l)}"${l === current ? ' checked' : ''}><span>${esc(l)}</span></label>`).join('')}</fieldset>`;
+const lastLocation = () => localStorage.getItem('pantry-location') || 'Vorratskammer';
+
+// ---------- Übersicht ----------
+async function viewPantry(query) {
+  document.title = 'Vorrat';
+  const params = new URLSearchParams(query || '');
+  const ort = params.get('ort') || '', q = params.get('q') || '';
+  app.innerHTML = `<div class="page-head"><div><h1 class="page-title">Vorrat</h1><p class="sub" id="pantry-count">&nbsp;</p></div>
+      <div class="actions"><a class="btn" href="#/vorrat/entnehmen">Entnehmen</a><a class="btn btn-primary" href="#/vorrat/neu">Einlagern</a></div></div>
+    <div class="pantry-filter">
+      <label class="visually-hidden" for="pq">Im Vorrat suchen</label>
+      <input id="pq" type="search" placeholder="Im Vorrat suchen, z. B. Nudeln" value="${esc(q)}" autocomplete="off" enterkeyhint="search">
+      <nav class="chips" aria-label="Ort">
+        ${['', ...Store.LOCATIONS].map(l => `<a class="chip" href="#/vorrat${l ? '?ort=' + encodeURIComponent(l) : ''}"${l === ort ? ' aria-current="true"' : ''}>${l || 'Alle'}</a>`).join('')}
+      </nav>
+    </div>
+    <div id="pantry-list">${skeletonList(4)}</div>`;
+  const { products, items } = await api('/pantry');
+  const byEan = Object.fromEntries(products.map(p => [p.ean, p]));
+  const listEl = app.querySelector('#pantry-list');
+  const render = () => {
+    const term = app.querySelector('#pq').value.trim().toLowerCase();
+    const words = term.split(/\s+/).filter(Boolean);
+    const rows = items.filter(it => (!ort || it.location === ort) && byEan[it.ean] &&
+      words.every(w => `${byEan[it.ean].name} ${byEan[it.ean].brand} ${it.ean}`.toLowerCase().includes(w)));
+    const expired = rows.filter(r => daysLeft(r.bestBefore) !== null && daysLeft(r.bestBefore) < 0).length;
+    const soon = rows.filter(r => { const n = daysLeft(r.bestBefore); return n !== null && n >= 0 && n <= 7; }).length;
+    const total = rows.reduce((s, r) => s + r.qty, 0);
+    app.querySelector('#pantry-count').textContent = items.length
+      ? `${total} ${total === 1 ? 'Packung' : 'Packungen'}${expired ? `, ${expired} abgelaufen` : ''}${soon ? `, ${soon} bald fällig` : ''}` : '';
+    if (!items.length) {
+      listEl.innerHTML = `<div class="state"><h2>Der Vorrat ist noch leer</h2><p>Scanne den Strichcode einer Packung, trag das Mindesthaltbarkeitsdatum ein, fertig. Die App kennt die meisten Produkte schon.</p>
+        <a class="btn btn-primary" href="#/vorrat/neu">Erste Packung einlagern</a></div>`;
+      return;
+    }
+    if (!rows.length) { listEl.innerHTML = `<div class="state"><h2>Nichts gefunden</h2><p>${term ? `Nichts passt zu „${esc(term)}“` : 'An diesem Ort ist nichts eingelagert'}.</p></div>`; return; }
+    listEl.innerHTML = `<ul class="lot-list">${rows.map(it => {
+      const p = byEan[it.ean], st = status(it.bestBefore);
+      return `<li class="lot ${st.cls}">
+        <a class="lot-main" href="#/vorrat/posten/${it.id}">
+          <span class="lot-img">${productImg(p)}</span>
+          <span class="lot-info"><span class="lot-name">${esc(p.name)}</span>
+            <span class="lot-meta">${productLine(p) ? productLine(p) + '. ' : ''}${esc(it.location)}</span>
+            <span class="badge ${st.cls}">${st.text}</span></span>
+          <span class="lot-qty" aria-label="${it.qty} Stück">${it.qty}×</span>
+        </a>
+        <button class="btn btn-quiet lot-take" type="button" data-take="${it.id}" aria-label="Eine Packung ${esc(p.name)} entnehmen">−1</button>
+      </li>`;
+    }).join('')}</ul>`;
+  };
+  render();
+  let t;
+  app.querySelector('#pq').addEventListener('input', e => {
+    clearTimeout(t);
+    t = setTimeout(() => {
+      const p = new URLSearchParams(); if (ort) p.set('ort', ort); if (e.target.value.trim()) p.set('q', e.target.value.trim());
+      history.replaceState(null, '', '#/vorrat' + (p.toString() ? '?' + p : '')); render();
+    }, 150);
+  });
+  listEl.addEventListener('click', async e => {
+    const b = e.target.closest('[data-take]'); if (!b) return;
+    b.disabled = true;
+    try {
+      const lot = await api('/pantry/take', { method: 'POST', json: { id: b.dataset.take } });
+      const it = items.find(i => i.id === lot.id);
+      if (lot.qty === 0) items.splice(items.indexOf(it), 1); else it.qty = lot.qty;
+      toast(`${byEan[lot.ean].name} entnommen${lot.qty ? `, noch ${lot.qty}` : ', alle aufgebraucht'}`);
+      render();
+    } catch (err) { toast(err.message, true); b.disabled = false; }
+  });
+}
+
+// ---------- Einlagern / Entnehmen mit Scanner ----------
+async function viewPantryScan(mode) {
+  const take = mode === 'out';
+  document.title = take ? 'Entnehmen' : 'Einlagern';
+  app.innerHTML = `<a class="back" href="#/vorrat">Vorrat</a>
+    <div class="page-head"><div><h1 class="page-title">${take ? 'Entnehmen' : 'Einlagern'}</h1>
+      <p class="sub">${take ? 'Scanne die Packung. Die mit dem ältesten MHD wird ausgebucht.' : 'Scanne den Strichcode der Packung.'}</p></div></div>
+    <div class="scan-area" id="scan-area">
+      <div class="scan-view"><video id="cam" playsinline muted></video><span class="scan-frame" aria-hidden="true"></span>
+        <p class="scan-msg" id="scan-msg">Kamera wird gestartet …</p></div>
+      <form class="scan-manual" id="manual" novalidate>
+        <label class="field"><span>Oder Nummer unter dem Strichcode eintippen</span>
+          <span class="inline"><input type="text" name="code" inputmode="numeric" autocomplete="off" maxlength="64" placeholder="z. B. 4008400401621"><button class="btn" type="submit">Weiter</button></span></label>
+      </form>
+      ${take ? '' : '<button class="btn btn-quiet" type="button" id="no-code">Etwas ohne Strichcode einlagern</button>'}
+    </div>
+    <div id="step"></div>`;
+  const video = app.querySelector('#cam'), msg = app.querySelector('#scan-msg'), step = app.querySelector('#step');
+  let busy = false;
+  const handle = async raw => {
+    if (busy) return; busy = true;
+    const code = readCode(raw);
+    if (!code.ean) { busy = false; return; }
+    try { take ? await takeByCode(code.ean) : await showStoreForm(code, step, () => { busy = false; }); }
+    catch (err) { toast(err.message, true); }
+    if (take) busy = false;
+  };
+  const startCam = () => Scanner.start(video, handle).then(() => { msg.textContent = 'Strichcode ins Bild halten'; })
+    .catch(err => { msg.textContent = err.message; app.querySelector('.scan-view').classList.add('off'); });
+  startCam();
+  app.querySelector('#manual').addEventListener('submit', e => {
+    e.preventDefault(); const v = e.target.elements.code.value.trim(); if (!v) return;
+    e.target.elements.code.value = ''; busy = false; handle(v);
+  });
+  const nc = app.querySelector('#no-code');
+  if (nc) nc.addEventListener('click', () => { busy = true; showStoreForm({ ean: '', bestBefore: null }, step, () => { busy = false; }); });
+
+  async function takeByCode(ean) {
+    const p = await api('/pantry/products/' + encodeURIComponent(ean));
+    if (!p || !p.items.length) { toast(p ? `${p.name} ist nicht mehr im Vorrat.` : 'Diese Packung ist nicht im Vorrat.', true); return; }
+    const lot = await api('/pantry/take', { method: 'POST', json: { ean } });
+    const left = p.items.reduce((s, i) => s + i.qty, 0) - 1;
+    toast(`${p.name} (MHD ${fmtDate(lot.bestBefore)}) entnommen${left ? `, noch ${left}` : ', alle aufgebraucht'}`);
+  }
+}
+
+async function showStoreForm(code, step, done) {
+  step.innerHTML = `<div class="progress" role="status">Suche Produkt …</div>`;
+  step.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  const known = code.ean ? await api('/pantry/products/' + encodeURIComponent(code.ean)) : null;
+  const found = known || (code.ean ? await Store.lookupProduct(code.ean) : null);
+  const p = found || { ean: code.ean, name: '', brand: '', quantity: '', imageUrl: '', photo: '' };
+  // MHD-Vorschlag: gleicher Abstand wie beim letzten Einlagern dieses Artikels
+  let suggestion = null;
+  const last = known && known.items.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  if (last && last.bestBefore) {
+    const span = Math.round((parseISO(last.bestBefore) - parseISO(last.createdAt.slice(0, 10))) / DAY);
+    if (span > 0) suggestion = addTo(todayISO(), { days: span });
+  }
+  const mhd = code.bestBefore || '';
+  step.innerHTML = `<form class="store-form" id="store" novalidate>
+    <div class="product-card">
+      <span class="lot-img big" id="pimg">${productImg(p)}</span>
+      <div class="product-fields">
+        ${known ? `<p class="lot-name">${esc(p.name)}</p><p class="lot-meta">${productLine(p)}</p>`
+          : `<p class="sub">${found ? 'Gefunden bei Open Food Facts. Passt alles?' : code.ean ? 'Unbekannter Artikel. Einmal anlegen, danach erkennt die App ihn wieder.' : 'Artikel ohne Strichcode anlegen.'}</p>
+          <label class="field"><span>Name</span><input type="text" name="name" maxlength="200" required value="${esc(p.name)}" placeholder="z. B. Spaghetti"></label>
+          <div class="form-row"><label class="field"><span>Marke</span><input type="text" name="brand" maxlength="120" value="${esc(p.brand)}"></label>
+            <label class="field"><span>Füllmenge</span><input type="text" name="quantity" maxlength="60" value="${esc(p.quantity)}" placeholder="500 g"></label></div>
+          <label class="btn btn-quiet file-btn">Eigenes Foto<input type="file" accept="image/*" capture="environment" name="photo"></label>`}
+      </div>
+    </div>
+    <label class="field"><span>Mindesthaltbar bis</span><input type="date" name="bestBefore" value="${mhd}" min="2000-01-01"></label>
+    <div class="chips" role="group" aria-label="MHD schnell wählen">
+      <button class="chip" type="button" data-add="days:7">+1 Woche</button>
+      <button class="chip" type="button" data-add="months:1">+1 Monat</button>
+      <button class="chip" type="button" data-add="years:1">+1 Jahr</button>
+      ${suggestion ? `<button class="chip" type="button" data-set="${suggestion}">Wie letztes Mal: ${fmtDate(suggestion)}</button>` : ''}
+    </div>
+    ${code.bestBefore ? '<p class="field-hint">MHD aus dem Code übernommen.</p>' : ''}
+    <label class="field" style="max-width: 10rem"><span>Menge</span><input type="number" name="qty" min="1" max="9999" inputmode="numeric" value="1"></label>
+    <div class="field"><span>Wo kommt es hin?</span>${locationChoices('location', lastLocation())}</div>
+    <p class="field-hint" id="store-error" role="alert" hidden></p>
+    <div class="actions"><button class="btn btn-primary" type="submit">Einlagern</button><button class="btn btn-quiet" type="button" id="cancel">Abbrechen</button></div>
+  </form>`;
+  const form = step.querySelector('#store');
+  const dateIn = form.elements.bestBefore;
+  form.addEventListener('click', e => {
+    const a = e.target.closest('[data-add]'), s = e.target.closest('[data-set]');
+    if (a) { const [k, n] = a.dataset.add.split(':'); dateIn.value = addTo(todayISO(), { [k]: +n }); }
+    if (s) dateIn.value = s.dataset.set;
+  });
+  let photo = null;
+  if (form.elements.photo) form.elements.photo.addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try { photo = await shrink(f, 1200); step.querySelector('#pimg').innerHTML = `<img src="${URL.createObjectURL(photo)}" alt="">`; }
+    catch (err) { toast(err.message, true); }
+  });
+  form.querySelector('#cancel').addEventListener('click', () => { step.innerHTML = ''; done(); });
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(form));
+    const errEl = form.querySelector('#store-error');
+    if (!known && !(f.name || '').trim()) { errEl.hidden = false; errEl.textContent = 'Bitte einen Namen eintragen.'; form.elements.name.focus(); return; }
+    const btn = form.querySelector('[type=submit]'); btn.disabled = true; btn.setAttribute('aria-busy', 'true');
+    try {
+      const product = known || await api('/pantry/products', { method: 'POST', blob: photo || undefined,
+        json: { ean: p.ean, name: f.name, brand: f.brand, quantity: f.quantity, imageUrl: photo ? '' : p.imageUrl } });
+      await api('/pantry/items', { method: 'POST', json: { ean: product.ean, bestBefore: f.bestBefore, qty: f.qty, location: f.location } });
+      localStorage.setItem('pantry-location', f.location);
+      toast(`${product.name} eingelagert${f.bestBefore ? `, MHD ${fmtDate(f.bestBefore)}` : ''}`);
+      step.innerHTML = ''; done();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) { errEl.hidden = false; errEl.textContent = err.message; btn.disabled = false; btn.removeAttribute('aria-busy'); }
+  });
+}
+
+// ---------- Einzelner Posten ----------
+async function viewPantryLot(id) {
+  app.innerHTML = skeletonList(2);
+  const { products, items } = await api('/pantry');
+  const lot = items.find(i => i.id === id);
+  if (!lot) { app.innerHTML = `<div class="state"><h2>Nicht mehr im Vorrat</h2><p>Diese Packung wurde schon entnommen.</p><a class="btn" href="#/vorrat">Zum Vorrat</a></div>`; return; }
+  const p = products.find(x => x.ean === lot.ean);
+  const others = items.filter(i => i.ean === lot.ean && i.id !== lot.id);
+  const st = status(lot.bestBefore);
+  document.title = p.name;
+  app.innerHTML = `<a class="back" href="#/vorrat">Vorrat</a>
+    <div class="product-card">
+      <span class="lot-img big">${productImg(p)}</span>
+      <div><h1 class="page-title">${esc(p.name)}</h1><p class="lot-meta">${productLine(p)}</p>
+        <span class="badge ${st.cls}">${st.text}</span></div>
+    </div>
+    <form class="form" id="lot" novalidate style="margin-top: var(--space-lg)">
+      <label class="field"><span>Mindesthaltbar bis</span><input type="date" name="bestBefore" value="${lot.bestBefore || ''}"></label>
+      <label class="field" style="max-width: 10rem"><span>Menge</span><input type="number" name="qty" min="1" max="9999" inputmode="numeric" value="${lot.qty}"></label>
+      <div class="field"><span>Ort</span>${locationChoices('location', lot.location)}</div>
+      <div class="actions"><button class="btn btn-primary" type="submit">Speichern</button>
+        <button class="btn btn-danger" type="button" id="del">Alles entnehmen</button></div>
+    </form>
+    ${others.length ? `<h2 class="section-title">Weitere Packungen davon</h2><ul class="lot-list">${others.map(o => `<li class="lot ${status(o.bestBefore).cls}"><a class="lot-main" href="#/vorrat/posten/${o.id}">
+      <span class="lot-info"><span class="lot-name">${o.qty}× ${esc(o.location)}</span><span class="badge ${status(o.bestBefore).cls}">${status(o.bestBefore).text}</span></span></a></li>`).join('')}</ul>` : ''}
+    <p class="field-hint" style="margin-top: var(--space-lg)">${/^\d+$/.test(p.ean) ? `Strichcode ${esc(p.ean)}` : 'Ohne Strichcode'}</p>`;
+  const form = app.querySelector('#lot');
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    try { await api('/pantry/items/' + id, { method: 'PUT', json: Object.fromEntries(new FormData(form)) }); toast('Gespeichert'); location.hash = '#/vorrat'; }
+    catch (err) { toast(err.message, true); }
+  });
+  app.querySelector('#del').addEventListener('click', async () => {
+    if (!confirm(`Alle ${lot.qty} Packungen „${p.name}“ mit diesem MHD aus dem Vorrat nehmen?`)) return;
+    try { await api('/pantry/items/' + id, { method: 'DELETE' }); toast('Entnommen'); location.hash = '#/vorrat'; }
+    catch (err) { toast(err.message, true); }
+  });
+}
