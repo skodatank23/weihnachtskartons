@@ -1,0 +1,370 @@
+'use strict';
+// Weihnachtskartons – Oberfläche. Routen: #/  #/karton/neu  #/karton/ID  #/karton/ID/bearbeiten  #/ding/ID  #/suche?q=
+
+const app = document.getElementById('app');
+const qInput = document.getElementById('q');
+const toastEl = document.getElementById('toast');
+
+// ---------- helpers ----------
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Bilder werden als <img data-photo="name" data-size="thumb|full"> geschrieben und danach aus dem Handyspeicher gefüllt.
+const photoAttr = (name, size = 'thumb') => `data-photo="${esc(name)}" data-size="${size}"`;
+async function hydratePhotos(root) {
+  for (const img of root.querySelectorAll('img[data-photo]:not([src])')) {
+    Store.photoURL(img.dataset.photo, img.dataset.size).then(u => { if (u) img.src = u; });
+  }
+}
+new MutationObserver(() => hydratePhotos(app)).observe(app, { childList: true, subtree: true });
+
+let persistAsked = false;
+async function api(path, opts = {}) {
+  const data = await Store.api(path, opts);
+  if (opts.method && opts.method !== 'GET' && !persistAsked) { persistAsked = true; Store.persist().catch(() => {}); }
+  return data;
+}
+const fmtMB = b => b == null ? 'unbekannt' : (b / 1048576 >= 1000 ? (b / 1073741824).toFixed(1).replace('.', ',') + ' GB' : Math.max(0.1, b / 1048576).toFixed(1).replace('.', ',') + ' MB');
+
+let toastTimer;
+function toast(msg, isError = false) {
+  toastEl.textContent = msg;
+  toastEl.className = 'toast' + (isError ? ' error' : '');
+  toastEl.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toastEl.hidden = true; }, isError ? 5000 : 2500);
+}
+
+function errorState(err, retry = true) {
+  return `<div class="state error" role="alert"><h2>Das hat nicht geklappt</h2><p>${esc(err.message)}</p>
+    ${retry ? '<button class="btn" type="button" data-action="reload">Nochmal versuchen</button>' : ''}</div>`;
+}
+const skeletonList = n => `<div aria-busy="true" aria-label="Lädt">${'<div class="skeleton skeleton-row"></div>'.repeat(n)}</div>`;
+
+// Fotos auf dem Handy verkleinern (max. 1600 px, JPEG), damit das Hochladen schnell geht.
+async function shrink(file, max = 1600) {
+  let src;
+  try { src = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+  catch {
+    src = await new Promise((resolve, reject) => {
+      const img = new Image(); img.onload = () => resolve(img); img.onerror = () => reject(new Error(`${file.name} ist kein lesbares Bild.`));
+      img.src = URL.createObjectURL(file);
+    });
+  }
+  const w = src.width, h = src.height, scale = Math.min(1, max / Math.max(w, h));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(w * scale); canvas.height = Math.round(h * scale);
+  canvas.getContext('2d').drawImage(src, 0, 0, canvas.width, canvas.height);
+  return new Promise((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error('Bild konnte nicht umgewandelt werden.')), 'image/jpeg', 0.85));
+}
+
+function itemCard(it, showBox = false) {
+  const photo = it.photos[0];
+  return `<li><a class="item-card" href="#/ding/${it.id}">
+    <div class="photo">${photo ? `<img ${photoAttr(photo)} alt="">` : '<span class="none">Kein Foto</span>'}
+      ${it.photos.length > 1 ? `<span class="count">${it.photos.length} Fotos</span>` : ''}</div>
+    <span class="name${it.name ? '' : ' missing'}">${it.name ? esc(it.name) : 'Noch ohne Namen'}${it.qty > 1 ? ` (${it.qty}×)` : ''}</span>
+    ${showBox && it.box ? `<span class="where">Karton ${esc(it.box.number)}${it.box.title ? `, ${esc(it.box.title)}` : ''}</span>` : ''}
+  </a></li>`;
+}
+
+// ---------- screens ----------
+async function viewHome() {
+  document.title = 'Weihnachtskartons';
+  app.innerHTML = `<div class="page-head"><div><h1 class="page-title">Alle Kartons</h1><p class="sub" id="count">&nbsp;</p></div>
+    <a class="btn btn-primary" href="#/karton/neu">Neuer Karton</a></div>${skeletonList(4)}`;
+  const boxes = await api('/boxes');
+  const items = boxes.reduce((s, b) => s + b.itemCount, 0);
+  app.querySelector('[aria-busy]').outerHTML = boxes.length ? `<ul class="box-list">${boxes.map(b => `
+    <li class="box-row"><a class="box-link" href="#/karton/${b.id}">
+      <span class="box-no" aria-label="Karton ${esc(b.number)}">${esc(b.number)}</span>
+      <span class="info"><span class="title">${b.title ? esc(b.title) : `Karton ${esc(b.number)}`}</span>
+        <span class="preview">${b.itemCount ? `${b.itemCount} ${b.itemCount === 1 ? 'Gegenstand' : 'Gegenstände'}${b.preview.length ? `: ${esc(b.preview.join(', '))}` : ''}` : 'Noch leer'}</span>
+        ${b.location ? `<span class="preview">Steht: ${esc(b.location)}</span>` : ''}</span>
+      <span class="thumb">${b.cover ? `<img ${photoAttr(b.cover)} alt="">` : ''}</span>
+    </a></li>`).join('')}</ul>`
+    : `<div class="state"><h2>Noch kein Karton eingetragen</h2><p>Leg deinen ersten Karton mit seiner Nummer an. Danach fotografierst du, was drin ist, oder wählst die Fotos aus der Galerie.</p>
+       <a class="btn btn-primary" href="#/karton/neu">Ersten Karton anlegen</a></div>`;
+  app.querySelector('#count').textContent = boxes.length ? `${boxes.length} ${boxes.length === 1 ? 'Karton' : 'Kartons'}, ${items} ${items === 1 ? 'Gegenstand' : 'Gegenstände'}` : '';
+  const last = localStorage.getItem('lastBackup');
+  const stale = items > 0 && (!last || Date.now() - Date.parse(last) > 30 * 864e5);
+  app.insertAdjacentHTML('beforeend', `<div class="backup-note${stale ? ' due' : ''}">
+    <p>${stale ? (last ? 'Deine letzte Sicherung ist über einen Monat alt.' : 'Du hast noch keine Sicherung gemacht.') + ' Alles liegt nur auf diesem Handy.' : (last ? `Letzte Sicherung: ${new Date(last).toLocaleDateString('de-DE')}` : 'Alles wird nur auf diesem Handy gespeichert.')}</p>
+    <a class="btn${stale ? ' btn-primary' : ' btn-quiet'}" href="#/sicherung">Sicherung</a></div>`);
+}
+
+async function viewBackup() {
+  document.title = 'Sicherung';
+  app.innerHTML = skeletonList(2);
+  const u = await Store.usage();
+  const last = localStorage.getItem('lastBackup');
+  app.innerHTML = `<a class="back" href="#/">Alle Kartons</a>
+    <div class="page-head"><div><h1 class="page-title">Sicherung</h1>
+      <p class="sub">${u.boxes} Kartons, ${u.items} Gegenstände, ${u.photos} Fotos, belegt ${fmtMB(u.used)}</p></div></div>
+    <div class="form">
+      <p>Alles liegt nur auf diesem Handy. Wenn das Handy kaputtgeht oder du die Browserdaten löschst, ist es weg. Speichere deshalb ab und zu eine Sicherungsdatei, z. B. in Google Drive oder auf den PC.</p>
+      <p class="sub">${last ? `Letzte Sicherung: ${new Date(last).toLocaleString('de-DE')}` : 'Noch keine Sicherung gemacht.'}${u.persisted ? '' : ' Der Browser hat den Speicher noch nicht als dauerhaft markiert. Installier die App auf dem Startbildschirm, dann löscht er nichts von selbst.'}</p>
+      <div class="actions"><button class="btn btn-primary" type="button" id="export">Sicherungsdatei speichern</button></div>
+      <h2 class="section-title">Sicherung einspielen</h2>
+      <p>Zum Beispiel auf einem neuen Handy. <strong>Achtung:</strong> Das ersetzt alles, was jetzt in der App steht.</p>
+      <div class="actions"><label class="btn file-btn">Sicherungsdatei wählen<input type="file" id="import" accept=".kartons,application/octet-stream"></label></div>
+      <div id="progress"></div>
+    </div>`;
+  app.querySelector('#export').addEventListener('click', async e => {
+    const btn = e.currentTarget; btn.disabled = true; btn.setAttribute('aria-busy', 'true'); btn.textContent = 'Wird erstellt …';
+    try {
+      const blob = await Store.exportBackup();
+      const name = `weihnachtskartons-${new Date().toISOString().slice(0, 10)}.kartons`;
+      const file = new File([blob], name, { type: 'application/octet-stream' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: 'Weihnachtskartons Sicherung' }); }
+        catch (err) { if (err.name === 'AbortError') throw new Error('Sicherung abgebrochen.'); else throw err; }
+      } else {
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      }
+      localStorage.setItem('lastBackup', new Date().toISOString());
+      toast(`Sicherung erstellt (${fmtMB(blob.size)})`);
+      viewBackup();
+    } catch (err) { toast(err.message, true); btn.disabled = false; btn.removeAttribute('aria-busy'); btn.textContent = 'Sicherungsdatei speichern'; }
+  });
+  app.querySelector('#import').addEventListener('change', async e => {
+    const f = e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    if (!confirm(`„${f.name}“ einspielen? Alles, was jetzt in der App steht, wird dadurch ersetzt.`)) return;
+    app.querySelector('#progress').innerHTML = '<div class="progress" role="status">Sicherung wird eingespielt …</div>';
+    try {
+      const r = await Store.importBackup(f);
+      toast(`Eingespielt: ${r.boxes} Kartons, ${r.items} Gegenstände, ${r.photos} Fotos`);
+      location.hash = '#/';
+    } catch (err) { app.querySelector('#progress').innerHTML = ''; toast(err.message, true); }
+  });
+}
+
+async function viewBoxForm(id) {
+  const box = id ? await api('/boxes/' + id) : null;
+  let suggestion = '';
+  if (!box) {
+    const boxes = await api('/boxes');
+    const nums = boxes.map(b => parseInt(b.number, 10)).filter(n => !isNaN(n));
+    suggestion = String(nums.length ? Math.max(...nums) + 1 : 1);
+  }
+  document.title = box ? `Karton ${box.number} bearbeiten` : 'Neuer Karton';
+  app.innerHTML = `<a class="back" href="${box ? `#/karton/${box.id}` : '#/'}">Zurück</a>
+    <div class="page-head"><h1 class="page-title">${box ? `Karton ${esc(box.number)} bearbeiten` : 'Neuer Karton'}</h1></div>
+    <form class="form" id="box-form" novalidate>
+      <div class="form-row">
+        <label class="field"><span>Nummer</span><input type="text" name="number" required inputmode="numeric" maxlength="20" value="${esc(box ? box.number : suggestion)}"></label>
+        <label class="field"><span>Kurzer Name (optional)</span><input type="text" name="title" maxlength="120" placeholder="z. B. Baumschmuck rot" value="${esc(box?.title)}"></label>
+      </div>
+      <label class="field"><span>Wo steht der Karton? (optional)</span><input type="text" name="location" maxlength="120" placeholder="z. B. Dachboden, links hinten" value="${esc(box?.location)}"></label>
+      <label class="field"><span>Notiz (optional)</span><textarea name="note" maxlength="2000">${esc(box?.note)}</textarea></label>
+      <p class="field-hint" id="form-error" role="alert" hidden></p>
+      <div class="actions"><button class="btn btn-primary" type="submit">${box ? 'Speichern' : 'Karton anlegen'}</button>
+        <a class="btn btn-quiet" href="${box ? `#/karton/${box.id}` : '#/'}">Abbrechen</a></div>
+    </form>`;
+  const form = app.querySelector('#box-form');
+  const numInput = form.elements.number;
+  if (!box) numInput.select();
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(form));
+    const errEl = form.querySelector('#form-error');
+    if (!data.number.trim()) { numInput.setAttribute('aria-invalid', 'true'); errEl.hidden = false; errEl.textContent = 'Bitte eine Kartonnummer angeben.'; numInput.focus(); return; }
+    const btn = form.querySelector('[type=submit]'); btn.setAttribute('aria-busy', 'true'); btn.disabled = true;
+    try {
+      const saved = await api(box ? '/boxes/' + box.id : '/boxes', { method: box ? 'PUT' : 'POST', json: data });
+      toast(box ? 'Gespeichert' : `Karton ${saved.number} angelegt`);
+      location.hash = '#/karton/' + saved.id;
+    } catch (err) {
+      numInput.setAttribute('aria-invalid', 'true'); errEl.hidden = false; errEl.textContent = err.message;
+      btn.removeAttribute('aria-busy'); btn.disabled = false;
+    }
+  });
+}
+
+async function viewBox(id) {
+  app.innerHTML = skeletonList(3);
+  const box = await api('/boxes/' + id);
+  document.title = `Karton ${box.number}`;
+  app.innerHTML = `<a class="back" href="#/">Alle Kartons</a>
+    <section class="box-hero">
+      <span class="box-no" aria-hidden="true">${esc(box.number)}</span>
+      <div class="meta"><span class="label">Karton ${esc(box.number)}</span>
+        <h1>${box.title ? esc(box.title) : `Karton ${esc(box.number)}`}</h1>
+        ${box.location ? `<span class="sub">Steht: ${esc(box.location)}</span>` : ''}
+        <span class="sub">${box.itemCount} ${box.itemCount === 1 ? 'Gegenstand' : 'Gegenstände'}</span></div>
+      ${box.note ? `<p class="note" style="grid-column: 1 / -1">${esc(box.note)}</p>` : ''}
+    </section>
+    <div class="box-toolbar">
+      <label class="btn btn-primary file-btn">Fotos aus Galerie<input type="file" accept="image/*" multiple data-upload="gallery"></label>
+      <label class="btn file-btn">Foto aufnehmen<input type="file" accept="image/*" capture="environment" data-upload="camera"></label>
+      <button class="btn" type="button" data-action="add-text">Ohne Foto eintragen</button>
+      <a class="btn btn-quiet" href="#/karton/${box.id}/bearbeiten">Karton bearbeiten</a>
+    </div>
+    <p class="field-hint">Jedes Foto wird ein eigener Gegenstand. Den Namen kannst du danach eintragen.</p>
+    <div id="progress"></div>
+    <h2 class="section-title">Inhalt</h2>
+    ${box.items.length ? `<ul class="item-grid">${box.items.map(it => itemCard(it)).join('')}</ul>`
+      : `<div class="state"><h2>Dieser Karton ist noch leer</h2><p>Fotografiere die Sachen, die drin sind, oder wähle die Fotos aus deiner Galerie.</p></div>`}
+    <h2 class="section-title">Karton löschen</h2>
+    <p class="field-hint">Löscht den Karton mit allen Gegenständen und Fotos.</p>
+    <div class="actions" style="margin-top: var(--space-sm)"><button class="btn btn-danger" type="button" data-action="delete-box">Karton ${esc(box.number)} löschen</button></div>`;
+
+  app.querySelectorAll('[data-upload]').forEach(inp => inp.addEventListener('change', async () => {
+    const files = [...inp.files]; inp.value = '';
+    if (files.length) await uploadAsItems(box, files);
+  }));
+  app.querySelector('[data-action=add-text]').addEventListener('click', async () => {
+    const name = prompt('Was ist es?');
+    if (name === null || !name.trim()) return;
+    try { await api('/items', { method: 'POST', json: { boxId: box.id, name } }); toast('Eingetragen'); route(); }
+    catch (err) { toast(err.message, true); }
+  });
+  app.querySelector('[data-action=delete-box]').addEventListener('click', async () => {
+    if (!confirm(`Karton ${box.number} mit ${box.itemCount} Gegenständen und allen Fotos wirklich löschen? Das kann nicht rückgängig gemacht werden.`)) return;
+    try { await api('/boxes/' + box.id, { method: 'DELETE' }); toast(`Karton ${box.number} gelöscht`); location.hash = '#/'; }
+    catch (err) { toast(err.message, true); }
+  });
+}
+
+async function uploadAsItems(box, files) {
+  const prog = app.querySelector('#progress');
+  let done = 0, failed = 0;
+  const show = () => { prog.innerHTML = `<div class="progress" role="status">Lade hoch: ${done} von ${files.length}${failed ? `, ${failed} fehlgeschlagen` : ''}</div>`; };
+  show();
+  app.querySelectorAll('[data-upload]').forEach(i => i.disabled = true);
+  for (const f of files) {
+    try {
+      const blob = await shrink(f);
+      const item = await api('/items', { method: 'POST', json: { boxId: box.id, name: '' } });
+      await api(`/items/${item.id}/photos`, { method: 'POST', blob });
+    } catch (err) { failed++; console.error(err); }
+    done++; show();
+  }
+  toast(failed ? `${done - failed} Fotos gespeichert, ${failed} fehlgeschlagen` : `${done} ${done === 1 ? 'Foto' : 'Fotos'} gespeichert`, failed > 0);
+  route();
+}
+
+async function viewItem(id) {
+  app.innerHTML = skeletonList(2);
+  const [item, boxes] = await Promise.all([api('/items/' + id), api('/boxes')]);
+  document.title = item.name || 'Gegenstand';
+  let current = 0;
+  app.innerHTML = `<a class="back" href="#/karton/${item.boxId}">Zurück zu Karton ${esc(item.box?.number)}</a>
+    <div class="item-layout">
+      <div class="gallery">
+        <div class="main" id="main-photo"></div>
+        <ul class="thumbs" id="thumbs"></ul>
+        <div class="actions">
+          <label class="btn file-btn">Foto hinzufügen<input type="file" accept="image/*" multiple id="add-photo"></label>
+          <button class="btn btn-quiet" type="button" id="del-photo" hidden>Dieses Foto entfernen</button>
+        </div>
+      </div>
+      <form class="form" id="item-form" novalidate>
+        <label class="field"><span>Was ist es?</span><input type="text" name="name" maxlength="200" placeholder="z. B. Lichterkette 10 m, warmweiß" value="${esc(item.name)}"></label>
+        <label class="field" style="max-width: 10rem"><span>Anzahl</span><input type="number" name="qty" min="1" max="9999" inputmode="numeric" value="${item.qty || 1}"></label>
+        <label class="field"><span>Notiz (optional)</span><textarea name="note" maxlength="2000" placeholder="z. B. eine Birne defekt">${esc(item.note)}</textarea></label>
+        <label class="field"><span>Liegt in Karton</span><select name="boxId">${boxes.map(b => `<option value="${b.id}"${b.id === item.boxId ? ' selected' : ''}>Karton ${esc(b.number)}${b.title ? `, ${esc(b.title)}` : ''}</option>`).join('')}</select></label>
+        <div class="actions"><button class="btn btn-primary" type="submit">Speichern</button>
+          <button class="btn btn-danger" type="button" id="del-item">Gegenstand löschen</button></div>
+      </form>
+    </div>`;
+
+  const mainEl = app.querySelector('#main-photo'), thumbsEl = app.querySelector('#thumbs'), delPhoto = app.querySelector('#del-photo');
+  function renderPhotos() {
+    current = Math.min(current, Math.max(0, item.photos.length - 1));
+    mainEl.innerHTML = item.photos.length ? `<img ${photoAttr(item.photos[current], 'full')} alt="${esc(item.name || 'Foto')}">` : '<div class="none">Noch kein Foto. Füge eins hinzu, dann erkennst du es später sofort.</div>';
+    thumbsEl.innerHTML = item.photos.length > 1 ? item.photos.map((p, i) => `<li><button class="pick" type="button" data-i="${i}" aria-label="Foto ${i + 1}" aria-current="${i === current}"><img ${photoAttr(p)} alt=""></button></li>`).join('') : '';
+    delPhoto.hidden = !item.photos.length;
+  }
+  renderPhotos();
+  thumbsEl.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) { current = +b.dataset.i; renderPhotos(); } });
+
+  app.querySelector('#add-photo').addEventListener('change', async e => {
+    const files = [...e.target.files]; e.target.value = '';
+    for (const f of files) {
+      try { const blob = await shrink(f); Object.assign(item, await api(`/items/${item.id}/photos`, { method: 'POST', blob })); current = item.photos.length - 1; renderPhotos(); }
+      catch (err) { toast(err.message, true); }
+    }
+    if (files.length) toast('Foto gespeichert');
+  });
+  delPhoto.addEventListener('click', async () => {
+    if (!confirm('Dieses Foto entfernen?')) return;
+    try { Object.assign(item, await api(`/items/${item.id}/photos/${encodeURIComponent(item.photos[current])}`, { method: 'DELETE' })); renderPhotos(); toast('Foto entfernt'); }
+    catch (err) { toast(err.message, true); }
+  });
+
+  const form = app.querySelector('#item-form');
+  if (!item.name) form.elements.name.focus();
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = form.querySelector('[type=submit]'); btn.disabled = true; btn.setAttribute('aria-busy', 'true');
+    try {
+      const saved = await api('/items/' + item.id, { method: 'PUT', json: Object.fromEntries(new FormData(form)) });
+      const moved = saved.boxId !== item.boxId;
+      toast(moved ? `Verschoben in Karton ${boxes.find(b => b.id === saved.boxId)?.number}` : 'Gespeichert');
+      location.hash = '#/karton/' + item.boxId;
+    } catch (err) { toast(err.message, true); btn.disabled = false; btn.removeAttribute('aria-busy'); }
+  });
+  app.querySelector('#del-item').addEventListener('click', async () => {
+    if (!confirm(`„${item.name || 'Diesen Gegenstand'}“ mit allen Fotos löschen?`)) return;
+    try { await api('/items/' + item.id, { method: 'DELETE' }); toast('Gelöscht'); location.hash = '#/karton/' + item.boxId; }
+    catch (err) { toast(err.message, true); }
+  });
+}
+
+async function viewSearch(q) {
+  document.title = `Suche: ${q}`;
+  if (qInput.value !== q) qInput.value = q;
+  app.innerHTML = skeletonList(2);
+  const { items, boxes } = await api('/search?q=' + encodeURIComponent(q));
+  if (!items.length && !boxes.length) {
+    app.innerHTML = `<div class="state"><h2>Nichts gefunden für „${esc(q)}“</h2><p>Probier ein anderes Wort, z. B. nur „Kugel“ statt „rote Kugeln“. Gegenstände ohne Namen findet die Suche nicht, gib ihnen am besten einen.</p>
+      <a class="btn" href="#/">Alle Kartons ansehen</a></div>`;
+    return;
+  }
+  // Treffer nach Karton gruppieren, damit man sofort sieht, welchen Karton man holen muss.
+  const groups = new Map();
+  for (const it of items) { const k = it.boxId; if (!groups.has(k)) groups.set(k, { box: it.box, items: [] }); groups.get(k).items.push(it); }
+  app.innerHTML = `<div class="page-head"><div><h1 class="page-title">Suche: „${esc(q)}“</h1>
+      <p class="sub">${items.length} ${items.length === 1 ? 'Treffer' : 'Treffer'} in ${groups.size} ${groups.size === 1 ? 'Karton' : 'Kartons'}</p></div></div>
+    ${[...groups.values()].map(g => `<section class="result-box">
+      <a class="box-link" href="#/karton/${g.box.id}" style="border-top: var(--rule-ink) solid var(--color-rule-ink); margin-bottom: var(--space-sm)">
+        <span class="box-no">${esc(g.box.number)}</span>
+        <span class="info"><span class="title">${g.box.title ? esc(g.box.title) : `Karton ${esc(g.box.number)}`}</span>${g.box.location ? `<span class="preview">Steht: ${esc(g.box.location)}</span>` : ''}</span><span></span></a>
+      <ul class="item-grid">${g.items.map(it => itemCard(it)).join('')}</ul></section>`).join('')}
+    ${boxes.length ? `<h2 class="section-title">Passende Kartons</h2><ul class="box-list">${boxes.map(b => `<li class="box-row"><a class="box-link" href="#/karton/${b.id}"><span class="box-no">${esc(b.number)}</span><span class="info"><span class="title">${b.title ? esc(b.title) : `Karton ${esc(b.number)}`}</span>${b.location ? `<span class="preview">Steht: ${esc(b.location)}</span>` : ''}</span><span></span></a></li>`).join('')}</ul>` : ''}`;
+}
+
+// ---------- router ----------
+async function route() {
+  const hash = location.hash.slice(1) || '/';
+  const [path, query] = hash.split('?');
+  const parts = path.split('/').filter(Boolean);
+  if (parts[0] !== 'suche' && document.activeElement !== qInput) qInput.value = '';
+  try {
+    if (parts[0] === 'karton' && parts[1] === 'neu') await viewBoxForm(null);
+    else if (parts[0] === 'karton' && parts[2] === 'bearbeiten') await viewBoxForm(parts[1]);
+    else if (parts[0] === 'karton' && parts[1]) await viewBox(parts[1]);
+    else if (parts[0] === 'ding' && parts[1]) await viewItem(parts[1]);
+    else if (parts[0] === 'sicherung') await viewBackup();
+    else if (parts[0] === 'suche') {
+      const q = new URLSearchParams(query).get('q') || '';
+      if (q.trim()) await viewSearch(q.trim()); else { location.hash = '#/'; return; }
+    } else { qInput.value = ''; await viewHome(); }
+  } catch (err) { app.innerHTML = errorState(err); }
+  if (parts[0] !== 'suche') window.scrollTo(0, 0);
+}
+
+app.addEventListener('click', e => { if (e.target.closest('[data-action=reload]')) route(); });
+let searchTimer;
+qInput.addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    const q = qInput.value.trim();
+    const target = q ? '#/suche?q=' + encodeURIComponent(q) : '#/';
+    if (location.hash !== target) history.replaceState(null, '', target), route();
+  }, 250);
+});
+document.getElementById('search-form').addEventListener('submit', e => { e.preventDefault(); qInput.blur(); });
+window.addEventListener('hashchange', route);
+route();
