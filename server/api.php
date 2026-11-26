@@ -1,0 +1,362 @@
+<?php
+// Weihnachtskartons + Vorrat – Server-Teil für den eigenen Server.
+// Aufruf: api.php?r=/boxes  (Bearer-Token aus /login). Fotos über signierte Links: api.php?r=/photo&p=..&e=..&s=..
+// Daten liegen außerhalb des Web-Ordners (siehe kartons-config.php): db.json, users.json, sessions.json, photos/, backups/.
+declare(strict_types=1);
+
+$cfgFile = getenv('KARTONS_CONFIG') ?: dirname(__DIR__) . '/kartons-config.php';
+if (!is_file($cfgFile)) { http_response_code(500); exit('{"error":"Konfiguration fehlt"}'); }
+$CFG = require $cfgFile;
+$DATA = rtrim($CFG['data_dir'], '/\\');
+$SECRET = $CFG['secret'];
+@mkdir($DATA . '/photos', 0750, true);
+@mkdir($DATA . '/backups', 0750, true);
+
+const LOCATIONS = ['Vorratskammer', 'Kühlschrank', 'Gefriertruhe'];
+const SESSION_DAYS = 180;
+
+// ---------- Helfer ----------
+function out($data, int $status = 200): void {
+  http_response_code($status);
+  header('Content-Type: application/json; charset=utf-8');
+  header('Cache-Control: no-store');
+  echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+  exit;
+}
+function fail(string $msg, int $status = 400): void { out(['error' => $msg], $status); }
+function str($v, int $max = 500): string { return is_string($v) ? mb_substr(trim($v), 0, $max) : ''; }
+function qty($v): int { $n = (int)$v; return max(1, min(9999, $n ?: 1)); }
+function uuid(): string { $b = random_bytes(16); $b[6] = chr(ord($b[6]) & 0x0f | 0x40); $b[8] = chr(ord($b[8]) & 0x3f | 0x80); return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($b), 4)); }
+function now(): string { return gmdate('Y-m-d\TH:i:s.v\Z'); }
+function body(): array { $j = json_decode(file_get_contents('php://input') ?: '{}', true); return is_array($j) ? $j : []; }
+function isoDate($v): ?string { return is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) ? $v : null; }
+
+// JSON-Datei mit Sperre lesen/ändern (alle Änderungen laufen nacheinander)
+function withFile(string $file, callable $fn, $default) {
+  $h = fopen($file, 'c+'); if (!$h) fail('Speicher nicht erreichbar.', 500);
+  flock($h, LOCK_EX);
+  $raw = stream_get_contents($h);
+  $data = $raw ? json_decode($raw, true) : $default;
+  if (!is_array($data)) { flock($h, LOCK_UN); fclose($h); fail('Datenfehler.', 500); }
+  $changed = false;
+  $result = $fn($data, $changed);
+  if ($changed) { ftruncate($h, 0); rewind($h); fwrite($h, json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)); fflush($h); }
+  flock($h, LOCK_UN); fclose($h);
+  return $result;
+}
+function readFileJson(string $file, $default) { $raw = @file_get_contents($file); $d = $raw ? json_decode($raw, true) : null; return is_array($d) ? $d : $default; }
+$EMPTY = ['boxes' => [], 'items' => [], 'pantry_products' => [], 'pantry_items' => []];
+function db(callable $fn) { global $DATA, $EMPTY; return withFile($DATA . '/db.json', $fn, $EMPTY); }
+function dbRead(): array { global $DATA, $EMPTY; return readFileJson($DATA . '/db.json', $EMPTY) + $EMPTY; }
+
+// Tägliche Sicherung (die letzten 30 Tage)
+function dailyBackup(): void {
+  global $DATA;
+  $f = $DATA . '/backups/db_' . date('Y-m-d') . '.json';
+  if (!is_file($f) && is_file($DATA . '/db.json')) {
+    @copy($DATA . '/db.json', $f);
+    foreach (glob($DATA . '/backups/db_*.json') as $old) if (filemtime($old) < time() - 30 * 86400) @unlink($old);
+  }
+}
+
+// ---------- Anmeldung ----------
+function users(): array { global $DATA; return readFileJson($DATA . '/users.json', []); }
+function auth(): string {
+  global $DATA;
+  $h = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
+  if (!preg_match('/^Bearer\s+([a-f0-9]{64})$/', $h, $m)) fail('Bitte anmelden.', 401);
+  $hash = hash('sha256', $m[1]);
+  $sessions = readFileJson($DATA . '/sessions.json', []);
+  $s = $sessions[$hash] ?? null;
+  if (!$s || $s['until'] < time() || !isset(users()[$s['email']])) fail('Bitte neu anmelden.', 401);
+  return $s['email'];
+}
+function login(array $b): void {
+  global $DATA;
+  $email = strtolower(str($b['email'] ?? '', 200)); $pw = (string)($b['password'] ?? '');
+  // einfache Bremse gegen Durchprobieren: max. 10 Fehlversuche pro Stunde und Adresse
+  $ip = $_SERVER['REMOTE_ADDR'] ?? '?';
+  $tooMany = withFile($DATA . '/login_fails.json', function (&$f, &$ch) use ($ip) {
+    $f = array_filter($f, fn($t) => $t > time() - 3600); $ch = true;
+    return count(array_filter(array_keys($f), fn($k) => str_starts_with($k, $ip . '|'))) >= 10;
+  }, []);
+  if ($tooMany) fail('Zu viele Versuche. Bitte in einer Stunde nochmal.', 429);
+  $u = users()[$email] ?? null;
+  if (!$u || !password_verify($pw, $u['hash'])) {
+    withFile($DATA . '/login_fails.json', function (&$f, &$ch) use ($ip) { $f[$ip . '|' . bin2hex(random_bytes(4))] = time(); $ch = true; }, []);
+    usleep(400000);
+    fail('E-Mail oder Passwort stimmt nicht.', 400);
+  }
+  $token = bin2hex(random_bytes(32));
+  $until = time() + SESSION_DAYS * 86400;
+  withFile($DATA . '/sessions.json', function (&$s, &$ch) use ($token, $email, $until) {
+    $s = array_filter($s, fn($x) => $x['until'] > time());
+    $s[hash('sha256', $token)] = ['email' => $email, 'until' => $until]; $ch = true;
+  }, []);
+  out(['token' => $token, 'email' => $email, 'expiresAt' => $until * 1000]);
+}
+function logout(): void {
+  global $DATA;
+  $h = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
+  if (preg_match('/^Bearer\s+([a-f0-9]{64})$/', $h, $m)) {
+    withFile($DATA . '/sessions.json', function (&$s, &$ch) use ($m) { unset($s[hash('sha256', $m[1])]); $ch = true; }, []);
+  }
+  out(['ok' => true]);
+}
+
+// ---------- Fotos ----------
+// Name wie "itemId/zufall" → Dateien "<name>.jpg" (groß) und "<name>_t.jpg" (Vorschau)
+function photoPath(string $rel): string {
+  global $DATA;
+  if (!preg_match('#^[a-zA-Z0-9_-]+(/[a-zA-Z0-9_-]+)*(_t)?\.jpg$#', $rel)) fail('Ungültiger Pfad.');
+  return $DATA . '/photos/' . $rel;
+}
+function saveUpload(string $field, string $rel): void {
+  $f = $_FILES[$field] ?? null;
+  if (!$f || $f['error'] !== UPLOAD_ERR_OK) fail('Foto fehlt oder ist zu groß.');
+  if ($f['size'] > 10 * 1024 * 1024) fail('Foto ist zu groß.');
+  $head = file_get_contents($f['tmp_name'], false, null, 0, 3);
+  if ($head !== "\xFF\xD8\xFF") fail('Nur JPEG-Bilder.');
+  $dest = photoPath($rel);
+  @mkdir(dirname($dest), 0750, true);
+  if (!move_uploaded_file($f['tmp_name'], $dest)) fail('Foto konnte nicht gespeichert werden.', 500);
+}
+function deletePhotos(array $names): void {
+  foreach ($names as $n) foreach (['.jpg', '_t.jpg'] as $suf) { $p = photoPath($n . $suf); if (is_file($p)) @unlink($p); }
+}
+function sign(string $rel, int $exp): string { global $SECRET; return hash_hmac('sha256', $rel . '|' . $exp, $SECRET); }
+function servePhoto(): void {
+  $rel = (string)($_GET['p'] ?? ''); $exp = (int)($_GET['e'] ?? 0); $sig = (string)($_GET['s'] ?? '');
+  if ($exp < time() || !hash_equals(sign($rel, $exp), $sig)) { http_response_code(403); exit; }
+  $p = photoPath($rel);
+  if (!is_file($p)) { http_response_code(404); exit; }
+  header('Content-Type: image/jpeg');
+  header('Content-Length: ' . filesize($p));
+  header('Cache-Control: private, max-age=3000');
+  readfile($p); exit;
+}
+
+// ---------- Kartons ----------
+function sortBoxes(array &$boxes): void {
+  usort($boxes, function ($a, $b) {
+    if (is_numeric($a['number']) && is_numeric($b['number']) && (float)$a['number'] !== (float)$b['number']) return (float)$a['number'] <=> (float)$b['number'];
+    return strnatcasecmp($a['number'], $b['number']);
+  });
+}
+function summary(array $b, array $items): array {
+  $own = array_values(array_filter($items, fn($i) => $i['boxId'] === $b['id']));
+  $cover = null; foreach ($own as $i) if ($i['photos']) { $cover = $i['photos'][0]; break; }
+  return $b + ['itemCount' => count($own), 'cover' => $cover, 'preview' => array_values(array_filter(array_map(fn($i) => $i['name'], array_slice($own, 0, 4))))];
+}
+function numberTaken(array $boxes, string $n, ?string $except = null): bool {
+  foreach ($boxes as $b) if ($b['id'] !== $except && mb_strtolower($b['number']) === mb_strtolower($n)) return true;
+  return false;
+}
+function findIdx(array $list, string $key, string $val): int { foreach ($list as $i => $x) if ($x[$key] === $val) return $i; return -1; }
+
+// ---------- Router ----------
+$r = '/' . trim((string)($_GET['r'] ?? ''), '/');
+$m = $_SERVER['REQUEST_METHOD'];
+$parts = array_map('rawurldecode', array_values(array_filter(explode('/', $r), 'strlen')));
+
+if ($r === '/photo') servePhoto();
+if ($r === '/login' && $m === 'POST') login(body());
+if ($r === '/logout' && $m === 'POST') logout();
+if ($r === '/ping') out(['ok' => true]);
+
+$EMAIL = auth();
+dailyBackup();
+
+// Signierte Foto-Links (1 Stunde)
+if ($r === '/sign' && $m === 'POST') {
+  $exp = time() + 3600; $res = [];
+  foreach ((array)(body()['paths'] ?? []) as $p) {
+    $p = (string)$p;
+    $ok = preg_match('#^[a-zA-Z0-9_-]+(/[a-zA-Z0-9_-]+)*(_t)?\.jpg$#', $p) && is_file($DATA . '/photos/' . $p);
+    $res[] = ['path' => $p, 'url' => $ok ? 'api.php?r=/photo&p=' . rawurlencode($p) . '&e=' . $exp . '&s=' . sign($p, $exp) : ''];
+  }
+  out($res);
+}
+
+// --- Kartons ---
+if (($parts[0] ?? '') === 'boxes' && count($parts) === 1) {
+  if ($m === 'GET') { $d = dbRead(); sortBoxes($d['boxes']); out(array_map(fn($b) => summary($b, $d['items']), $d['boxes'])); }
+  if ($m === 'POST') {
+    $b = body(); $number = str($b['number'] ?? '', 20) ?: fail('Bitte eine Kartonnummer angeben.');
+    $box = db(function (&$d, &$ch) use ($b, $number) {
+      if (numberTaken($d['boxes'], $number)) fail("Karton $number gibt es schon.", 409);
+      $box = ['id' => uuid(), 'number' => $number, 'title' => str($b['title'] ?? '', 120), 'location' => str($b['location'] ?? '', 120), 'note' => str($b['note'] ?? '', 2000), 'createdAt' => now()];
+      $d['boxes'][] = $box; $ch = true; return $box;
+    });
+    out(summary($box, []), 201);
+  }
+}
+if (($parts[0] ?? '') === 'boxes' && count($parts) === 2) {
+  $id = $parts[1];
+  if ($m === 'GET') {
+    $d = dbRead(); $i = findIdx($d['boxes'], 'id', $id); if ($i < 0) fail('Karton nicht gefunden. Vielleicht hat ihn jemand gelöscht.', 404);
+    $items = array_values(array_filter($d['items'], fn($x) => $x['boxId'] === $id));
+    usort($items, fn($a, $b) => strcmp($a['createdAt'], $b['createdAt']));
+    out(summary($d['boxes'][$i], $d['items']) + ['items' => $items]);
+  }
+  if ($m === 'PUT') {
+    $b = body();
+    $res = db(function (&$d, &$ch) use ($b, $id) {
+      $i = findIdx($d['boxes'], 'id', $id); if ($i < 0) fail('Karton nicht gefunden.', 404);
+      if (array_key_exists('number', $b)) {
+        $n = str($b['number'], 20) ?: fail('Bitte eine Kartonnummer angeben.');
+        if (numberTaken($d['boxes'], $n, $id)) fail("Karton $n gibt es schon.", 409);
+        $d['boxes'][$i]['number'] = $n;
+      }
+      foreach (['title', 'location'] as $k) if (array_key_exists($k, $b)) $d['boxes'][$i][$k] = str($b[$k], 120);
+      if (array_key_exists('note', $b)) $d['boxes'][$i]['note'] = str($b['note'], 2000);
+      $ch = true; return summary($d['boxes'][$i], $d['items']);
+    });
+    out($res);
+  }
+  if ($m === 'DELETE') {
+    $photos = db(function (&$d, &$ch) use ($id) {
+      $ph = [];
+      foreach ($d['items'] as $x) if ($x['boxId'] === $id) $ph = array_merge($ph, $x['photos']);
+      $d['items'] = array_values(array_filter($d['items'], fn($x) => $x['boxId'] !== $id));
+      $d['boxes'] = array_values(array_filter($d['boxes'], fn($x) => $x['id'] !== $id));
+      $ch = true; return $ph;
+    });
+    deletePhotos($photos); out(['ok' => true]);
+  }
+}
+// --- Gegenstände ---
+if (($parts[0] ?? '') === 'items' && count($parts) === 1 && $m === 'POST') {
+  $b = body();
+  $item = db(function (&$d, &$ch) use ($b) {
+    if (findIdx($d['boxes'], 'id', (string)($b['boxId'] ?? '')) < 0) fail('Karton nicht gefunden.');
+    $item = ['id' => uuid(), 'boxId' => $b['boxId'], 'name' => str($b['name'] ?? '', 200), 'note' => str($b['note'] ?? '', 2000), 'qty' => qty($b['qty'] ?? 1), 'photos' => [], 'createdAt' => now()];
+    $d['items'][] = $item; $ch = true; return $item;
+  });
+  out($item, 201);
+}
+if (($parts[0] ?? '') === 'items' && count($parts) >= 2) {
+  $id = $parts[1];
+  if (count($parts) === 2 && $m === 'GET') {
+    $d = dbRead(); $i = findIdx($d['items'], 'id', $id); if ($i < 0) fail('Gegenstand nicht gefunden. Vielleicht hat ihn jemand gelöscht.', 404);
+    $bi = findIdx($d['boxes'], 'id', $d['items'][$i]['boxId']);
+    out($d['items'][$i] + ['box' => $bi >= 0 ? $d['boxes'][$bi] : null]);
+  }
+  if (count($parts) === 2 && $m === 'PUT') {
+    $b = body();
+    out(db(function (&$d, &$ch) use ($b, $id) {
+      $i = findIdx($d['items'], 'id', $id); if ($i < 0) fail('Gegenstand nicht gefunden.', 404);
+      if (array_key_exists('name', $b)) $d['items'][$i]['name'] = str($b['name'], 200);
+      if (array_key_exists('note', $b)) $d['items'][$i]['note'] = str($b['note'], 2000);
+      if (array_key_exists('qty', $b)) $d['items'][$i]['qty'] = qty($b['qty']);
+      if (array_key_exists('boxId', $b)) { if (findIdx($d['boxes'], 'id', (string)$b['boxId']) < 0) fail('Karton nicht gefunden.'); $d['items'][$i]['boxId'] = $b['boxId']; }
+      $ch = true; return $d['items'][$i];
+    }));
+  }
+  if (count($parts) === 2 && $m === 'DELETE') {
+    $photos = db(function (&$d, &$ch) use ($id) {
+      $i = findIdx($d['items'], 'id', $id); if ($i < 0) fail('Gegenstand nicht gefunden.', 404);
+      $ph = $d['items'][$i]['photos']; array_splice($d['items'], $i, 1); $ch = true; return $ph;
+    });
+    deletePhotos($photos); out(['ok' => true]);
+  }
+  if (($parts[2] ?? '') === 'photos' && count($parts) === 3 && $m === 'POST') {
+    if (!preg_match('/^[a-f0-9-]{36}$/', $id)) fail('Ungültig.');
+    if (findIdx(dbRead()['items'], 'id', $id) < 0) fail('Gegenstand nicht gefunden.', 404);
+    $name = $id . '/' . uuid();
+    saveUpload('full', $name . '.jpg'); saveUpload('thumb', $name . '_t.jpg');
+    out(db(function (&$d, &$ch) use ($id, $name) {
+      $i = findIdx($d['items'], 'id', $id); if ($i < 0) { deletePhotos([$name]); fail('Gegenstand nicht gefunden.', 404); }
+      $d['items'][$i]['photos'][] = $name; $ch = true; return $d['items'][$i];
+    }));
+  }
+  if (($parts[2] ?? '') === 'photos' && count($parts) >= 4 && $m === 'DELETE') {
+    $name = implode('/', array_slice($parts, 3));
+    $item = db(function (&$d, &$ch) use ($id, $name) {
+      $i = findIdx($d['items'], 'id', $id); if ($i < 0) fail('Gegenstand nicht gefunden.', 404);
+      if (!in_array($name, $d['items'][$i]['photos'], true)) fail('Foto nicht gefunden.', 404);
+      $d['items'][$i]['photos'] = array_values(array_filter($d['items'][$i]['photos'], fn($p) => $p !== $name));
+      $ch = true; return $d['items'][$i];
+    });
+    deletePhotos([$name]); out($item);
+  }
+}
+// --- Suche ---
+if ($r === '/search' && $m === 'GET') {
+  $q = mb_strtolower(trim((string)($_GET['q'] ?? '')));
+  if ($q === '') out(['items' => [], 'boxes' => []]);
+  $words = preg_split('/\s+/', $q);
+  $hit = function (string $t) use ($words) { $t = mb_strtolower($t); foreach ($words as $w) if (!str_contains($t, $w)) return false; return true; };
+  $d = dbRead(); $byId = []; foreach ($d['boxes'] as $b) $byId[$b['id']] = $b;
+  $items = []; foreach ($d['items'] as $i) if ($hit($i['name'] . ' ' . $i['note'])) $items[] = $i + ['box' => $byId[$i['boxId']] ?? null];
+  $boxes = array_values(array_filter($d['boxes'], fn($b) => $hit("{$b['number']} {$b['title']} {$b['location']} {$b['note']}")));
+  sortBoxes($boxes);
+  out(['items' => array_slice($items, 0, 200), 'boxes' => array_map(fn($b) => summary($b, $d['items']), $boxes)]);
+}
+
+// --- Vorrat ---
+function lotSort(array &$lots): void { usort($lots, fn($a, $b) => strcmp($a['bestBefore'] ?? '9999-12-31', $b['bestBefore'] ?? '9999-12-31') ?: strcmp($a['createdAt'], $b['createdAt'])); }
+if (($parts[0] ?? '') === 'pantry') {
+  $p1 = $parts[1] ?? ''; $p2 = $parts[2] ?? '';
+  if ($p1 === '' && $m === 'GET') { $d = dbRead(); $lots = $d['pantry_items']; lotSort($lots); out(['products' => $d['pantry_products'], 'items' => $lots]); }
+  if ($p1 === 'products' && $p2 !== '' && $m === 'GET') {
+    $ean = rawurldecode($p2); $d = dbRead();
+    $i = findIdx($d['pantry_products'], 'ean', $ean); if ($i < 0) out(null);
+    $lots = array_values(array_filter($d['pantry_items'], fn($x) => $x['ean'] === $ean)); lotSort($lots);
+    out($d['pantry_products'][$i] + ['items' => $lots]);
+  }
+  if ($p1 === 'products' && $p2 === '' && $m === 'POST') {
+    $b = isset($_POST['json']) ? (json_decode($_POST['json'], true) ?: []) : body();
+    $ean = str($b['ean'] ?? '', 64) ?: 'ohne-' . substr(uuid(), 0, 8);
+    if (!preg_match('/^[\w-]{1,64}$/', $ean)) fail('Ungültiger Code.');
+    $name = str($b['name'] ?? '', 200) ?: fail('Bitte einen Namen angeben.');
+    $photo = null;
+    if (isset($_FILES['full'])) { $photo = 'pantry/' . $ean . '/' . uuid(); saveUpload('full', $photo . '.jpg'); saveUpload('thumb', $photo . '_t.jpg'); }
+    $img = isset($b['imageUrl']) && preg_match('#^https://#', (string)$b['imageUrl']) ? mb_substr($b['imageUrl'], 0, 500) : null;
+    out(db(function (&$d, &$ch) use ($ean, $name, $b, $photo, $img) {
+      $i = findIdx($d['pantry_products'], 'ean', $ean);
+      $row = $i >= 0 ? $d['pantry_products'][$i] : ['ean' => $ean, 'imageUrl' => '', 'photo' => '', 'createdAt' => now()];
+      $row['name'] = $name; $row['brand'] = str($b['brand'] ?? '', 120); $row['quantity'] = str($b['quantity'] ?? '', 60);
+      if (array_key_exists('imageUrl', $b)) $row['imageUrl'] = $img ?? '';
+      if ($photo) $row['photo'] = $photo;
+      if ($i >= 0) $d['pantry_products'][$i] = $row; else $d['pantry_products'][] = $row;
+      $ch = true; return $row;
+    }));
+  }
+  if ($p1 === 'items' && $p2 === '' && $m === 'POST') {
+    $b = body();
+    out(db(function (&$d, &$ch) use ($b) {
+      if (findIdx($d['pantry_products'], 'ean', (string)($b['ean'] ?? '')) < 0) fail('Artikel nicht gefunden.');
+      $lot = ['id' => uuid(), 'ean' => $b['ean'], 'bestBefore' => isoDate($b['bestBefore'] ?? null), 'qty' => qty($b['qty'] ?? 1),
+        'location' => in_array($b['location'] ?? '', LOCATIONS, true) ? $b['location'] : 'Vorratskammer', 'createdAt' => now()];
+      $d['pantry_items'][] = $lot; $ch = true; return $lot;
+    }), 201);
+  }
+  if ($p1 === 'items' && $p2 !== '') {
+    $b = $m === 'PUT' ? body() : [];
+    if ($m === 'PUT') out(db(function (&$d, &$ch) use ($b, $p2) {
+      $i = findIdx($d['pantry_items'], 'id', $p2); if ($i < 0) fail('Posten nicht gefunden.', 404);
+      if (array_key_exists('bestBefore', $b)) $d['pantry_items'][$i]['bestBefore'] = isoDate($b['bestBefore']);
+      if (array_key_exists('qty', $b)) $d['pantry_items'][$i]['qty'] = qty($b['qty']);
+      if (in_array($b['location'] ?? '', LOCATIONS, true)) $d['pantry_items'][$i]['location'] = $b['location'];
+      $ch = true; return $d['pantry_items'][$i];
+    }));
+    if ($m === 'DELETE') out(db(function (&$d, &$ch) use ($p2) {
+      $d['pantry_items'] = array_values(array_filter($d['pantry_items'], fn($x) => $x['id'] !== $p2)); $ch = true; return ['ok' => true];
+    }));
+  }
+  if ($p1 === 'take' && $m === 'POST') {
+    $b = body();
+    out(db(function (&$d, &$ch) use ($b) {
+      $cands = array_values(array_filter($d['pantry_items'], fn($x) => !empty($b['id']) ? $x['id'] === $b['id'] : $x['ean'] === ($b['ean'] ?? null)));
+      if (!$cands) fail('Davon ist nichts mehr im Vorrat.');
+      lotSort($cands); $lot = $cands[0];                         // älteste Packung zuerst (FEFO)
+      $i = findIdx($d['pantry_items'], 'id', $lot['id']);
+      if ($lot['qty'] > 1) { $d['pantry_items'][$i]['qty']--; $lot['qty']--; }
+      else { array_splice($d['pantry_items'], $i, 1); $lot['qty'] = 0; }
+      $ch = true; return $lot;
+    }));
+  }
+}
+
+fail('Unbekannte Anfrage.', 404);

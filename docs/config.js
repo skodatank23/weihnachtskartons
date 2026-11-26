@@ -1,7 +1,4 @@
-// Adresse und öffentlicher Schlüssel eurer Supabase-Datenbank.
-// Der "anon"/"publishable"-Schlüssel darf öffentlich sein: Ohne Familien-Login gibt die Datenbank nichts heraus.
-// NIEMALS den "service_role"/"secret"-Schlüssel hier eintragen.
+// Wo der Server-Teil liegt. Standard: api.php im selben Ordner wie die App.
 window.KARTONS_CONFIG = {
-  url: '',
-  key: '',
+  api: './api.php',
 };
