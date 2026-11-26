@@ -13,7 +13,7 @@ $SECRET = $CFG['secret'];
 @mkdir($DATA . '/backups', 0750, true);
 
 const LOCATIONS = ['Vorratskammer', 'Kühlschrank', 'Gefriertruhe'];
-const SESSION_DAYS = 180;
+const SESSION_DAYS = 365;   // gleitend: jede Nutzung verlängert wieder auf 365 Tage
 
 // ---------- Helfer ----------
 function out($data, int $status = 200): void {
@@ -69,6 +69,12 @@ function auth(): string {
   $sessions = readFileJson($DATA . '/sessions.json', []);
   $s = $sessions[$hash] ?? null;
   if (!$s || $s['until'] < time() || !isset(users()[$s['email']])) fail('Bitte neu anmelden.', 401);
+  // Angemeldet bleiben: höchstens einmal am Tag die Laufzeit wieder auf volle Länge setzen
+  if ($s['until'] < time() + (SESSION_DAYS - 1) * 86400) {
+    withFile($DATA . '/sessions.json', function (&$all, &$ch) use ($hash) {
+      if (isset($all[$hash])) { $all[$hash]['until'] = time() + SESSION_DAYS * 86400; $ch = true; }
+    }, []);
+  }
   return $s['email'];
 }
 function login(array $b): void {

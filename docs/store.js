@@ -21,7 +21,8 @@ const Store = (() => {
   async function call(path, { method = 'GET', json, form, noAuth = false } = {}) {
     const headers = {};
     if (!noAuth) {
-      if (!session || session.expiresAt < Date.now()) { saveSession(null); throw authError('Bitte anmelden.'); }
+      // Ob die Anmeldung noch gilt, entscheidet nur der Server (er verlängert sie bei jeder Nutzung)
+      if (!session) throw authError('Bitte anmelden.');
       headers.Authorization = `Bearer ${session.token}`;
     }
     let body;
