@@ -1,7 +1,7 @@
 {
-  "name": "Weihnachtskartons",
-  "short_name": "Kartons",
-  "description": "Was steckt in welchem Weihnachtskarton?",
+  "name": "Inventar",
+  "short_name": "Inventar",
+  "description": "Kartons und Vorrat der Familie",
   "lang": "de",
   "start_url": "./",
   "scope": "./",

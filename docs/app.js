@@ -1,5 +1,5 @@
 'use strict';
-// Weihnachtskartons – Oberfläche. Routen: #/  #/karton/neu  #/karton/ID  #/karton/ID/bearbeiten  #/ding/ID  #/suche?q=
+// Inventar – Oberfläche. Routen: #/  #/karton/neu  #/karton/ID  #/karton/ID/bearbeiten  #/ding/ID  #/suche?q=
 
 const app = document.getElementById('app');
 const qInput = document.getElementById('q');
@@ -66,7 +66,7 @@ function itemCard(it, showBox = false) {
 
 // ---------- screens ----------
 async function viewHome() {
-  document.title = 'Weihnachtskartons';
+  document.title = 'Inventar';
   app.innerHTML = `<div class="page-head"><div><h1 class="page-title">Alle Kartons</h1><p class="sub" id="count">&nbsp;</p></div>
     <a class="btn btn-primary" href="#/karton/neu">Neuer Karton</a></div>${skeletonList(4)}`;
   const boxes = await api('/boxes');
@@ -177,10 +177,10 @@ async function viewSettings() {
     const btn = e.currentTarget; btn.disabled = true; btn.setAttribute('aria-busy', 'true'); btn.textContent = 'Wird erstellt …';
     try {
       const blob = await Store.exportBackup((n, total) => { btn.textContent = `Lade Fotos: ${n} von ${total}`; });
-      const name = `weihnachtskartons-${new Date().toISOString().slice(0, 10)}.kartons`;
+      const name = `inventar-${new Date().toISOString().slice(0, 10)}.kartons`;
       const file = new File([blob], name, { type: 'application/octet-stream' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        try { await navigator.share({ files: [file], title: 'Weihnachtskartons Sicherung' }); }
+        try { await navigator.share({ files: [file], title: 'Inventar Sicherung' }); }
         catch (err) { if (err.name === 'AbortError') throw new Error('Sicherung abgebrochen.'); else throw err; }
       } else {
         const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();

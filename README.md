@@ -1,4 +1,4 @@
-# Weihnachtskartons + Vorrat
+# Inventar (Kartons + Vorrat)
 
 Familien-App fürs Handy:
 - **Kartons:** Welche Weihnachtssachen stecken in welchem nummerierten Karton? Fotos, Namen, Suche.
