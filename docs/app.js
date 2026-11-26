@@ -405,7 +405,8 @@ async function route() {
       const who = await Store.redeem(parts[1]);
       toast(`Willkommen, ${displayName(who)}. Dieses Handy bleibt angemeldet.`);
     } catch (err) {
-      app.innerHTML = `<div class="state error" role="alert"><h2>Anmelde-Link funktioniert nicht</h2><p>${esc(err.message)}</p></div>`;
+      app.innerHTML = `<div class="state error" role="alert"><h2>Anmelde-Link funktioniert nicht</h2><p>${esc(err.message)}</p>
+        <p>Tipp: Den Link in Chrome öffnen, nicht direkt in WhatsApp. In WhatsApp den Link lang drücken, „Kopieren“ wählen und in Chrome oben in die Adresszeile einfügen.</p></div>`;
       return;
     }
     return route();
