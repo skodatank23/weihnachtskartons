@@ -266,6 +266,12 @@ body { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
 .stepper.big output { min-width: 3ch; font-size: var(--text-xl); }
 
 .tile-date { font-size: var(--text-xs); opacity: 0.75; font-variant-numeric: tabular-nums; }
+/* Scan: gerade eingelagert */
+.stored { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr) auto; align-items: center; gap: var(--space-sm); margin-top: var(--space-md);
+  padding: var(--space-sm); background: var(--color-ok-wash); border-top: var(--rule-ink) solid var(--color-rule-ink); }
+.stored p { margin: 0; }
+.more summary { cursor: pointer; font-weight: 600; min-height: var(--control-h); display: flex; align-items: center; }
+.more[open] { display: grid; gap: var(--space-md); }
 /* Vorrat: gekauft, noch verräumen */
 .inbox { margin-bottom: var(--space-lg); }
 .inbox .section-title { display: flex; align-items: baseline; gap: var(--space-xs); margin-top: 0; }

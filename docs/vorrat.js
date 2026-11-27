@@ -100,11 +100,11 @@ const locationChoices = (name, current) => `<fieldset class="segmented"><legend 
 const lastLocation = () => localStorage.getItem('pantry-location') || 'Vorratskammer';
 
 // Lagerort nach Art des Artikels: Kühlware in den Kühlschrank, TK in die Gefriertruhe, sonst Vorratskammer
-function guessLocation(x) {
+function guessLocation(x, fallback = 'Vorratskammer') {
   const cat = x.cat || (typeof catOf === 'function' ? catOf(x.name) : '');
   if (cat === 'Tiefkühl' || /^TK-/.test(x.name)) return 'Gefriertruhe';
   if (cat === 'Milch & Käse' || cat === 'Fleisch & Fisch') return 'Kühlschrank';
-  return 'Vorratskammer';
+  return cat ? 'Vorratskammer' : fallback;
 }
 function inboxImg(x, products) {
   const p = products.find(p => (x.ean && p.ean === x.ean) || p.name.toLowerCase() === x.name.toLowerCase());
@@ -354,13 +354,18 @@ async function viewPantryScan(mode, query) {
     </div>
     <div id="step"></div>`;
   const video = app.querySelector('#cam'), msg = app.querySelector('#scan-msg'), step = app.querySelector('#step');
-  let busy = false;
+  let busy = false, lastEan = '', lastAt = 0;
   const handle = async raw => {
-    if (busy) return; busy = true;
+    if (busy) return;
     const code = readCode(raw);
-    if (!code.ean) { busy = false; return; }
-    try { take ? await takeByCode(code.ean) : await showStoreForm(code, step, () => { busy = false; }, entry); }
-    catch (err) { toast(err.message, true); }
+    if (!code.ean) return;
+    // dieselbe Packung noch im Bild: nicht doppelt einlagern (bewusst nochmal: nach 4 Sekunden)
+    if (!take && code.ean === lastEan && Date.now() - lastAt < 4000) return;
+    busy = true; lastEan = code.ean; lastAt = Date.now();
+    try {
+      if (take) await takeByCode(code.ean);
+      else if (!(await quickStore(code))) await showStoreForm(code, step, () => { busy = false; }, entry, true);
+    } catch (err) { toast(err.message, true); busy = false; }
     if (take) busy = false;
   };
   if (noScan) {          // ohne Kamera direkt zum Formular
@@ -373,10 +378,39 @@ async function viewPantryScan(mode, query) {
   startCam();
   app.querySelector('#manual').addEventListener('submit', e => {
     e.preventDefault(); const v = e.target.elements.code.value.trim(); if (!v) return;
-    e.target.elements.code.value = ''; busy = false; handle(v);
+    e.target.elements.code.value = ''; busy = false; lastEan = ''; handle(v);
   });
   const nc = app.querySelector('#no-code');
   if (nc) nc.addEventListener('click', () => { busy = true; showStoreForm({ ean: '', bestBefore: null }, step, () => { busy = false; }, entry); });
+
+  // Sofort einlagern: bekanntes oder bei Open Food Facts gefundenes Produkt, ohne Formular.
+  // MHD, Marke, Ort und Menge lassen sich danach an der Packung ändern. Gibt false zurück, wenn der Code ganz unbekannt ist.
+  async function quickStore(code) {
+    step.innerHTML = `<div class="progress" role="status">Suche Produkt …</div>`;
+    const known = await api('/pantry/products/' + encodeURIComponent(code.ean));
+    let product = known;
+    if (!product) {
+      const found = await Store.lookupProduct(code.ean);
+      const name = found?.name || (entry ? entry.name : '');
+      if (!name) { step.innerHTML = ''; return false; }
+      product = await api('/pantry/products', { method: 'POST', json: { ean: code.ean, name, brand: found?.brand || '', quantity: found?.quantity || '', imageUrl: found?.imageUrl || '' } });
+    }
+    const location = entry ? guessLocation(entry) : guessLocation({ name: product.name, cat: '' }, lastLocation());
+    const lot = await api('/pantry/items', { method: 'POST', json: { ean: product.ean, bestBefore: code.bestBefore || null, qty: entry ? entry.qty || 1 : 1, location, inbox: entry ? entry.id : undefined } });
+    showStored(product, lot);
+    return true;
+  }
+  function showStored(product, lot) {
+    step.innerHTML = `<div class="stored" role="status">
+      <span class="lot-img">${productImg(product)}</span>
+      <div><p class="lot-name">${lot.qty > 1 ? lot.qty + '× ' : ''}${esc(product.name)} eingelagert</p>
+        <p class="lot-meta">${esc(lot.location)}${lot.bestBefore ? `, MHD ${fmtDate(lot.bestBefore)}` : ', ohne MHD'}</p></div>
+      <a class="btn" href="#/vorrat/posten/${encodeURIComponent(lot.id)}">Bearbeiten</a>
+    </div>${entry ? '' : '<p class="field-hint">Nächste Packung einfach scannen.</p>'}`;
+    toast(`${product.name} eingelagert`);
+    if (entry) { setTimeout(() => { if (location.hash.includes('verraeumen')) location.hash = '#/vorrat'; }, 1800); return; }
+    setTimeout(() => { busy = false; }, 1500);        // kurze Pause, damit dieselbe Packung nicht doppelt zählt
+  }
 
   async function takeByCode(ean) {
     const p = await api('/pantry/products/' + encodeURIComponent(ean));
@@ -387,7 +421,7 @@ async function viewPantryScan(mode, query) {
   }
 }
 
-async function showStoreForm(code, step, done, entry = null) {
+async function showStoreForm(code, step, done, entry = null, minimal = false) {
   step.innerHTML = `<div class="progress" role="status">Suche Produkt …</div>`;
   step.scrollIntoView({ block: 'start', behavior: 'smooth' });
   const known = code.ean ? await api('/pantry/products/' + encodeURIComponent(code.ean)) : null;
@@ -408,11 +442,12 @@ async function showStoreForm(code, step, done, entry = null) {
         ${known ? `<p class="lot-name">${esc(p.name)}</p><p class="lot-meta">${productLine(p)}</p>`
           : `<p class="sub">${found ? 'Gefunden bei Open Food Facts. Passt alles?' : code.ean ? 'Unbekannter Artikel. Einmal anlegen, danach erkennt die App ihn wieder.' : 'Artikel ohne Strichcode anlegen.'}</p>
           <label class="field"><span>Name</span><input type="text" name="name" maxlength="200" required value="${esc(p.name)}" placeholder="z. B. Spaghetti"></label>
-          <div class="form-row"><label class="field"><span>Marke</span><input type="text" name="brand" maxlength="120" value="${esc(p.brand)}"></label>
+          <div class="form-row"><label class="field"><span>Marke (optional)</span><input type="text" name="brand" maxlength="120" value="${esc(p.brand)}"></label>
             <label class="field"><span>Füllmenge</span><input type="text" name="quantity" maxlength="60" value="${esc(p.quantity)}" placeholder="500 g"></label></div>
           <label class="btn btn-quiet file-btn">Eigenes Foto<input type="file" accept="image/*" capture="environment" name="photo"></label>`}
       </div>
     </div>
+    ${minimal ? '<details class="more"><summary>MHD, Menge und Ort (optional)</summary>' : ''}
     <label class="field"><span>Mindesthaltbar bis</span><input type="date" name="bestBefore" value="${mhd}" min="2000-01-01"></label>
     <div class="chips" role="group" aria-label="MHD schnell wählen">
       <button class="chip" type="button" data-add="days:7">+1 Woche</button>
@@ -423,6 +458,7 @@ async function showStoreForm(code, step, done, entry = null) {
     ${code.bestBefore ? '<p class="field-hint">MHD aus dem Code übernommen.</p>' : ''}
     <label class="field" style="max-width: 10rem"><span>Menge</span><input type="number" name="qty" min="1" max="9999" inputmode="numeric" value="${entry ? entry.qty || 1 : 1}"></label>
     <div class="field"><span>Wo kommt es hin?</span>${locationChoices('location', lastLocation())}</div>
+    ${minimal ? '</details>' : ''}
     <p class="field-hint" id="store-error" role="alert" hidden></p>
     <div class="actions"><button class="btn btn-primary" type="submit">Einlagern</button><button class="btn btn-quiet" type="button" id="cancel">Abbrechen</button></div>
   </form>`;
