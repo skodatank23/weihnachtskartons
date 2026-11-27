@@ -24,6 +24,16 @@ function out($data, int $status = 200): void {
   exit;
 }
 function fail(string $msg, int $status = 400): void { out(['error' => $msg], $status); }
+// Antwort sofort an das Handy schicken, danach (ohne dass jemand wartet) noch etwas erledigen, z. B. Push senden
+function outThen($data, callable $after): void {
+  http_response_code(200);
+  header('Content-Type: application/json; charset=utf-8');
+  header('Cache-Control: no-store');
+  echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+  if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
+  try { $after(); } catch (Throwable $e) { error_log('Inventar Push: ' . $e->getMessage()); }
+  exit;
+}
 function str($v, int $max = 500): string { return is_string($v) ? mb_substr(trim($v), 0, $max) : ''; }
 function qty($v): int { $n = (int)$v; return max(1, min(9999, $n ?: 1)); }
 function uuid(): string { $b = random_bytes(16); $b[6] = chr(ord($b[6]) & 0x0f | 0x40); $b[8] = chr(ord($b[8]) & 0x3f | 0x80); return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($b), 4)); }
@@ -220,7 +230,34 @@ if ($r === '/sign' && $m === 'POST') {
   out($res);
 }
 
-// --- Benachrichtigungen (Erinnerung ans MHD) ---
+// --- Benachrichtigungen (Erinnerung ans MHD, neue Sachen auf der Einkaufsliste) ---
+// Einstellungen je Gerät in push_subs.json: prefs.mhd / prefs.shop (fehlt = an)
+function pushToOthers(string $kind, array $payload): void {
+  global $DATA, $CFG, $EMAIL;
+  $file = $DATA . '/push_subs.json';
+  $subs = array_filter(readFileJson($file, []), fn($x) => ($x['email'] ?? '') !== $EMAIL && (($x['prefs'][$kind] ?? true) !== false));
+  if (!$subs) return;
+  require_once __DIR__ . '/push_lib.php';
+  $r = sendPush(array_values($subs), $payload, $CFG);
+  if ($r['gone']) withFile($file, function (&$s, &$ch) use ($r) { foreach ($r['gone'] as $ep) unset($s[hash('sha256', $ep)]); $ch = true; }, []);
+}
+// Neue Artikel auf der Einkaufsliste: kurz hintereinander Hinzugefügtes landet in EINER Nachricht, die sich aktualisiert
+function notifyShop(array $names): void {
+  global $DATA, $EMAIL;
+  if (!$names) return;
+  $all = withFile($DATA . '/shop_push.json', function (&$q, &$ch) use ($names, $EMAIL) {
+    $e = $q[$EMAIL] ?? null;
+    if (!$e || $e['last'] < time() - 15 * 60) $e = ['names' => [], 'last' => 0];
+    foreach ($names as $n) if (!in_array($n, $e['names'], true)) $e['names'][] = $n;
+    $e['last'] = time(); $q[$EMAIL] = $e; $ch = true; return $e['names'];
+  }, []);
+  $who = preg_match('/@/', $EMAIL) ? explode('@', $EMAIL)[0] : $EMAIL;
+  $who = mb_convert_case($who, MB_CASE_TITLE);
+  $shown = array_slice($all, 0, 5);
+  $body = implode(', ', $shown) . (count($all) > 5 ? ' und ' . (count($all) - 5) . ' weitere' : '');
+  pushToOthers('shop', ['title' => "$who hat auf die Einkaufsliste gesetzt", 'body' => $body, 'url' => '#/einkauf',
+    'tag' => 'einkauf-' . md5($EMAIL), 'renotify' => true]);
+}
 if (($parts[0] ?? '') === 'push') {
   $file = $DATA . '/push_subs.json';
   if (($parts[1] ?? '') === 'key' && $m === 'GET') out(['key' => $CFG['vapid_public'] ?? '']);
@@ -229,10 +266,20 @@ if (($parts[0] ?? '') === 'push') {
     $ep = is_array($sub) ? (string)($sub['endpoint'] ?? '') : '';
     if (!preg_match('#^https://[a-z0-9.-]+/#i', $ep) || empty($sub['keys']['p256dh']) || empty($sub['keys']['auth'])) fail('Ungültige Anmeldung für Benachrichtigungen.');
     withFile($file, function (&$s, &$ch) use ($sub, $ep, $EMAIL) {
-      $s[hash('sha256', $ep)] = ['email' => $EMAIL, 'sub' => ['endpoint' => $ep, 'keys' => ['p256dh' => (string)$sub['keys']['p256dh'], 'auth' => (string)$sub['keys']['auth']]], 'created' => time()];
+      $old = $s[hash('sha256', $ep)]['prefs'] ?? [];
+      $s[hash('sha256', $ep)] = ['email' => $EMAIL, 'sub' => ['endpoint' => $ep, 'keys' => ['p256dh' => (string)$sub['keys']['p256dh'], 'auth' => (string)$sub['keys']['auth']]], 'created' => time(), 'prefs' => $old];
       $ch = true;
     }, []);
     out(['ok' => true]);
+  }
+  if (($parts[1] ?? '') === 'prefs' && $m === 'POST') {
+    $b = body(); $key = hash('sha256', (string)($b['endpoint'] ?? ''));
+    $res = withFile($file, function (&$s, &$ch) use ($b, $key) {
+      if (!isset($s[$key])) return null;
+      foreach (['mhd', 'shop'] as $k) if (array_key_exists($k, $b)) { $s[$key]['prefs'][$k] = (bool)$b[$k]; $ch = true; }
+      return ['mhd' => $s[$key]['prefs']['mhd'] ?? true, 'shop' => $s[$key]['prefs']['shop'] ?? true];
+    }, []);
+    out($res ?? ['subscribed' => false]);
   }
   if (($parts[1] ?? '') === 'unsubscribe' && $m === 'POST') {
     $ep = (string)(body()['endpoint'] ?? '');
@@ -245,7 +292,7 @@ if (($parts[0] ?? '') === 'push') {
     $s = $subs[hash('sha256', $ep)] ?? null;
     if (!$s) fail('Dieses Gerät ist nicht für Benachrichtigungen angemeldet.');
     require_once __DIR__ . '/push_lib.php';
-    $r = sendPush([$s], ['title' => 'Inventar', 'body' => 'So sehen die Erinnerungen aus. Alles eingerichtet.', 'url' => '#/vorrat'], $CFG);
+    $r = sendPush([$s], ['title' => 'Inventar', 'body' => 'So sehen die Benachrichtigungen aus. Alles eingerichtet.', 'url' => '#/einkauf'], $CFG);
     out(['ok' => $r['sent'] > 0, 'sent' => $r['sent']]);
   }
 }
@@ -543,14 +590,18 @@ if (($parts[0] ?? '') === 'shop') {
   if ($p1 === '' && $m === 'POST') {
     $b = body();
     $list = isset($b['items']) && is_array($b['items']) ? array_slice($b['items'], 0, 30) : [$b];
-    out(db(function (&$d, &$ch) use ($list) {
+    $added = [];
+    $state = db(function (&$d, &$ch) use ($list, &$added) {
       foreach ($list as $x) {
         if (!is_array($x)) continue;
         $name = str($x['name'] ?? '', 80); if ($name === '') continue;
+        $before = count($d['shopping'] ?? []);
         shopAdd($d, $name, str($x['spec'] ?? '', 80), str($x['ean'] ?? '', 64), str($x['cat'] ?? '', 40));
+        if (count($d['shopping']) > $before) $added[] = $name;
       }
       $ch = true; return shopState($d);
-    }));
+    });
+    outThen($state, fn() => notifyShop($added));
   }
   if ($p1 !== '') out(db(function (&$d, &$ch) use ($p1, $p2, $m) {
     $d['shopping'] = $d['shopping'] ?? [];

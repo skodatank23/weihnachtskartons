@@ -57,6 +57,9 @@ und einer `kartons-config.php` daneben.
   Den Anthropic-Schlüssel und das Modell (seit 27.11.2026 Claude Haiku 5.5, Nachdenken aus; Knoten „Build Payload“ im n8n-Workflow „Taktik AI Proxy“, Sicherung vorher: /root/n8n-taktik-ai-backup-20261127.json) legt n8n fest. Grenze: 20 Abfragen pro Stunde (`kochen_log.json`).
 - **Einkaufsliste** (`einkauf.js`, Reiter „Einkauf“): Kacheln, gemeinsam für die Familie (die Ansicht fragt alle 8 s nach).
   Daten in `db.json` unter `shopping` und `shopping_recent`. Katalog der Vorschläge steht in `einkauf.js`.
+- **Push bei neuen Artikeln:** Wer etwas auf die Einkaufsliste setzt, löst eine Benachrichtigung an alle anderen Geräte aus
+  (`notifyShop()` in `api.php`, nach der Antwort per `fastcgi_finish_request`). Mehrere Artikel innerhalb von 15 Minuten
+  werden zu einer Nachricht zusammengefasst (`shop_push.json`). Je Gerät abschaltbar: `prefs.shop` / `prefs.mhd` in `push_subs.json`.
 - **Mindestbestand** je Produkt (`minQty`): fällt der Vorrat darunter, landet das Produkt automatisch auf der Einkaufsliste;
   beim Einlagern wird es wieder abgehakt.
 - **Verbrauchsprotokoll** (`pantry_log`, verbraucht/weggeworfen) für die Monatsbilanz unter `#/vorrat/bilanz`.

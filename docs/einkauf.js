@@ -31,6 +31,7 @@ async function viewShop() {
       <label class="visually-hidden" for="shop-q">Was braucht ihr?</label>
       <input id="shop-q" type="search" placeholder="Was braucht ihr? z. B. Milch" enterkeyhint="done" maxlength="80">
     </form>
+    <div id="shop-push" class="shop-push" hidden></div>
     <div id="shop-suggest" class="shop-section" hidden></div>
     <div id="shop-list" aria-live="polite">${skeletonList(2)}</div>
     <div id="shop-recent" class="shop-section"></div></div>`;
@@ -156,8 +157,26 @@ async function viewShop() {
   });
 
   state = await api('/shop'); render();
+  offerPush(root.querySelector('#shop-push'));
   // Gemeinsame Liste: im Laden sieht jeder, was die anderen gerade abhaken
   const timer = setInterval(() => { if (!listEl.isConnected) { clearInterval(timer); document.removeEventListener('visibilitychange', onVis); return; } refresh(); }, 8000);
   const onVis = () => { if (!document.hidden && listEl.isConnected) refresh(); };
   document.addEventListener('visibilitychange', onVis);
+}
+
+// Einmaliger Hinweis: Benachrichtigungen einschalten, damit man mitbekommt, was die anderen auf die Liste setzen
+async function offerPush(el) {
+  if (!el || !pushSupported() || Notification.permission === 'denied' || localStorage.getItem('shop-push-hint') === 'nein') return;
+  const reg = await navigator.serviceWorker.ready;
+  if (await reg.pushManager.getSubscription()) return;
+  el.hidden = false;
+  el.innerHTML = `<p>Benachrichtigen, wenn jemand etwas auf die Liste setzt?</p>
+    <div class="actions"><button class="btn btn-primary" type="button" data-hint="ja">Einschalten</button><button class="btn btn-quiet" type="button" data-hint="nein">Nicht jetzt</button></div>`;
+  el.addEventListener('click', async e => {
+    const b = e.target.closest('[data-hint]'); if (!b) return;
+    if (b.dataset.hint === 'nein') { localStorage.setItem('shop-push-hint', 'nein'); el.hidden = true; return; }
+    b.disabled = true;
+    try { await enablePush(); el.hidden = true; toast('Benachrichtigungen eingeschaltet'); }
+    catch (err) { toast(err.message, true); b.disabled = false; }
+  });
 }

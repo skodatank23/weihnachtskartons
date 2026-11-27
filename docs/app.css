@@ -261,6 +261,10 @@ body { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
 .tile-editor form { display: grid; gap: var(--space-sm); }
 @media (prefers-reduced-motion: reduce) { .tile { transition: none; } .tile:active { transform: none; } }
 
+.shop-push { display: grid; gap: var(--space-xs); padding: var(--space-sm) var(--space-md); margin-bottom: var(--space-md); background: var(--color-paper-2); border-top: var(--rule-ink) solid var(--color-rule-ink); }
+.shop-push p { margin: 0; font-weight: 500; }
+.push-prefs { display: grid; gap: var(--space-3xs); width: 100%; }
+
 /* vorrat: bilanz, mindestbestand, raus */
 .pantry-foot { margin-top: var(--space-lg); font-size: var(--text-sm); }
 .lot-out, .min-form { margin-top: var(--space-xl); max-width: 36rem; }

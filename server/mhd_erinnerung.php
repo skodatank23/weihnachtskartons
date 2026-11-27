@@ -37,7 +37,7 @@ $payload = [
 if ($probe) { echo json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE), "\n"; exit; }
 
 $file = $DATA . '/push_subs.json';
-$subs = json_decode(@file_get_contents($file), true) ?: [];
+$subs = array_filter(json_decode(@file_get_contents($file), true) ?: [], fn($x) => ($x['prefs']['mhd'] ?? true) !== false);   // wer MHD-Erinnerungen ausgeschaltet hat
 if (!$subs) { echo date('Y-m-d H:i'), " fällig: $count, aber kein Gerät angemeldet\n"; exit; }
 $r = sendPush(array_values($subs), $payload, $CFG);
 if ($r['gone']) {                            // abgemeldete Geräte entfernen
