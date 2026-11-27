@@ -2,3 +2,8 @@
 data/
 *.kartons
 kartons-config.php
+
+# Gemini-Bildbögen und Einzelbilder (liegen auf dem Server unter photos/katalog, groß)
+gemini-bilder/*.jpg
+gemini-bilder/*.png
+gemini-bilder/einzeln/

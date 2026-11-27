@@ -19,12 +19,13 @@ const SHOP_CATALOG = {
 const SHOP_CATS = [...Object.keys(SHOP_CATALOG), 'Sonstiges'];
 const SHOP_ITEMS = Object.entries(SHOP_CATALOG).flatMap(([cat, s]) => s.split(' ').map(n => ({ name: n.replace(/_/g, ' '), cat })));
 // Kategorie: genauer Treffer im Katalog, sonst der längste Katalogname, der im Namen steckt („Vollmilch“ -> Milch & Käse)
-function catOf(name) {
+function catalogItem(name) {
   const n = String(name).toLowerCase();
-  const exact = SHOP_ITEMS.find(x => x.name.toLowerCase() === n); if (exact) return exact.cat;
+  const exact = SHOP_ITEMS.find(x => x.name.toLowerCase() === n); if (exact) return exact;
   let best = null; for (const x of SHOP_ITEMS) { const k = x.name.toLowerCase(); if (k.length >= 4 && n.includes(k) && (!best || k.length > best.name.length)) best = x; }
-  return best?.cat || '';
+  return best;
 }
+const catOf = name => catalogItem(name)?.cat || '';
 // Bild-Schlüssel wie auf dem Server ("Äpfel" -> "apfel")
 const shopKey = n => String(n).trim().toLowerCase().replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/ß/g, 'ss')
   .normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
@@ -49,7 +50,10 @@ async function viewShop() {
     const own = state.images[shopKey(x.name)];
     if (own) return `<img ${photoAttr(own)} alt="">`;
     const p = state.products.find(p => (x.ean && p.ean === x.ean) || p.name.toLowerCase() === x.name.toLowerCase());
-    return p ? productImg(p) : '';
+    if (p && (p.photo || p.imageUrl)) return productImg(p);
+    // Katalogbild (Produktfotos aus den Gemini-Bögen, liegen auf dem Server unter photos/katalog/)
+    const c = catalogItem(x.name);
+    return c ? `<img ${photoAttr('katalog/' + shopKey(c.name))} alt="">` : '';
   }
 
   const tile = (x, kind) => `<li><button class="tile ${kind}${imgFor(x) ? ' has-img' : ''}" type="button" data-${kind === 'need' ? 'done' : 'add'}="${esc(kind === 'need' ? x.id : x.name)}"${x.cat ? ` data-cat="${esc(x.cat)}"` : ''}${x.ean ? ` data-ean="${esc(x.ean)}"` : ''}
@@ -88,7 +92,7 @@ async function viewShop() {
     for (const x of pool) {
       const k = x.name.toLowerCase(); if (seen.has(k) || onList.has(k)) continue;
       const nn = norm(x.name); if (!nn.includes(nq)) continue;
-      seen.add(k); hits.push({ ...x, rank: nn.startsWith(nq) ? 0 : 1 });
+      seen.add(k); hits.push({ ...x, rank: nn.startsWith(nq) ? 0 : nn.split(/[\s-]/).some(w => w.startsWith(nq)) ? 1 : 2 + nn.indexOf(nq) / 100 });
     }
     hits.sort((a, b) => a.rank - b.rank || a.name.length - b.name.length);
     const exact = hits.some(h => h.name.toLowerCase() === q.toLowerCase()) || onList.has(q.toLowerCase());
