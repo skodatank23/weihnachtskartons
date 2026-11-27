@@ -114,7 +114,8 @@ async function viewPantry(query) {
       </nav>
     </div>
     <a class="btn cook-btn" href="#/vorrat/kochen" id="cook-link" hidden>Was kann ich kochen?</a>
-    <div id="pantry-list">${skeletonList(4)}</div>`;
+    <div id="pantry-list">${skeletonList(4)}</div>
+    <p class="pantry-foot"><a href="#/vorrat/bilanz">Monatsbilanz: verbraucht und weggeworfen</a></p>`;
   const { products, items } = await api('/pantry');
   app.querySelector('#cook-link').hidden = !items.length;
   const byEan = Object.fromEntries(products.map(p => [p.ean, p]));
@@ -145,7 +146,9 @@ async function viewPantry(query) {
             <span class="badge ${st.cls}">${st.text}</span></span>
           <span class="lot-qty" aria-label="${it.qty} Stück">${it.qty}×</span>
         </a>
-        <button class="btn btn-quiet lot-take" type="button" data-take="${it.id}" aria-label="Eine Packung ${esc(p.name)} entnehmen">−1</button>
+        ${st.cls === 'expired'
+          ? `<button class="btn btn-quiet lot-take" type="button" data-take="${it.id}" data-kind="wasted" aria-label="Eine Packung ${esc(p.name)} wegwerfen">Weg</button>`
+          : `<button class="btn btn-quiet lot-take" type="button" data-take="${it.id}" aria-label="Eine Packung ${esc(p.name)} entnehmen">−1</button>`}
       </li>`;
     }).join('')}</ul>`;
   };
@@ -162,10 +165,10 @@ async function viewPantry(query) {
     const b = e.target.closest('[data-take]'); if (!b) return;
     b.disabled = true;
     try {
-      const lot = await api('/pantry/take', { method: 'POST', json: { id: b.dataset.take } });
+      const lot = await api('/pantry/take', { method: 'POST', json: { id: b.dataset.take, kind: b.dataset.kind || 'used' } });
       const it = items.find(i => i.id === lot.id);
       if (lot.qty === 0) items.splice(items.indexOf(it), 1); else it.qty = lot.qty;
-      toast(`${byEan[lot.ean].name} entnommen${lot.qty ? `, noch ${lot.qty}` : ', alle aufgebraucht'}`);
+      toast(`${byEan[lot.ean].name} ${b.dataset.kind === 'wasted' ? 'weggeworfen' : 'entnommen'}${lot.qty ? `, noch ${lot.qty}` : ', alle aufgebraucht'}`);
       render();
     } catch (err) { toast(err.message, true); b.disabled = false; }
   });
@@ -190,6 +193,39 @@ async function viewCook() {
     </form>
     <div id="cook-out" aria-live="polite"></div>`;
   const form = app.querySelector('#cook-form'), outEl = app.querySelector('#cook-out');
+  let dishes = [];
+  // Gekocht: verwendete Packungen bestätigen und ausbuchen. Fehlendes: auf die gemeinsame Einkaufsliste.
+  outEl.addEventListener('click', async e => {
+    const c = e.target.closest('[data-cooked]'), sh = e.target.closest('[data-shop]'), go = e.target.closest('[data-book]'), st = e.target.closest('[data-step]');
+    if (c) {
+      const gi = +c.dataset.cooked, g = dishes[gi], box = outEl.querySelector('#confirm-' + gi);
+      if (!box.hidden) { box.hidden = true; return; }
+      box.hidden = false;
+      box.innerHTML = g.verbrauch.length ? `<p>Welche Packungen sind jetzt aufgebraucht? Angebrochenes bleibt im Vorrat.</p>
+        <ul class="step-list">${g.verbrauch.map(v => `<li data-ean="${esc(v.ean)}" data-max="${v.stock}"><span>${esc(v.name)}</span>
+          <span class="stepper"><button class="btn btn-quiet" type="button" data-step="-1" aria-label="Eine weniger">−</button><output>${v.n}</output><button class="btn btn-quiet" type="button" data-step="1" aria-label="Eine mehr">+</button></span>
+          <span class="lot-meta">von ${v.stock}</span></li>`).join('')}</ul>
+        <div class="actions"><button class="btn btn-primary" type="button" data-book="${gi}">Aus dem Vorrat ausbuchen</button></div>`
+        : '<p>Für dieses Gericht wird keine ganze Packung aufgebraucht. Im Vorrat ändert sich nichts.</p>';
+    } else if (st) {
+      const li = st.closest('li'), out = li.querySelector('output');
+      out.textContent = Math.max(0, Math.min(+li.dataset.max, +out.textContent + +st.dataset.step));
+    } else if (go) {
+      const box = outEl.querySelector('#confirm-' + go.dataset.book);
+      const items = [...box.querySelectorAll('li[data-ean]')].map(li => ({ ean: li.dataset.ean, n: +li.querySelector('output').textContent })).filter(x => x.n > 0);
+      go.disabled = true;
+      try {
+        const r = await api('/pantry/cooked', { method: 'POST', json: { items } });
+        box.innerHTML = `<p>${r.taken ? `${r.taken} ${r.taken === 1 ? 'Packung' : 'Packungen'} ausgebucht. Guten Appetit!` : 'Nichts ausgebucht. Guten Appetit!'}</p>`;
+      } catch (err) { toast(err.message, true); go.disabled = false; }
+    } else if (sh) {
+      const g = dishes[+sh.dataset.shop]; sh.disabled = true;
+      try {
+        await api('/shop', { method: 'POST', json: { items: g.fehlt.map(name => ({ name, spec: `für ${g.titel}`.slice(0, 80) })) } });
+        sh.textContent = 'Steht auf der Einkaufsliste'; toast(`${g.fehlt.length} ${g.fehlt.length === 1 ? 'Sache' : 'Sachen'} auf der Einkaufsliste`);
+      } catch (err) { toast(err.message, true); sh.disabled = false; }
+    }
+  });
   form.addEventListener('submit', async e => {
     e.preventDefault();
     const f = new FormData(form);
@@ -199,13 +235,19 @@ async function viewCook() {
     outEl.innerHTML = skeletonList(3);
     try {
       const r = await api('/pantry/kochen', { method: 'POST', json: { ...prefs, wunsch: f.get('wunsch') || '' } });
-      outEl.innerHTML = `<ul class="cook-list">${r.gerichte.map(g => `<li class="cook">
+      dishes = r.gerichte;
+      outEl.innerHTML = `<ul class="cook-list">${r.gerichte.map((g, gi) => `<li class="cook">
           <h2>${esc(g.titel)}</h2>
           <p class="lot-meta">${g.dauer ? `ca. ${g.dauer} Min.` : ''}${g.vegetarisch ? `${g.dauer ? ' · ' : ''}vegetarisch` : ''}</p>
           ${g.baldAblaufend.length ? `<p><span class="badge soon">Verbraucht bald Ablaufendes: ${g.baldAblaufend.map(esc).join(', ')}</span></p>` : ''}
           <div class="cook-cols"><div><h3>Aus dem Vorrat</h3><ul>${g.zutaten.map(z => `<li>${esc(z)}</li>`).join('')}</ul></div>
           <div><h3>Fehlt noch</h3>${g.fehlt.length ? `<ul>${g.fehlt.map(z => `<li>${esc(z)}</li>`).join('')}</ul>` : '<p class="lot-meta">Nichts, alles da.</p>'}</div></div>
           <details><summary>So geht’s</summary><ol>${g.schritte.map(s => `<li>${esc(s)}</li>`).join('')}</ol></details>
+          <div class="actions cook-actions">
+            <button class="btn btn-primary" type="button" data-cooked="${gi}">Gekocht!</button>
+            ${g.fehlt.length ? `<button class="btn" type="button" data-shop="${gi}">Fehlendes auf die Einkaufsliste</button>` : ''}
+          </div>
+          <div class="cook-confirm" id="confirm-${gi}" hidden></div>
         </li>`).join('')}</ul>
         ${r.tipp ? `<p class="sub">${esc(r.tipp)}</p>` : ''}
         <p class="field-hint">Vorschläge einer KI. Bei abgelaufenen Lebensmitteln vorher anschauen und riechen.</p>`;
@@ -213,6 +255,31 @@ async function viewCook() {
       outEl.innerHTML = `<div class="state"><h2>Gerade keine Vorschläge</h2><p>${esc(err.message)}</p></div>`;
     } finally { btn.disabled = false; btn.textContent = 'Neue Vorschläge holen'; }
   });
+}
+
+// ---------- Monatsbilanz ----------
+async function viewBalance() {
+  document.title = 'Monatsbilanz';
+  app.innerHTML = `<a class="back" href="#/vorrat">Vorrat</a>
+    <div class="page-head"><div><h1 class="page-title">Monatsbilanz</h1>
+      <p class="sub">Was aus dem Vorrat verbraucht und was weggeworfen wurde, gezählt in Packungen.</p></div></div>
+    <div id="bal">${skeletonList(3)}</div>`;
+  const months = await api('/pantry/bilanz');
+  const el = app.querySelector('#bal');
+  if (!months.some(m => m.used || m.wasted)) {
+    el.innerHTML = `<div class="state"><h2>Noch keine Zahlen</h2><p>Sobald ihr Packungen entnehmt, kocht oder wegwerft, erscheint hier die Bilanz für jeden Monat.</p></div>`;
+    return;
+  }
+  const name = k => new Date(k + '-01T12:00:00').toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
+  el.innerHTML = `<ul class="bal-list">${months.map(m => {
+    const total = m.used + m.wasted, share = total ? Math.round(m.wasted / total * 100) : 0;
+    return `<li class="bal">
+      <div class="bal-head"><h2>${name(m.month)}</h2><span class="lot-meta">${total ? `${share} % weggeworfen` : 'nichts erfasst'}</span></div>
+      ${total ? `<div class="bal-bar" role="img" aria-label="${m.used} verbraucht, ${m.wasted} weggeworfen"><span class="bal-used" style="flex-grow:${m.used}"></span><span class="bal-wasted" style="flex-grow:${m.wasted}"></span></div>
+      <p class="bal-nums"><span><b>${m.used}</b> verbraucht</span><span><b>${m.wasted}</b> weggeworfen</span></p>
+      ${m.wastedItems.length ? `<p class="lot-meta">Weggeworfen: ${m.wastedItems.slice(0, 6).map(w => `${esc(w.name)}${w.qty > 1 ? ` (${w.qty}×)` : ''}`).join(', ')}</p>` : ''}` : ''}
+    </li>`;
+  }).join('')}</ul>`;
 }
 
 // ---------- Einlagern / Entnehmen mit Scanner ----------
@@ -340,6 +407,7 @@ async function viewPantryLot(id) {
   if (!lot) { app.innerHTML = `<div class="state"><h2>Nicht mehr im Vorrat</h2><p>Diese Packung wurde schon entnommen.</p><a class="btn" href="#/vorrat">Zum Vorrat</a></div>`; return; }
   const p = products.find(x => x.ean === lot.ean);
   const others = items.filter(i => i.ean === lot.ean && i.id !== lot.id);
+  const stock = items.filter(i => i.ean === lot.ean).reduce((n, i) => n + i.qty, 0);
   const st = status(lot.bestBefore);
   document.title = p.name;
   app.innerHTML = `<a class="back" href="#/vorrat">Vorrat</a>
@@ -352,8 +420,19 @@ async function viewPantryLot(id) {
       <label class="field"><span>Mindesthaltbar bis</span><input type="date" name="bestBefore" value="${lot.bestBefore || ''}"></label>
       <label class="field" style="max-width: 10rem"><span>Menge</span><input type="number" name="qty" min="1" max="9999" inputmode="numeric" value="${lot.qty}"></label>
       <div class="field"><span>Ort</span>${locationChoices('location', lot.location)}</div>
-      <div class="actions"><button class="btn btn-primary" type="submit">Speichern</button>
-        <button class="btn btn-danger" type="button" id="del">Alles entnehmen</button></div>
+      <div class="actions"><button class="btn btn-primary" type="submit">Speichern</button></div>
+    </form>
+    <div class="lot-out">
+      <h2 class="section-title">Raus aus dem Vorrat</h2>
+      <p class="lot-meta">Alle ${lot.qty} ${lot.qty === 1 ? 'Packung' : 'Packungen'} mit diesem MHD.</p>
+      <div class="actions"><button class="btn" type="button" data-remove="used">Verbraucht</button>
+        <button class="btn btn-danger" type="button" data-remove="wasted">Weggeworfen</button></div>
+    </div>
+    <form class="form min-form" id="min" novalidate>
+      <h2 class="section-title">Immer im Haus haben</h2>
+      <p class="lot-meta">Fällt der Vorrat von ${esc(p.name)} unter diese Zahl, kommt es von selbst auf die Einkaufsliste. Gerade da: ${stock} ${stock === 1 ? 'Packung' : 'Packungen'}.</p>
+      <div class="inline min-row"><label class="field"><span>Mindestens (Packungen, 0 = aus)</span><input type="number" name="minQty" min="0" max="99" inputmode="numeric" value="${p.minQty || 0}"></label>
+        <button class="btn" type="submit">Übernehmen</button></div>
     </form>
     ${others.length ? `<h2 class="section-title">Weitere Packungen davon</h2><ul class="lot-list">${others.map(o => `<li class="lot ${status(o.bestBefore).cls}"><a class="lot-main" href="#/vorrat/posten/${o.id}">
       <span class="lot-info"><span class="lot-name">${o.qty}× ${esc(o.location)}</span><span class="badge ${status(o.bestBefore).cls}">${status(o.bestBefore).text}</span></span></a></li>`).join('')}</ul>` : ''}
@@ -364,9 +443,19 @@ async function viewPantryLot(id) {
     try { await api('/pantry/items/' + id, { method: 'PUT', json: Object.fromEntries(new FormData(form)) }); toast('Gespeichert'); location.hash = '#/vorrat'; }
     catch (err) { toast(err.message, true); }
   });
-  app.querySelector('#del').addEventListener('click', async () => {
-    if (!confirm(`Alle ${lot.qty} Packungen „${p.name}“ mit diesem MHD aus dem Vorrat nehmen?`)) return;
-    try { await api('/pantry/items/' + id, { method: 'DELETE' }); toast('Entnommen'); location.hash = '#/vorrat'; }
+  app.querySelectorAll('[data-remove]').forEach(b => b.addEventListener('click', async () => {
+    const wasted = b.dataset.remove === 'wasted';
+    if (!confirm(`${lot.qty} ${lot.qty === 1 ? 'Packung' : 'Packungen'} „${p.name}“ als ${wasted ? 'weggeworfen' : 'verbraucht'} austragen?`)) return;
+    try { await api('/pantry/remove', { method: 'POST', json: { id, kind: b.dataset.remove } }); toast(wasted ? 'Als weggeworfen ausgetragen' : 'Als verbraucht ausgetragen'); location.hash = '#/vorrat'; }
     catch (err) { toast(err.message, true); }
+  }));
+  app.querySelector('#min').addEventListener('submit', async e => {
+    e.preventDefault();
+    const minQty = Math.max(0, Math.min(99, +e.target.elements.minQty.value || 0));
+    try {
+      await api(`/pantry/products/${encodeURIComponent(p.ean)}/min`, { method: 'PUT', json: { minQty } });
+      p.minQty = minQty;
+      toast(minQty ? `Mindestbestand: ${minQty}${stock < minQty ? '. Steht jetzt auf der Einkaufsliste' : ''}` : 'Mindestbestand aus');
+    } catch (err) { toast(err.message, true); }
   });
 }

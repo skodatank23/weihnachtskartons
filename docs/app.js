@@ -490,17 +490,23 @@ async function route() {
     return route();
   }
   const loggedIn = Store.configured && Store.signedIn();
-  const inPantry = parts[0] === 'vorrat';
+  const tab = parts[0] === 'vorrat' ? 'vorrat' : parts[0] === 'einkauf' ? 'einkauf' : 'kartons';
+  const inPantry = tab !== 'kartons';
   Scanner.stop();
   document.getElementById('search-form').hidden = !loggedIn || inPantry;
   const tabbar = document.getElementById('tabbar');
   tabbar.hidden = !loggedIn;
-  tabbar.querySelectorAll('a').forEach(a => a.toggleAttribute('aria-current', (a.dataset.tab === 'vorrat') === inPantry));
+  tabbar.querySelectorAll('a').forEach(a => a.toggleAttribute('aria-current', a.dataset.tab === tab));
+  if (loggedIn && tab === 'einkauf') {
+    try { await viewShop(); } catch (err) { if (err.auth) { location.hash = '#/anmelden'; return; } app.innerHTML = errorState(err); }
+    window.scrollTo(0, 0); return;
+  }
   if (loggedIn && parts[0] === 'vorrat') {
     try {
       if (parts[1] === 'neu') await viewPantryScan('in');
       else if (parts[1] === 'entnehmen') await viewPantryScan('out');
       else if (parts[1] === 'kochen') await viewCook();
+      else if (parts[1] === 'bilanz') await viewBalance();
       else if (parts[1] === 'posten' && parts[2]) await viewPantryLot(parts[2]);
       else await viewPantry(query);
     } catch (err) { if (err.auth) { location.hash = '#/anmelden'; return; } app.innerHTML = errorState(err); }

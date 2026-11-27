@@ -406,7 +406,7 @@ function cookIdeas(array $b): void {
       $days = (int)$today->diff(new DateTimeImmutable($lot['bestBefore']))->format('%r%a');
       $mhd = $days < 0 ? ', MHD seit ' . -$days . ' Tagen abgelaufen' : ($days <= 3 ? ', MHD in ' . $days . ' Tagen – BALD VERBRAUCHEN' : ', MHD in ' . $days . ' Tagen');
     }
-    $lines[] = "- $n, {$lot['qty']}×, {$lot['location']}$mhd";
+    $lines[] = "- [{$lot['ean']}] $n, {$lot['qty']}×, {$lot['location']}$mhd";
   }
   if (!$lines) fail('Im Vorrat ist noch nichts eingelagert.');
   $people = max(1, min(12, (int)($b['personen'] ?? 3)));
@@ -420,7 +420,8 @@ function cookIdeas(array $b): void {
     . 'Abgelaufene Zutaten nur mit dem Hinweis verwenden, sie vorher zu prüfen. Salz, Pfeffer, Öl, Zucker, Mehl und Wasser gelten als vorhanden. '
     . 'Alles andere, was nicht im Bestand ist, unter "fehlt" aufführen (höchstens 3 Dinge pro Gericht). '
     . 'Antworte NUR mit kompaktem JSON ohne Markdown, genau in dieser Form: '
-    . '{"gerichte":[{"titel":"...","dauer_min":25,"vegetarisch":true,"zutaten":["Menge + Zutat aus dem Bestand"],"bald_ablaufend":["Name der bald ablaufenden Zutat, die verwendet wird"],"fehlt":["..."],"schritte":["kurzer Schritt"]}],"tipp":"ein Satz"}. '
+    . '{"gerichte":[{"titel":"...","dauer_min":25,"vegetarisch":true,"zutaten":["Menge + Zutat aus dem Bestand"],"bald_ablaufend":["Name der bald ablaufenden Zutat, die verwendet wird"],"fehlt":["..."],"schritte":["kurzer Schritt"],"verbrauch":[{"code":"Code in eckigen Klammern","packungen":1}]}],"tipp":"ein Satz"}. '
+    . '"verbrauch" nennt je verwendetem Bestandsartikel, wie viele Packungen danach ganz aufgebraucht sind (angebrochene Packung = 0, mehr als die Hälfte verbraucht = 1). '
     . 'Höchstens 6 Schritte pro Gericht, Mengen für die angegebene Personenzahl.';
   $user = "Unser Bestand (Name, Anzahl Packungen, Ort, Mindesthaltbarkeit):\n" . implode("\n", $lines)
     . "\n\nWir sind $people " . ($people === 1 ? 'Person' : 'Personen') . '.'
@@ -444,20 +445,155 @@ function cookIdeas(array $b): void {
   $data = ($i !== false && $j > $i) ? json_decode(substr($text, $i, $j - $i + 1), true) : null;
   if (!is_array($data) || empty($data['gerichte']) || !is_array($data['gerichte'])) fail('Die Antwort der KI war unvollständig. Bitte noch einmal versuchen.', 502);
   $list = fn($v, $max) => array_slice(array_values(array_filter(array_map(fn($x) => is_scalar($x) ? str((string)$x, 300) : '', is_array($v) ? $v : []), 'strlen')), 0, $max);
+  // Verbrauch nur für Artikel, die wirklich im Vorrat sind, und höchstens so viele Packungen wie vorhanden
+  $use = function ($v) use ($d, $names) {
+    $r = [];
+    foreach (is_array($v) ? $v : [] as $x) {
+      $ean = is_array($x) ? trim((string)($x['code'] ?? ''), '[] ') : ''; if (!isset($names[$ean]) || isset($r[$ean])) continue;
+      $stock = stockOf($d, $ean); if ($stock < 1) continue;
+      $r[$ean] = ['ean' => $ean, 'name' => $names[$ean], 'n' => max(0, min($stock, (int)($x['packungen'] ?? 0))), 'stock' => $stock];
+    }
+    return array_values($r);
+  };
   $out = [];
   foreach (array_slice($data['gerichte'], 0, 6) as $g) {
     if (!is_array($g) || empty($g['titel'])) continue;
     $out[] = ['titel' => str((string)$g['titel'], 120), 'dauer' => max(0, min(600, (int)($g['dauer_min'] ?? 0))),
       'vegetarisch' => !empty($g['vegetarisch']), 'zutaten' => $list($g['zutaten'] ?? [], 20),
-      'baldAblaufend' => $list($g['bald_ablaufend'] ?? [], 10), 'fehlt' => $list($g['fehlt'] ?? [], 6), 'schritte' => $list($g['schritte'] ?? [], 10)];
+      'baldAblaufend' => $list($g['bald_ablaufend'] ?? [], 10), 'fehlt' => $list($g['fehlt'] ?? [], 6), 'schritte' => $list($g['schritte'] ?? [], 10),
+      'verbrauch' => $use($g['verbrauch'] ?? [])];
   }
   if (!$out) fail('Die Antwort der KI war unvollständig. Bitte noch einmal versuchen.', 502);
   out(['gerichte' => $out, 'tipp' => str((string)($data['tipp'] ?? ''), 300)]);
 }
 function lotSort(array &$lots): void { usort($lots, fn($a, $b) => strcmp($a['bestBefore'] ?? '9999-12-31', $b['bestBefore'] ?? '9999-12-31') ?: strcmp($a['createdAt'], $b['createdAt'])); }
+function stockOf(array $d, string $ean): int { $n = 0; foreach ($d['pantry_items'] as $x) if ($x['ean'] === $ean) $n += $x['qty']; return $n; }
+// Verbrauchsprotokoll für die Monatsbilanz: kind = used (verbraucht) oder wasted (weggeworfen)
+function logUse(array &$d, string $ean, int $qty, string $kind): void {
+  global $EMAIL;
+  if ($qty < 1) return;
+  $d['pantry_log'][] = ['ean' => $ean, 'qty' => $qty, 'kind' => $kind === 'wasted' ? 'wasted' : 'used', 'at' => now(), 'by' => $EMAIL];
+  if (count($d['pantry_log']) > 5000) $d['pantry_log'] = array_slice($d['pantry_log'], -5000);
+}
+// n Packungen ausbuchen, älteste zuerst (FEFO). Gibt die zuletzt berührte Packung zurück (qty = Rest dieser Packung).
+function takeFefo(array &$d, string $ean, int $n, string $kind, ?string $id = null): ?array {
+  $last = null; $taken = 0;
+  while ($taken < $n) {
+    $cands = array_values(array_filter($d['pantry_items'], fn($x) => $id ? $x['id'] === $id : $x['ean'] === $ean));
+    if (!$cands) break;
+    lotSort($cands); $lot = $cands[0];
+    $i = findIdx($d['pantry_items'], 'id', $lot['id']);
+    if ($lot['qty'] > 1) { $d['pantry_items'][$i]['qty']--; $lot['qty']--; }
+    else { array_splice($d['pantry_items'], $i, 1); $lot['qty'] = 0; }
+    $last = $lot; $taken++; $ean = $lot['ean'];
+  }
+  if ($taken) { logUse($d, $ean, $taken, $kind); checkMin($d, $ean); }
+  return $last;
+}
+// Mindestbestand unterschritten -> auf die Einkaufsliste (falls noch nicht drauf)
+function checkMin(array &$d, string $ean): void {
+  $i = findIdx($d['pantry_products'], 'ean', $ean); if ($i < 0) return;
+  $p = $d['pantry_products'][$i]; $min = (int)($p['minQty'] ?? 0);
+  if ($min < 1 || stockOf($d, $ean) >= $min) return;
+  foreach ($d['shopping'] ?? [] as $x) if (($x['ean'] ?? '') === $ean || mb_strtolower($x['name']) === mb_strtolower($p['name'])) return;
+  shopAdd($d, $p['name'], 'Vorrat unter ' . $min, $ean, '', true);
+}
+
+// ---------- Einkaufsliste ----------
+function shopAdd(array &$d, string $name, string $spec, string $ean, string $cat, bool $auto = false): void {
+  global $EMAIL;
+  $d['shopping'] = $d['shopping'] ?? [];
+  foreach ($d['shopping'] as $k => $x) if (mb_strtolower($x['name']) === mb_strtolower($name)) { if ($spec !== '') $d['shopping'][$k]['spec'] = $spec; return; }
+  if (count($d['shopping']) >= 300) fail('Die Einkaufsliste ist voll.');
+  $d['shopping'][] = ['id' => uuid(), 'name' => $name, 'spec' => $spec, 'ean' => $ean, 'cat' => $cat, 'auto' => $auto, 'by' => $EMAIL, 'at' => now()];
+}
+function shopDone(array &$d, int $i): void {          // gekauft: von der Liste, vorne in "Zuletzt gekauft"
+  $x = $d['shopping'][$i]; array_splice($d['shopping'], $i, 1);
+  $recent = array_values(array_filter($d['shopping_recent'] ?? [], fn($r) => mb_strtolower($r['name']) !== mb_strtolower($x['name'])));
+  array_unshift($recent, ['name' => $x['name'], 'cat' => $x['cat'], 'ean' => $x['ean']]);
+  $d['shopping_recent'] = array_slice($recent, 0, 40);
+}
+function shopState(array $d): array { return ['items' => $d['shopping'] ?? [], 'recent' => $d['shopping_recent'] ?? []]; }
+if (($parts[0] ?? '') === 'shop') {
+  $p1 = $parts[1] ?? ''; $p2 = $parts[2] ?? '';
+  if ($p1 === '' && $m === 'GET') {
+    $d = dbRead();
+    out(shopState($d) + ['products' => array_map(fn($p) => ['name' => $p['name'], 'ean' => $p['ean']], $d['pantry_products'])]);
+  }
+  if ($p1 === '' && $m === 'POST') {
+    $b = body();
+    $list = isset($b['items']) && is_array($b['items']) ? array_slice($b['items'], 0, 30) : [$b];
+    out(db(function (&$d, &$ch) use ($list) {
+      foreach ($list as $x) {
+        if (!is_array($x)) continue;
+        $name = str($x['name'] ?? '', 80); if ($name === '') continue;
+        shopAdd($d, $name, str($x['spec'] ?? '', 80), str($x['ean'] ?? '', 64), str($x['cat'] ?? '', 40));
+      }
+      $ch = true; return shopState($d);
+    }));
+  }
+  if ($p1 !== '') out(db(function (&$d, &$ch) use ($p1, $p2, $m) {
+    $d['shopping'] = $d['shopping'] ?? [];
+    $i = findIdx($d['shopping'], 'id', $p1); if ($i < 0) return shopState($d);   // schon erledigt (anderes Handy)
+    if ($p2 === 'done' && $m === 'POST') shopDone($d, $i);
+    elseif ($p2 === '' && $m === 'PUT') { $b = body(); if (isset($b['spec'])) $d['shopping'][$i]['spec'] = str($b['spec'], 80); if (!empty($b['name'])) $d['shopping'][$i]['name'] = str($b['name'], 80); }
+    elseif ($p2 === '' && $m === 'DELETE') array_splice($d['shopping'], $i, 1);
+    else fail('Unbekannt.', 404);
+    $ch = true; return shopState($d);
+  }));
+}
 if (($parts[0] ?? '') === 'pantry') {
   $p1 = $parts[1] ?? ''; $p2 = $parts[2] ?? '';
   if ($p1 === 'kochen' && $m === 'POST') cookIdeas(body());
+  // Gekocht: verwendete Packungen ausbuchen
+  if ($p1 === 'cooked' && $m === 'POST') {
+    $list = (array)(body()['items'] ?? []);
+    out(db(function (&$d, &$ch) use ($list) {
+      $n = 0;
+      foreach (array_slice($list, 0, 30) as $x) {
+        if (!is_array($x)) continue;
+        $ean = (string)($x['ean'] ?? ''); $k = max(0, min(50, (int)($x['n'] ?? 0)));
+        if ($ean === '' || $k < 1) continue;
+        $before = stockOf($d, $ean); takeFefo($d, $ean, $k, 'used'); $n += $before - stockOf($d, $ean);
+      }
+      $ch = true; return ['taken' => $n];
+    }));
+  }
+  // Ganzen Posten herausnehmen: verbraucht oder weggeworfen
+  if ($p1 === 'remove' && $m === 'POST') {
+    $b = body();
+    out(db(function (&$d, &$ch) use ($b) {
+      $i = findIdx($d['pantry_items'], 'id', (string)($b['id'] ?? '')); if ($i < 0) fail('Posten nicht gefunden.', 404);
+      $lot = $d['pantry_items'][$i]; array_splice($d['pantry_items'], $i, 1);
+      logUse($d, $lot['ean'], $lot['qty'], (string)($b['kind'] ?? 'used')); checkMin($d, $lot['ean']);
+      $ch = true; return ['ok' => true];
+    }));
+  }
+  // Mindestbestand eines Produkts
+  if ($p1 === 'products' && $p2 !== '' && ($parts[3] ?? '') === 'min' && $m === 'PUT') {
+    $min = max(0, min(99, (int)(body()['minQty'] ?? 0)));
+    out(db(function (&$d, &$ch) use ($p2, $min) {
+      $i = findIdx($d['pantry_products'], 'ean', $p2); if ($i < 0) fail('Artikel nicht gefunden.', 404);
+      $d['pantry_products'][$i]['minQty'] = $min; checkMin($d, $p2);
+      $ch = true; return $d['pantry_products'][$i];
+    }));
+  }
+  // Monatsbilanz: verbraucht / weggeworfen (letzte 6 Monate)
+  if ($p1 === 'bilanz' && $m === 'GET') {
+    $d = dbRead(); $names = array_column($d['pantry_products'], 'name', 'ean');
+    $months = [];
+    for ($k = 0; $k < 6; $k++) { $key = date('Y-m', strtotime("first day of -$k month")); $months[$key] = ['month' => $key, 'used' => 0, 'wasted' => 0, 'wastedItems' => []]; }
+    foreach ($d['pantry_log'] ?? [] as $e) {
+      $key = substr($e['at'], 0, 7); if (!isset($months[$key])) continue;
+      $months[$key][$e['kind']] += $e['qty'];
+      if ($e['kind'] === 'wasted') { $nm = $names[$e['ean']] ?? 'Unbekannt'; $months[$key]['wastedItems'][$nm] = ($months[$key]['wastedItems'][$nm] ?? 0) + $e['qty']; }
+    }
+    foreach ($months as $key => $mo) {
+      arsort($mo['wastedItems']);
+      $months[$key]['wastedItems'] = array_map(fn($k, $v) => ['name' => $k, 'qty' => $v], array_keys($mo['wastedItems']), array_values($mo['wastedItems']));
+    }
+    out(array_values($months));
+  }
   if ($p1 === '' && $m === 'GET') { $d = dbRead(); $lots = $d['pantry_items']; lotSort($lots); out(['products' => $d['pantry_products'], 'items' => $lots]); }
   if ($p1 === 'products' && $p2 !== '' && $m === 'GET') {
     $ean = rawurldecode($p2); $d = dbRead();
@@ -489,7 +625,14 @@ if (($parts[0] ?? '') === 'pantry') {
       if (findIdx($d['pantry_products'], 'ean', (string)($b['ean'] ?? '')) < 0) fail('Artikel nicht gefunden.');
       $lot = ['id' => uuid(), 'ean' => $b['ean'], 'bestBefore' => isoDate($b['bestBefore'] ?? null), 'qty' => qty($b['qty'] ?? 1),
         'location' => in_array($b['location'] ?? '', LOCATIONS, true) ? $b['location'] : 'Vorratskammer', 'createdAt' => now()];
-      $d['pantry_items'][] = $lot; $ch = true; return $lot;
+      $d['pantry_items'][] = $lot;
+      // gekauft und eingelagert: passenden Eintrag auf der Einkaufsliste abhaken (wenn der Mindestbestand wieder erreicht ist)
+      $pi = findIdx($d['pantry_products'], 'ean', $lot['ean']); $pname = mb_strtolower($d['pantry_products'][$pi]['name']);
+      foreach ($d['shopping'] ?? [] as $si => $x) if (($x['ean'] ?? '') === $lot['ean'] || mb_strtolower($x['name']) === $pname) {
+        if (stockOf($d, $lot['ean']) >= (int)($d['pantry_products'][$pi]['minQty'] ?? 0)) shopDone($d, $si);
+        break;
+      }
+      $ch = true; return $lot;
     }), 201);
   }
   if ($p1 === 'items' && $p2 !== '') {
@@ -502,18 +645,16 @@ if (($parts[0] ?? '') === 'pantry') {
       $ch = true; return $d['pantry_items'][$i];
     }));
     if ($m === 'DELETE') out(db(function (&$d, &$ch) use ($p2) {
-      $d['pantry_items'] = array_values(array_filter($d['pantry_items'], fn($x) => $x['id'] !== $p2)); $ch = true; return ['ok' => true];
+      $i = findIdx($d['pantry_items'], 'id', $p2);
+      if ($i >= 0) { $lot = $d['pantry_items'][$i]; array_splice($d['pantry_items'], $i, 1); logUse($d, $lot['ean'], $lot['qty'], 'used'); checkMin($d, $lot['ean']); }
+      $ch = true; return ['ok' => true];
     }));
   }
   if ($p1 === 'take' && $m === 'POST') {
     $b = body();
     out(db(function (&$d, &$ch) use ($b) {
-      $cands = array_values(array_filter($d['pantry_items'], fn($x) => !empty($b['id']) ? $x['id'] === $b['id'] : $x['ean'] === ($b['ean'] ?? null)));
-      if (!$cands) fail('Davon ist nichts mehr im Vorrat.');
-      lotSort($cands); $lot = $cands[0];                         // älteste Packung zuerst (FEFO)
-      $i = findIdx($d['pantry_items'], 'id', $lot['id']);
-      if ($lot['qty'] > 1) { $d['pantry_items'][$i]['qty']--; $lot['qty']--; }
-      else { array_splice($d['pantry_items'], $i, 1); $lot['qty'] = 0; }
+      $lot = takeFefo($d, (string)($b['ean'] ?? ''), 1, (string)($b['kind'] ?? 'used'), !empty($b['id']) ? (string)$b['id'] : null);
+      if (!$lot) fail('Davon ist nichts mehr im Vorrat.');
       $ch = true; return $lot;
     }));
   }

@@ -55,4 +55,10 @@ und einer `kartons-config.php` daneben.
   Taktik-App (`https://n8n.miami17.de/webhook/taktik-ai`, Header `X-Taktik-Key`). Der Webhook-Schlüssel liegt in
   `/var/www/inventar-n8n-key.txt` (Kopie von `/var/www/taktik/private/n8n_key.txt`, Pfad in `inventar-config.php` als `n8n_key_file`).
   Den Anthropic-Schlüssel und das Modell (seit 27.11.2026 Claude Haiku 5.5, Nachdenken aus; Knoten „Build Payload“ im n8n-Workflow „Taktik AI Proxy“, Sicherung vorher: /root/n8n-taktik-ai-backup-20261127.json) legt n8n fest. Grenze: 20 Abfragen pro Stunde (`kochen_log.json`).
+- **Einkaufsliste** (`einkauf.js`, Reiter „Einkauf“): Kacheln, gemeinsam für die Familie (die Ansicht fragt alle 8 s nach).
+  Daten in `db.json` unter `shopping` und `shopping_recent`. Katalog der Vorschläge steht in `einkauf.js`.
+- **Mindestbestand** je Produkt (`minQty`): fällt der Vorrat darunter, landet das Produkt automatisch auf der Einkaufsliste;
+  beim Einlagern wird es wieder abgehakt.
+- **Verbrauchsprotokoll** (`pantry_log`, verbraucht/weggeworfen) für die Monatsbilanz unter `#/vorrat/bilanz`.
+  „Gekocht!“ bei den Kochvorschlägen bucht die bestätigten Packungen aus (`/pantry/cooked`).
 - Originalfotos vor dem Freistellen: `/var/www/inventar-data/photos_original/`.
