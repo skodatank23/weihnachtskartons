@@ -232,6 +232,27 @@ body { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
 .badge.expired { background: var(--color-error); color: var(--color-paper); }
 .badge.none { background: var(--color-paper-2); color: var(--color-muted); }
 
+/* was kann ich kochen? */
+.cook-btn { margin-bottom: var(--space-md); }
+.cook-form { max-width: 36rem; margin-bottom: var(--space-lg); }
+.cook-form .form-row { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-sm) var(--space-lg); }
+.cook-form .form-row .field { flex: 0 0 auto; }
+.cook-form input[type="number"] { width: 6rem; }
+.check { display: inline-flex; align-items: center; gap: var(--space-xs); min-height: var(--control-h); cursor: pointer; }
+.check input { width: 1.25rem; height: 1.25rem; accent-color: var(--color-ink); }
+.cook-list { list-style: none; margin: 0 0 var(--space-md); padding: 0; border-top: var(--rule-ink) solid var(--color-rule-ink); }
+.cook { display: grid; gap: var(--space-xs); padding: var(--space-md) 0 var(--space-lg); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.cook h2 { margin: 0; font-size: var(--text-lg); line-height: 1.25; text-wrap: balance; }
+.cook h3 { margin: var(--space-sm) 0 var(--space-3xs); font-size: var(--text-md); font-weight: 600; color: var(--color-ink-2); }
+.cook p { margin: 0; }
+.cook ul, .cook ol { margin: 0; padding-left: 1.2em; }
+.cook li + li { margin-top: var(--space-3xs); }
+.cook-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0 var(--space-lg); }
+.cook details { margin-top: var(--space-xs); }
+.cook summary { cursor: pointer; font-weight: 600; min-height: var(--control-h); display: flex; align-items: center; }
+.cook summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.cook ol { max-width: 65ch; }
+
 /* scanner */
 .scan-area { display: grid; gap: var(--space-md); }
 .scan-view { position: relative; aspect-ratio: 4 / 3; max-height: 46vh; width: 100%; background: var(--color-ink); overflow: hidden; }

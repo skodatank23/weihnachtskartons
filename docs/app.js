@@ -500,6 +500,7 @@ async function route() {
     try {
       if (parts[1] === 'neu') await viewPantryScan('in');
       else if (parts[1] === 'entnehmen') await viewPantryScan('out');
+      else if (parts[1] === 'kochen') await viewCook();
       else if (parts[1] === 'posten' && parts[2]) await viewPantryLot(parts[2]);
       else await viewPantry(query);
     } catch (err) { if (err.auth) { location.hash = '#/anmelden'; return; } app.innerHTML = errorState(err); }

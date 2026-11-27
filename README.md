@@ -51,4 +51,8 @@ und einer `kartons-config.php` daneben.
   `/opt/inventar-freisteller/freisteller.py` (Python-venv mit rembg, Modell ISNet in `/var/lib/inventar-rembg`) ausführt.
   Begrenzt auf 1,5 GB RAM; ca. 6 s je Foto. BiRefNet (besser, für den Altbestand am PC benutzt) passt nicht in den Server-Speicher.
   Protokoll: `inventar-data/freisteller.log`. In der App holt „Original zurückholen“ das unbearbeitete Foto zurück.
+- **„Was kann ich kochen?“ (Vorrat):** `api.php` (`/pantry/kochen`) schickt den Bestand an denselben n8n-Workflow wie die
+  Taktik-App (`https://n8n.miami17.de/webhook/taktik-ai`, Header `X-Taktik-Key`). Der Webhook-Schlüssel liegt in
+  `/var/www/inventar-n8n-key.txt` (Kopie von `/var/www/taktik/private/n8n_key.txt`, Pfad in `inventar-config.php` als `n8n_key_file`).
+  Den Anthropic-Schlüssel und das Modell (derzeit Claude Haiku 4.5) legt n8n fest. Grenze: 20 Abfragen pro Stunde (`kochen_log.json`).
 - Originalfotos vor dem Freistellen: `/var/www/inventar-data/photos_original/`.

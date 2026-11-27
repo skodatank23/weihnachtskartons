@@ -381,9 +381,83 @@ if ($r === '/search' && $m === 'GET') {
 }
 
 // --- Vorrat ---
+// "Was kann ich kochen?": Bestand an Claude schicken, über denselben n8n-Workflow wie die Taktik-App
+// (n8n hält den Anthropic-Schlüssel; wir senden den Webhook-Schlüssel aus n8n_key_file mit).
+function cookIdeas(array $b): void {
+  global $CFG, $DATA;
+  $keyFile = $CFG['n8n_key_file'] ?? '';
+  $key = $keyFile ? trim((string)@file_get_contents($keyFile)) : '';
+  if ($key === '') fail('Die Koch-Vorschläge sind auf dem Server noch nicht eingerichtet.', 503);
+  // Grenze gegen versehentliches Dauerdrücken: 20 Anfragen pro Stunde für die ganze Familie
+  withFile($DATA . '/kochen_log.json', function (&$log, &$ch) {
+    $log = array_values(array_filter($log, fn($t) => $t > time() - 3600));
+    if (count($log) >= 20) fail('Für diese Stunde sind genug Vorschläge abgefragt. Bitte später noch einmal.', 429);
+    $log[] = time(); $ch = true;
+  }, []);
+
+  $d = dbRead();
+  $names = []; foreach ($d['pantry_products'] as $p) $names[$p['ean']] = trim(($p['name'] ?? '') . (!empty($p['quantity']) ? ' (' . $p['quantity'] . ')' : ''));
+  $today = new DateTimeImmutable('today', new DateTimeZone('Europe/Berlin'));
+  $lines = [];
+  foreach ($d['pantry_items'] as $lot) {
+    $n = $names[$lot['ean']] ?? ''; if ($n === '') continue;
+    $mhd = '';
+    if (!empty($lot['bestBefore'])) {
+      $days = (int)$today->diff(new DateTimeImmutable($lot['bestBefore']))->format('%r%a');
+      $mhd = $days < 0 ? ', MHD seit ' . -$days . ' Tagen abgelaufen' : ($days <= 3 ? ', MHD in ' . $days . ' Tagen – BALD VERBRAUCHEN' : ', MHD in ' . $days . ' Tagen');
+    }
+    $lines[] = "- $n, {$lot['qty']}×, {$lot['location']}$mhd";
+  }
+  if (!$lines) fail('Im Vorrat ist noch nichts eingelagert.');
+  $people = max(1, min(12, (int)($b['personen'] ?? 3)));
+  $wish = [];
+  if (!empty($b['schnell'])) $wish[] = 'höchstens 30 Minuten Zubereitung';
+  if (!empty($b['vegetarisch'])) $wish[] = 'nur vegetarisch';
+  $extra = str($b['wunsch'] ?? '', 200);
+
+  $system = 'Du bist ein erfahrener Hobbykoch und hilfst einer Familie in Deutschland, aus ihrem Vorrat zu kochen. '
+    . 'Schlage 4 alltagstaugliche Gerichte vor, die möglichst viel aus dem Bestand verwenden. Zutaten mit "BALD VERBRAUCHEN" bevorzugt einplanen. '
+    . 'Abgelaufene Zutaten nur mit dem Hinweis verwenden, sie vorher zu prüfen. Salz, Pfeffer, Öl, Zucker, Mehl und Wasser gelten als vorhanden. '
+    . 'Alles andere, was nicht im Bestand ist, unter "fehlt" aufführen (höchstens 3 Dinge pro Gericht). '
+    . 'Antworte NUR mit kompaktem JSON ohne Markdown, genau in dieser Form: '
+    . '{"gerichte":[{"titel":"...","dauer_min":25,"vegetarisch":true,"zutaten":["Menge + Zutat aus dem Bestand"],"bald_ablaufend":["Name der bald ablaufenden Zutat, die verwendet wird"],"fehlt":["..."],"schritte":["kurzer Schritt"]}],"tipp":"ein Satz"}. '
+    . 'Höchstens 6 Schritte pro Gericht, Mengen für die angegebene Personenzahl.';
+  $user = "Unser Bestand (Name, Anzahl Packungen, Ort, Mindesthaltbarkeit):\n" . implode("\n", $lines)
+    . "\n\nWir sind $people " . ($people === 1 ? 'Person' : 'Personen') . '.'
+    . ($wish ? ' Bitte: ' . implode(', ', $wish) . '.' : '')
+    . ($extra !== '' ? " Wunsch: $extra" : '');
+
+  set_time_limit(150);
+  $ch = curl_init('https://n8n.miami17.de/webhook/taktik-ai');
+  curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_TIMEOUT => 120, CURLOPT_CONNECTTIMEOUT => 10,
+    CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'X-Taktik-Key: ' . $key],
+    CURLOPT_POSTFIELDS => json_encode(['type' => 'training', 'max_tokens' => 4000, 'system' => $system,
+      'messages' => [['role' => 'user', 'content' => $user]]], JSON_UNESCAPED_UNICODE),
+  ]);
+  $raw = curl_exec($ch); $code = curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+  $res = is_string($raw) ? json_decode($raw, true) : null;
+  if (!is_array($res) || $code >= 400) fail('Die KI ist gerade nicht erreichbar. Bitte gleich noch einmal versuchen.', 502);
+  if (($res['stop_reason'] ?? '') === 'refusal') fail('Dazu gab es keine Antwort. Bitte anders formulieren.', 502);
+  $text = ''; foreach ($res['content'] ?? [] as $c) if (($c['type'] ?? '') === 'text') $text .= $c['text'];
+  $i = strpos($text, '{'); $j = strrpos($text, '}');
+  $data = ($i !== false && $j > $i) ? json_decode(substr($text, $i, $j - $i + 1), true) : null;
+  if (!is_array($data) || empty($data['gerichte']) || !is_array($data['gerichte'])) fail('Die Antwort der KI war unvollständig. Bitte noch einmal versuchen.', 502);
+  $list = fn($v, $max) => array_slice(array_values(array_filter(array_map(fn($x) => is_scalar($x) ? str((string)$x, 300) : '', is_array($v) ? $v : []), 'strlen')), 0, $max);
+  $out = [];
+  foreach (array_slice($data['gerichte'], 0, 6) as $g) {
+    if (!is_array($g) || empty($g['titel'])) continue;
+    $out[] = ['titel' => str((string)$g['titel'], 120), 'dauer' => max(0, min(600, (int)($g['dauer_min'] ?? 0))),
+      'vegetarisch' => !empty($g['vegetarisch']), 'zutaten' => $list($g['zutaten'] ?? [], 20),
+      'baldAblaufend' => $list($g['bald_ablaufend'] ?? [], 10), 'fehlt' => $list($g['fehlt'] ?? [], 6), 'schritte' => $list($g['schritte'] ?? [], 10)];
+  }
+  if (!$out) fail('Die Antwort der KI war unvollständig. Bitte noch einmal versuchen.', 502);
+  out(['gerichte' => $out, 'tipp' => str((string)($data['tipp'] ?? ''), 300)]);
+}
 function lotSort(array &$lots): void { usort($lots, fn($a, $b) => strcmp($a['bestBefore'] ?? '9999-12-31', $b['bestBefore'] ?? '9999-12-31') ?: strcmp($a['createdAt'], $b['createdAt'])); }
 if (($parts[0] ?? '') === 'pantry') {
   $p1 = $parts[1] ?? ''; $p2 = $parts[2] ?? '';
+  if ($p1 === 'kochen' && $m === 'POST') cookIdeas(body());
   if ($p1 === '' && $m === 'GET') { $d = dbRead(); $lots = $d['pantry_items']; lotSort($lots); out(['products' => $d['pantry_products'], 'items' => $lots]); }
   if ($p1 === 'products' && $p2 !== '' && $m === 'GET') {
     $ean = rawurldecode($p2); $d = dbRead();

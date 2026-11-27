@@ -113,8 +113,10 @@ async function viewPantry(query) {
         ${['', ...Store.LOCATIONS].map(l => `<a class="chip" href="#/vorrat${l ? '?ort=' + encodeURIComponent(l) : ''}"${l === ort ? ' aria-current="true"' : ''}>${l || 'Alle'}</a>`).join('')}
       </nav>
     </div>
+    <a class="btn cook-btn" href="#/vorrat/kochen" id="cook-link" hidden>Was kann ich kochen?</a>
     <div id="pantry-list">${skeletonList(4)}</div>`;
   const { products, items } = await api('/pantry');
+  app.querySelector('#cook-link').hidden = !items.length;
   const byEan = Object.fromEntries(products.map(p => [p.ean, p]));
   const listEl = app.querySelector('#pantry-list');
   const render = () => {
@@ -166,6 +168,50 @@ async function viewPantry(query) {
       toast(`${byEan[lot.ean].name} entnommen${lot.qty ? `, noch ${lot.qty}` : ', alle aufgebraucht'}`);
       render();
     } catch (err) { toast(err.message, true); b.disabled = false; }
+  });
+}
+
+// ---------- Was kann ich kochen? ----------
+// Der Server schickt den Bestand an Claude (über den n8n-Workflow wie bei der Taktik-App) und liefert Gerichte zurück.
+async function viewCook() {
+  document.title = 'Was kann ich kochen?';
+  const saved = JSON.parse(localStorage.getItem('cook-prefs') || '{}');
+  app.innerHTML = `<a class="back" href="#/vorrat">Vorrat</a>
+    <div class="page-head"><div><h1 class="page-title">Was kann ich kochen?</h1>
+      <p class="sub">Vorschläge aus allem, was in Vorratskammer, Kühlschrank und Gefriertruhe liegt. Was bald abläuft, kommt zuerst dran.</p></div></div>
+    <form class="form cook-form" id="cook-form">
+      <div class="form-row">
+        <label class="field" ><span>Personen</span><input type="number" name="personen" min="1" max="12" inputmode="numeric" value="${saved.personen || 3}"></label>
+        <label class="check"><input type="checkbox" name="schnell"${saved.schnell ? ' checked' : ''}> Schnell (bis 30 Min.)</label>
+        <label class="check"><input type="checkbox" name="vegetarisch"${saved.vegetarisch ? ' checked' : ''}> Vegetarisch</label>
+      </div>
+      <label class="field"><span>Worauf habt ihr Lust? (optional)</span><input type="text" name="wunsch" maxlength="200" placeholder="z. B. etwas Warmes, Pasta, für die Brotdose"></label>
+      <div class="actions"><button class="btn btn-primary" type="submit">Vorschläge holen</button></div>
+    </form>
+    <div id="cook-out" aria-live="polite"></div>`;
+  const form = app.querySelector('#cook-form'), outEl = app.querySelector('#cook-out');
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = new FormData(form);
+    const prefs = { personen: +f.get('personen') || 3, schnell: f.has('schnell'), vegetarisch: f.has('vegetarisch') };
+    localStorage.setItem('cook-prefs', JSON.stringify(prefs));
+    const btn = form.querySelector('button'); btn.disabled = true; btn.textContent = 'Claude überlegt …';
+    outEl.innerHTML = skeletonList(3);
+    try {
+      const r = await api('/pantry/kochen', { method: 'POST', json: { ...prefs, wunsch: f.get('wunsch') || '' } });
+      outEl.innerHTML = `<ul class="cook-list">${r.gerichte.map(g => `<li class="cook">
+          <h2>${esc(g.titel)}</h2>
+          <p class="lot-meta">${g.dauer ? `ca. ${g.dauer} Min.` : ''}${g.vegetarisch ? `${g.dauer ? ' · ' : ''}vegetarisch` : ''}</p>
+          ${g.baldAblaufend.length ? `<p><span class="badge soon">Verbraucht bald Ablaufendes: ${g.baldAblaufend.map(esc).join(', ')}</span></p>` : ''}
+          <div class="cook-cols"><div><h3>Aus dem Vorrat</h3><ul>${g.zutaten.map(z => `<li>${esc(z)}</li>`).join('')}</ul></div>
+          <div><h3>Fehlt noch</h3>${g.fehlt.length ? `<ul>${g.fehlt.map(z => `<li>${esc(z)}</li>`).join('')}</ul>` : '<p class="lot-meta">Nichts, alles da.</p>'}</div></div>
+          <details><summary>So geht’s</summary><ol>${g.schritte.map(s => `<li>${esc(s)}</li>`).join('')}</ol></details>
+        </li>`).join('')}</ul>
+        ${r.tipp ? `<p class="sub">${esc(r.tipp)}</p>` : ''}
+        <p class="field-hint">Vorschläge einer KI. Bei abgelaufenen Lebensmitteln vorher anschauen und riechen.</p>`;
+    } catch (err) {
+      outEl.innerHTML = `<div class="state"><h2>Gerade keine Vorschläge</h2><p>${esc(err.message)}</p></div>`;
+    } finally { btn.disabled = false; btn.textContent = 'Neue Vorschläge holen'; }
   });
 }
 
