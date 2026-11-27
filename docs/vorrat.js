@@ -135,7 +135,8 @@ async function viewPantry(query) {
         <div class="lot-main"><span class="lot-img">${inboxImg(x, products)}</span>
           <span class="lot-info"><span class="lot-name">${x.qty > 1 ? `${x.qty}× ` : ''}${esc(x.name)}</span>
             <span class="lot-meta">${x.spec ? esc(x.spec) + '. ' : ''}Gekauft ${esc(shortDate(x.boughtAt))}${x.boughtBy ? ` von ${esc(displayName(x.boughtBy))}` : ''}</span></span></div>
-        <div class="inbox-actions"><a class="btn btn-primary" href="#/vorrat/neu?verraeumen=${encodeURIComponent(x.id)}">Einlagern</a>
+        <div class="inbox-actions"><a class="btn btn-primary" href="#/vorrat/neu?verraeumen=${encodeURIComponent(x.id)}">Scannen</a>
+          <a class="btn" href="#/vorrat/neu?verraeumen=${encodeURIComponent(x.id)}&ohne=1">Ohne Scannen</a>
           <button class="btn btn-quiet" type="button" data-skip="${esc(x.id)}" aria-label="${esc(x.name)} kommt nicht in den Vorrat">Kommt nicht in den Vorrat</button></div>
       </li>`).join('')}</ul>` : '';
   };
@@ -315,11 +316,15 @@ async function viewBalance() {
 async function viewPantryScan(mode, query) {
   const take = mode === 'out';
   const inboxId = new URLSearchParams(query || '').get('verraeumen');
-  const entry = inboxId ? ((await api('/pantry')).inbox || []).find(x => x.id === inboxId) : null;
+  const pantry = inboxId ? await api('/pantry') : null;
+  const entry = pantry ? (pantry.inbox || []).find(x => x.id === inboxId) : null;
+  // „Ohne Scannen“: gleich das Formular, ohne Kamera. Gibt es den Artikel schon (gleicher Name), wird er wiederverwendet.
+  const noScan = !!entry && new URLSearchParams(query || '').get('ohne') === '1';
+  const sameProduct = entry ? pantry.products.find(p => p.ean === entry.ean || p.name.toLowerCase() === entry.name.toLowerCase()) : null;
   document.title = take ? 'Entnehmen' : 'Einlagern';
   app.innerHTML = `<a class="back" href="#/vorrat">Vorrat</a>
     <div class="page-head"><div><h1 class="page-title">${take ? 'Entnehmen' : 'Einlagern'}</h1>
-      <p class="sub">${take ? 'Scanne die Packung. Die mit dem ältesten MHD wird ausgebucht.' : entry ? `Verräumen: <strong>${entry.qty > 1 ? entry.qty + '× ' : ''}${esc(entry.name)}</strong>. Scanne den Strichcode der Packung.` : 'Scanne den Strichcode der Packung.'}</p></div></div>
+      <p class="sub">${take ? 'Scanne die Packung. Die mit dem ältesten MHD wird ausgebucht.' : entry ? `Verräumen: <strong>${entry.qty > 1 ? entry.qty + '× ' : ''}${esc(entry.name)}</strong>.${noScan ? '' : ' Scanne den Strichcode der Packung.'}` : 'Scanne den Strichcode der Packung.'}</p></div></div>
     <div class="scan-area" id="scan-area">
       <div class="scan-view"><video id="cam" playsinline muted></video><span class="scan-frame" aria-hidden="true"></span>
         <p class="scan-msg" id="scan-msg">Kamera wird gestartet …</p></div>
@@ -340,6 +345,11 @@ async function viewPantryScan(mode, query) {
     catch (err) { toast(err.message, true); }
     if (take) busy = false;
   };
+  if (noScan) {          // ohne Kamera direkt zum Formular
+    app.querySelector('#scan-area').hidden = true;
+    busy = true; showStoreForm({ ean: sameProduct ? sameProduct.ean : '', bestBefore: null }, step, () => { busy = false; }, entry);
+    return;
+  }
   const startCam = () => Scanner.start(video, handle).then(() => { msg.textContent = 'Strichcode ins Bild halten'; })
     .catch(err => { msg.textContent = err.message; app.querySelector('.scan-view').classList.add('off'); });
   startCam();
@@ -411,7 +421,7 @@ async function showStoreForm(code, step, done, entry = null) {
     try { photo = await shrink(f, 1200); step.querySelector('#pimg').innerHTML = `<img src="${URL.createObjectURL(photo)}" alt="">`; }
     catch (err) { toast(err.message, true); }
   });
-  form.querySelector('#cancel').addEventListener('click', () => { step.innerHTML = ''; done(); });
+  form.querySelector('#cancel').addEventListener('click', () => { step.innerHTML = ''; done(); if (entry) location.hash = '#/vorrat'; });
   form.addEventListener('submit', async e => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(form));
