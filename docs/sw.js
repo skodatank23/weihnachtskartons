@@ -1,6 +1,6 @@
 // Offline-Fähigkeit: Die App-Dateien werden auf dem Handy zwischengespeichert.
 // Bei jeder Änderung an den Dateien VERSION hochzählen, damit Handys die neue Fassung holen.
-const VERSION = 'kartons-v11';
+const VERSION = 'kartons-v12';
 const SHELL = ['./', './index.html', './app.css', './tokens.css', './base.css', './config.js', './store.js', './vorrat.js', './app.js',
   './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
@@ -22,9 +22,30 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (url.origin !== location.origin) return;
+  // Daten und Fotos vom Server nie zwischenspeichern (immer aktuell, kein unnötiger Speicher auf dem Handy)
+  if (url.pathname.endsWith('/api.php')) return;
   // Eigene Dateien: zuerst aus dem Netz (damit Updates ankommen), offline aus dem Zwischenspeicher
   e.respondWith(fetch(req).then(r => {
     if (r.ok) { const copy = r.clone(); caches.open(VERSION).then(c => c.put(req, copy)); }
     return r;
   }).catch(async () => (await caches.match(req)) || caches.match('./index.html')));
+});
+
+// Erinnerung ans Mindesthaltbarkeitsdatum (vom Server, täglich)
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Inventar', {
+    body: d.body || '', tag: d.tag || 'inventar', icon: './icon-192.png', badge: './icon-192.png',
+    data: { url: d.url || '#/vorrat' },
+  }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const target = new URL('./' + (e.notification.data?.url || ''), self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    const win = list.find(c => c.url.startsWith(self.registration.scope));
+    if (win) { win.navigate(target).catch(() => {}); return win.focus(); }
+    return self.clients.openWindow(target);
+  }));
 });

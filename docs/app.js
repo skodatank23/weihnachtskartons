@@ -125,6 +125,52 @@ async function viewLogin() {
   });
 }
 
+// ---------- Benachrichtigungen (MHD-Erinnerung) ----------
+const b64ToBytes = s => { const p = '='.repeat((4 - s.length % 4) % 4); const r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, c => c.charCodeAt(0)); };
+async function setupPush() {
+  const stateEl = app.querySelector('#push-state'), box = app.querySelector('#push-actions');
+  if (!stateEl) return;
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+    stateEl.textContent = 'Dieser Browser kann keine Benachrichtigungen empfangen. Öffne die App in Chrome und installiere sie auf dem Startbildschirm.';
+    return;
+  }
+  const reg = await navigator.serviceWorker.ready;
+  const render = async () => {
+    const sub = await reg.pushManager.getSubscription();
+    if (Notification.permission === 'denied') {
+      stateEl.textContent = 'Benachrichtigungen sind für diese App im Browser blockiert. In Chrome: Schloss-Symbol neben der Adresse, dann Berechtigungen, dann Benachrichtigungen erlauben.';
+      box.innerHTML = ''; return;
+    }
+    stateEl.textContent = sub ? 'Auf diesem Handy eingeschaltet.' : 'Auf diesem Handy ausgeschaltet.';
+    box.innerHTML = sub
+      ? '<button class="btn" type="button" data-push="test">Test-Benachrichtigung</button><button class="btn btn-quiet" type="button" data-push="off">Ausschalten</button>'
+      : '<button class="btn btn-primary" type="button" data-push="on">Einschalten</button>';
+  };
+  box.addEventListener('click', async e => {
+    const b = e.target.closest('[data-push]'); if (!b) return;
+    b.disabled = true; b.setAttribute('aria-busy', 'true');
+    try {
+      if (b.dataset.push === 'on') {
+        if (await Notification.requestPermission() !== 'granted') throw new Error('Ohne Erlaubnis kann die App keine Erinnerungen schicken.');
+        const { key } = await api('/push/key');
+        const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(key) });
+        await api('/push/subscribe', { method: 'POST', json: { subscription: sub.toJSON() } });
+        toast('Erinnerungen eingeschaltet');
+      } else if (b.dataset.push === 'off') {
+        const sub = await reg.pushManager.getSubscription();
+        if (sub) { await api('/push/unsubscribe', { method: 'POST', json: { endpoint: sub.endpoint } }).catch(() => {}); await sub.unsubscribe(); }
+        toast('Erinnerungen ausgeschaltet');
+      } else if (b.dataset.push === 'test') {
+        const sub = await reg.pushManager.getSubscription();
+        const r = await api('/push/test', { method: 'POST', json: { endpoint: sub.endpoint } });
+        toast(r.ok ? 'Test gesendet, kommt gleich an' : 'Test konnte nicht zugestellt werden', !r.ok);
+      }
+    } catch (err) { toast(err.message, true); }
+    render();
+  });
+  render();
+}
+
 async function viewSettings() {
   document.title = 'Einstellungen';
   app.innerHTML = skeletonList(2);
@@ -138,7 +184,11 @@ async function viewSettings() {
         <p>Auf diesem Handy liegen noch <strong>${local.boxes.length} Kartons, ${local.items.length} Gegenstände und ${local.photoCount} Fotos</strong> aus der ersten Fassung der App. Beim Übertragen kommen sie in die gemeinsame Datenbank. Gibt es eine Kartonnummer dort schon, landen die Sachen in diesem Karton.</p>
         <div class="actions"><button class="btn btn-primary" type="button" id="migrate">Jetzt übertragen</button></div>
         <div id="migrate-progress"></div>` : ''}
-      <h2 class="section-title"${local ? '' : ' style="margin-top: 0"'}>Sicherungsdatei</h2>
+      <h2 class="section-title"${local ? '' : ' style="margin-top: 0"'}>Erinnerung ans Mindesthaltbarkeitsdatum</h2>
+      <p>Das Handy meldet sich morgens um 9 Uhr, wenn im Vorrat etwas heute, morgen oder in 3 Tagen abläuft.</p>
+      <p class="sub" id="push-state">Wird geprüft …</p>
+      <div class="actions" id="push-actions"></div>
+      <h2 class="section-title">Sicherungsdatei</h2>
       <p>Alles liegt online in eurer Familien-Datenbank. Zur Sicherheit kannst du trotzdem ab und zu eine Datei mit allen Kartons und Fotos speichern, z. B. auf dem PC.</p>
       <p class="sub">${last ? `Letzte Sicherung auf diesem Gerät: ${new Date(last).toLocaleString('de-DE')}` : 'Auf diesem Gerät noch keine Sicherung gemacht.'}</p>
       <div class="actions"><button class="btn" type="button" id="export">Sicherungsdatei speichern</button>
@@ -147,6 +197,7 @@ async function viewSettings() {
     </div>`;
 
   app.querySelector('#logout').addEventListener('click', async () => { await Store.signOut(); location.hash = '#/anmelden'; });
+  setupPush();
 
   const runImport = async (source, progEl, label) => {
     const prog = app.querySelector(progEl);

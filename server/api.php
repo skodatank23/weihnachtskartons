@@ -209,6 +209,36 @@ if ($r === '/sign' && $m === 'POST') {
   out($res);
 }
 
+// --- Benachrichtigungen (Erinnerung ans MHD) ---
+if (($parts[0] ?? '') === 'push') {
+  $file = $DATA . '/push_subs.json';
+  if (($parts[1] ?? '') === 'key' && $m === 'GET') out(['key' => $CFG['vapid_public'] ?? '']);
+  if (($parts[1] ?? '') === 'subscribe' && $m === 'POST') {
+    $sub = body()['subscription'] ?? null;
+    $ep = is_array($sub) ? (string)($sub['endpoint'] ?? '') : '';
+    if (!preg_match('#^https://[a-z0-9.-]+/#i', $ep) || empty($sub['keys']['p256dh']) || empty($sub['keys']['auth'])) fail('Ungültige Anmeldung für Benachrichtigungen.');
+    withFile($file, function (&$s, &$ch) use ($sub, $ep, $EMAIL) {
+      $s[hash('sha256', $ep)] = ['email' => $EMAIL, 'sub' => ['endpoint' => $ep, 'keys' => ['p256dh' => (string)$sub['keys']['p256dh'], 'auth' => (string)$sub['keys']['auth']]], 'created' => time()];
+      $ch = true;
+    }, []);
+    out(['ok' => true]);
+  }
+  if (($parts[1] ?? '') === 'unsubscribe' && $m === 'POST') {
+    $ep = (string)(body()['endpoint'] ?? '');
+    withFile($file, function (&$s, &$ch) use ($ep) { unset($s[hash('sha256', $ep)]); $ch = true; }, []);
+    out(['ok' => true]);
+  }
+  if (($parts[1] ?? '') === 'test' && $m === 'POST') {
+    $ep = (string)(body()['endpoint'] ?? '');
+    $subs = readFileJson($file, []);
+    $s = $subs[hash('sha256', $ep)] ?? null;
+    if (!$s) fail('Dieses Gerät ist nicht für Benachrichtigungen angemeldet.');
+    require_once __DIR__ . '/push_lib.php';
+    $r = sendPush([$s], ['title' => 'Inventar', 'body' => 'So sehen die Erinnerungen aus. Alles eingerichtet.', 'url' => '#/vorrat'], $CFG);
+    out(['ok' => $r['sent'] > 0, 'sent' => $r['sent']]);
+  }
+}
+
 // --- Kartons ---
 if (($parts[0] ?? '') === 'boxes' && count($parts) === 1) {
   if ($m === 'GET') { $d = dbRead(); sortBoxes($d['boxes']); out(array_map(fn($b) => summary($b, $d['items']), $d['boxes'])); }
