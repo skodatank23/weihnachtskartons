@@ -38,3 +38,12 @@ kopieren, danach `chown -R root:www-data /var/www/inventar` und `chmod 640` auf 
 
 `php -S localhost:8091 -t web` mit einem Ordner `web/` (Inhalt von docs/ + api.php + user.php)
 und einer `kartons-config.php` daneben.
+
+## Erinnerungen und Sicherung
+
+- **MHD-Erinnerung:** `server/mhd_erinnerung.php` läuft per `/etc/cron.d/inventar-mhd` stündlich und sendet nur um 9 Uhr
+  deutscher Zeit (heute, morgen, in 3 Tagen fällig). Bibliothek `minishlink/web-push` in `/var/www/inventar-lib`,
+  VAPID-Schlüssel in `inventar-config.php`. Protokoll: `/var/www/inventar-data/mhd.log`. Probelauf: `--probe`.
+- **Sicherung auf den PC:** `tools/sicherung.ps1` (Kopie in `E:\Inventar-Sicherung`), geplante Aufgabe
+  „Inventar-Sicherung“, sonntags 10 Uhr, behält 8 Stände. Protokoll: `E:\Inventar-Sicherung\sicherung.log`.
+- Originalfotos vor dem Freistellen: `/var/www/inventar-data/photos_original/`.
