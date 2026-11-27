@@ -66,6 +66,12 @@ def main(only):
             r, c = divmod(i, sh['cols'])
             ins = 0.035                      # Rand weglassen: manche Bögen haben feine Trennlinien zwischen den Feldern
             cell = img.crop((int((c + ins) * cw), int((r + ins) * ch), int((c + 1 - ins) * cw), int((r + 1 - ins) * ch)))
+            # Farbe je Feld angleichen: manche Bögen haben ungleichmäßig getönten Hintergrund (sonst sieht man ein Kästchen)
+            # häufigste Farbe im Feld = Hintergrund hinter dem Artikel (auch wenn Gemini eine getönte Fläche dahinter legt)
+            import numpy as np
+            q = cell.copy(); q.thumbnail((160, 160)); qa = np.asarray(q).reshape(-1, 3).astype(int)
+            light = qa[(qa.max(axis=1) - qa.min(axis=1) < 40) & (qa.mean(axis=1) > 150)]
+            cell = to_paper(cell, tuple(int(v) for v in np.median(light, axis=0)) if len(light) > 50 else bg_of(cell))
             small = cell.copy(); small.thumbnail((200, 200))
             box = object_box(small, PAPER)
             if box:
@@ -78,9 +84,16 @@ def main(only):
             canvas = Image.new('RGB', (SIZE, SIZE), PAPER)
             # Ränder weich in die Papierfarbe übergehen lassen, damit kein Kästchen um den Artikel sichtbar ist
             from PIL import ImageFilter
+            # Maske aus dem Artikel selbst (alles, was sich vom Papier abhebt, etwas erweitert und weich),
+            # dazu ein weicher Rechteckrand – so verschwindet jeder Farbunterschied im Hintergrund
+            import numpy as np
             fe = max(8, min(obj.size) // 12)
-            mask = Image.new('L', obj.size, 0); ImageDraw.Draw(mask).rectangle([fe, fe, obj.width - fe, obj.height - fe], fill=255)
-            mask = mask.filter(ImageFilter.GaussianBlur(fe / 2))
+            arr = np.asarray(obj).astype(int); dist = np.abs(arr - np.array(PAPER)).sum(axis=2)
+            m = Image.fromarray(((dist > 14) * 255).astype('uint8'))
+            m = m.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(10))
+            rect = Image.new('L', obj.size, 0); ImageDraw.Draw(rect).rectangle([fe, fe, obj.width - fe, obj.height - fe], fill=255)
+            rect = rect.filter(ImageFilter.GaussianBlur(fe / 2))
+            mask = Image.fromarray(np.minimum(np.asarray(m), np.asarray(rect)))
             canvas.paste(obj, ((SIZE - obj.width) // 2, (SIZE - obj.height) // 2), mask)
             base = os.path.join(out, key(name))
             canvas.save(base + '.jpg', 'JPEG', quality=86, optimize=True)

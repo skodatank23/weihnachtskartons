@@ -721,5 +721,13 @@
    "Vogelfutter",
    "Kauknochen"
   ]
+ },
+ {
+  "file": "bogen-33.jpg",
+  "rows": 1,
+  "cols": 1,
+  "items": [
+   "Energydrink"
+  ]
  }
 ]
