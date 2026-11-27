@@ -116,11 +116,9 @@ async function viewShop() {
     app.querySelector('#shop-count').textContent = n ? `${n} ${n === 1 ? 'Artikel' : 'Artikel'} · Antippen, wenn es im Wagen liegt` : '';
     if (!n) listEl.innerHTML = `<div class="state"><h2>Alles da</h2><p>Oben eintippen, was fehlt, oder unten bei „Zuletzt gekauft“ antippen. Was unter den Mindestbestand fällt, kommt von selbst auf die Liste.</p></div>`;
     else {
-      // Alle Artikel nebeneinander, ohne Überschriften. Reihenfolge: Dringendes zuerst, dann nach Ladenbereich
-      // (Obst, Brot, Milch …), damit Zusammengehöriges trotzdem beieinander steht.
-      const urgent = x => x.flag === 'dringend' ? 0 : x.flag === 'ohne-eile' ? 2 : 1;
-      const area = x => { const i = SHOP_CATS.indexOf(x.cat || catOf(x.name) || 'Sonstiges'); return i < 0 ? SHOP_CATS.length : i; };
-      const sorted = state.items.map((x, i) => [x, i]).sort(([a, ia], [b, ib]) => urgent(a) - urgent(b) || area(a) - area(b) || ia - ib).map(([x]) => x);
+      // Alle Artikel nebeneinander, ohne Überschriften, nach dem Alphabet (Ä wie A, Groß/Klein egal)
+      const abc = new Intl.Collator('de', { sensitivity: 'base', numeric: true });
+      const sorted = state.items.slice().sort((a, b) => abc.compare(a.name, b.name));
       listEl.innerHTML = `<ul class="tiles">${sorted.map(x => tile(x, 'need')).join('')}</ul>`;
     }
     const onList = new Set(state.items.map(x => x.name.toLowerCase()));
