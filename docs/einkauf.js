@@ -116,11 +116,12 @@ async function viewShop() {
     app.querySelector('#shop-count').textContent = n ? `${n} ${n === 1 ? 'Artikel' : 'Artikel'} · Antippen, wenn es im Wagen liegt` : '';
     if (!n) listEl.innerHTML = `<div class="state"><h2>Alles da</h2><p>Oben eintippen, was fehlt, oder unten bei „Zuletzt gekauft“ antippen. Was unter den Mindestbestand fällt, kommt von selbst auf die Liste.</p></div>`;
     else {
-      const groups = {};
-      for (const x of state.items) (groups[x.cat || catOf(x.name) || 'Sonstiges'] ??= []).push(x);
+      // Alle Artikel nebeneinander, ohne Überschriften. Reihenfolge: Dringendes zuerst, dann nach Ladenbereich
+      // (Obst, Brot, Milch …), damit Zusammengehöriges trotzdem beieinander steht.
       const urgent = x => x.flag === 'dringend' ? 0 : x.flag === 'ohne-eile' ? 2 : 1;
-      listEl.innerHTML = SHOP_CATS.filter(c => groups[c]).map(c => `<section class="shop-group"><h2 class="shop-cat">${esc(c)}</h2>
-        <ul class="tiles">${groups[c].slice().sort((a, b) => urgent(a) - urgent(b)).map(x => tile(x, 'need')).join('')}</ul></section>`).join('');
+      const area = x => { const i = SHOP_CATS.indexOf(x.cat || catOf(x.name) || 'Sonstiges'); return i < 0 ? SHOP_CATS.length : i; };
+      const sorted = state.items.map((x, i) => [x, i]).sort(([a, ia], [b, ib]) => urgent(a) - urgent(b) || area(a) - area(b) || ia - ib).map(([x]) => x);
+      listEl.innerHTML = `<ul class="tiles">${sorted.map(x => tile(x, 'need')).join('')}</ul>`;
     }
     const onList = new Set(state.items.map(x => x.name.toLowerCase()));
     const recent = state.recent.filter(r => !onList.has(r.name.toLowerCase())).slice(0, 24);
