@@ -677,6 +677,28 @@ if (($parts[0] ?? '') === 'pantry') {
     out(array_values($months));
   }
   if ($p1 === '' && $m === 'GET') { $d = dbRead(); $lots = $d['pantry_items']; lotSort($lots); out(['products' => $d['pantry_products'], 'items' => $lots, 'inbox' => $d['pantry_inbox'] ?? []]); }
+  // Gekauftes mit einem Tipp einlagern (ohne Scannen, ohne MHD – das kann später am Posten nachgetragen werden)
+  if ($p1 === 'inbox' && $p2 !== '' && ($parts[3] ?? '') === 'store' && $m === 'POST') {
+    $b = body();
+    out(db(function (&$d, &$ch) use ($p2, $b) {
+      $k = findIdx($d['pantry_inbox'] ?? [], 'id', $p2); if ($k < 0) fail('Schon verräumt.', 404);
+      $x = $d['pantry_inbox'][$k];
+      // vorhandenes Produkt wiederverwenden (gleicher Code oder gleicher Name), sonst neu anlegen
+      $pi = -1;
+      foreach ($d['pantry_products'] as $i => $p)
+        if (($x['ean'] !== '' && $p['ean'] === $x['ean']) || mb_strtolower($p['name']) === mb_strtolower($x['name'])) { $pi = $i; break; }
+      if ($pi < 0) {
+        $d['pantry_products'][] = ['ean' => 'ohne-' . substr(uuid(), 0, 8), 'name' => $x['name'], 'brand' => '', 'quantity' => '', 'imageUrl' => '', 'photo' => '', 'createdAt' => now()];
+        $pi = count($d['pantry_products']) - 1;
+      }
+      $ean = $d['pantry_products'][$pi]['ean'];
+      $loc = in_array($b['location'] ?? '', LOCATIONS, true) ? $b['location'] : 'Vorratskammer';
+      $lot = ['id' => uuid(), 'ean' => $ean, 'bestBefore' => null, 'qty' => max(1, (int)$x['qty']), 'location' => $loc, 'createdAt' => now()];
+      $d['pantry_items'][] = $lot;
+      array_splice($d['pantry_inbox'], $k, 1);
+      $ch = true; return ['lot' => $lot, 'product' => $d['pantry_products'][$pi]];
+    }));
+  }
   // Gekauftes, das (noch) nicht eingelagert wird
   if ($p1 === 'inbox' && $p2 !== '' && $m === 'DELETE') out(db(function (&$d, &$ch) use ($p2) {
     $d['pantry_inbox'] = array_values(array_filter($d['pantry_inbox'] ?? [], fn($x) => $x['id'] !== $p2)); $ch = true; return ['ok' => true];

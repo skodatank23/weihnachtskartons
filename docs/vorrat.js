@@ -99,6 +99,13 @@ const locationChoices = (name, current) => `<fieldset class="segmented"><legend 
   ${Store.LOCATIONS.map(l => `<label><input type="radio" name="${name}" value="${esc(l)}"${l === current ? ' checked' : ''}><span>${esc(l)}</span></label>`).join('')}</fieldset>`;
 const lastLocation = () => localStorage.getItem('pantry-location') || 'Vorratskammer';
 
+// Lagerort nach Art des Artikels: Kühlware in den Kühlschrank, TK in die Gefriertruhe, sonst Vorratskammer
+function guessLocation(x) {
+  const cat = x.cat || (typeof catOf === 'function' ? catOf(x.name) : '');
+  if (cat === 'Tiefkühl' || /^TK-/.test(x.name)) return 'Gefriertruhe';
+  if (cat === 'Milch & Käse' || cat === 'Fleisch & Fisch') return 'Kühlschrank';
+  return 'Vorratskammer';
+}
 function inboxImg(x, products) {
   const p = products.find(p => (x.ean && p.ean === x.ean) || p.name.toLowerCase() === x.name.toLowerCase());
   if (p && (p.photo || p.imageUrl)) return productImg(p);
@@ -135,13 +142,24 @@ async function viewPantry(query) {
         <div class="lot-main"><span class="lot-img">${inboxImg(x, products)}</span>
           <span class="lot-info"><span class="lot-name">${x.qty > 1 ? `${x.qty}× ` : ''}${esc(x.name)}</span>
             <span class="lot-meta">${x.spec ? esc(x.spec) + '. ' : ''}Gekauft ${esc(shortDate(x.boughtAt))}${x.boughtBy ? ` von ${esc(displayName(x.boughtBy))}` : ''}</span></span></div>
-        <div class="inbox-actions"><a class="btn btn-primary" href="#/vorrat/neu?verraeumen=${encodeURIComponent(x.id)}">Scannen</a>
-          <a class="btn" href="#/vorrat/neu?verraeumen=${encodeURIComponent(x.id)}&ohne=1">Ohne Scannen</a>
+        <div class="inbox-actions"><button class="btn btn-primary" type="button" data-quick="${esc(x.id)}">Einlagern (${esc(guessLocation(x))})</button>
+          <a class="btn" href="#/vorrat/neu?verraeumen=${encodeURIComponent(x.id)}">Scannen</a>
           <button class="btn btn-quiet" type="button" data-skip="${esc(x.id)}" aria-label="${esc(x.name)} kommt nicht in den Vorrat">Kommt nicht in den Vorrat</button></div>
       </li>`).join('')}</ul>` : '';
   };
   renderInbox();
   inboxEl.addEventListener('click', async e => {
+    const q = e.target.closest('[data-quick]');
+    if (q) {        // ein Tipp: einlagern ohne Scan und ohne MHD
+      const x = inbox.find(i => i.id === q.dataset.quick); if (!x) return;
+      q.disabled = true;
+      try {
+        await api(`/pantry/inbox/${encodeURIComponent(x.id)}/store`, { method: 'POST', json: { location: guessLocation(x) } });
+        toast(`${x.name} eingelagert (${guessLocation(x)}). MHD: Packung antippen und nachtragen.`);
+        viewPantry(query);
+      } catch (err) { toast(err.message, true); q.disabled = false; }
+      return;
+    }
     const b = e.target.closest('[data-skip]'); if (!b) return;
     const i = inbox.findIndex(x => x.id === b.dataset.skip); if (i < 0) return;
     const [x] = inbox.splice(i, 1); renderInbox();
