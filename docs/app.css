@@ -265,6 +265,15 @@ body { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
 .stepper.big .btn { min-width: 3rem; min-height: 3rem; font-size: var(--text-xl); }
 .stepper.big output { min-width: 3ch; font-size: var(--text-xl); }
 
+.tile-date { font-size: var(--text-xs); opacity: 0.75; font-variant-numeric: tabular-nums; }
+/* Vorrat: gekauft, noch verräumen */
+.inbox { margin-bottom: var(--space-lg); }
+.inbox .section-title { display: flex; align-items: baseline; gap: var(--space-xs); margin-top: 0; }
+.inbox .count { font-size: var(--text-sm); font-weight: 700; padding: 0 var(--space-xs); background: var(--color-accent); color: var(--color-accent-ink); }
+.inbox-row { grid-template-columns: minmax(0, 1fr); padding-bottom: var(--space-sm); }
+.inbox-row .lot-main { grid-template-columns: 3.5rem minmax(0, 1fr); }
+.inbox-actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); padding: 0 var(--space-xs); }
+
 /* Wichtigkeit auf der Kachel */
 .tile-flag { justify-self: start; padding: 0 var(--space-2xs); font-size: var(--text-xs); font-weight: 600; line-height: 1.6; background: var(--color-paper); color: var(--color-ink); }
 .tile-flag.flag-dringend { background: var(--color-error); color: var(--color-paper); }

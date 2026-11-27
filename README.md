@@ -60,6 +60,8 @@ und einer `kartons-config.php` daneben.
 - **Push bei neuen Artikeln:** Wer etwas auf die Einkaufsliste setzt, löst eine Benachrichtigung an alle anderen Geräte aus
   (`notifyShop()` in `api.php`, nach der Antwort per `fastcgi_finish_request`). Mehrere Artikel innerhalb von 15 Minuten
   werden zu einer Nachricht zusammengefasst (`shop_push.json`). Je Gerät abschaltbar: `prefs.shop` / `prefs.mhd` in `push_subs.json`.
+- **Gekauft → Vorrat:** Abgehakte Artikel der Einkaufsliste landen in `pantry_inbox` („Gekauft, noch verräumen“ oben im Vorrat).
+  „Einlagern“ öffnet `#/vorrat/neu?verraeumen=<id>` mit vorausgefüllter Menge; beim Speichern wird der Eintrag erledigt.
 - **Mindestbestand** je Produkt (`minQty`): fällt der Vorrat darunter, landet das Produkt automatisch auf der Einkaufsliste;
   beim Einlagern wird es wieder abgehakt.
 - **Verbrauchsprotokoll** (`pantry_log`, verbraucht/weggeworfen) für die Monatsbilanz unter `#/vorrat/bilanz`.

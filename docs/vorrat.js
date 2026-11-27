@@ -99,6 +99,13 @@ const locationChoices = (name, current) => `<fieldset class="segmented"><legend 
   ${Store.LOCATIONS.map(l => `<label><input type="radio" name="${name}" value="${esc(l)}"${l === current ? ' checked' : ''}><span>${esc(l)}</span></label>`).join('')}</fieldset>`;
 const lastLocation = () => localStorage.getItem('pantry-location') || 'Vorratskammer';
 
+function inboxImg(x, products) {
+  const p = products.find(p => (x.ean && p.ean === x.ean) || p.name.toLowerCase() === x.name.toLowerCase());
+  if (p && (p.photo || p.imageUrl)) return productImg(p);
+  const c = typeof catalogItem === 'function' ? catalogItem(x.name) : null;
+  return c && SHOP_BILDER.has(shopKey(c.name)) ? `<img ${photoAttr('katalog/' + shopKey(c.name))} alt="">` : '';
+}
+
 // ---------- Übersicht ----------
 async function viewPantry(query) {
   document.title = 'Vorrat';
@@ -106,6 +113,7 @@ async function viewPantry(query) {
   const ort = params.get('ort') || '', q = params.get('q') || '';
   app.innerHTML = `<div class="page-head"><div><h1 class="page-title">Vorrat</h1><p class="sub" id="pantry-count">&nbsp;</p></div>
       <div class="actions"><a class="btn" href="#/vorrat/entnehmen">Entnehmen</a><a class="btn btn-primary" href="#/vorrat/neu">Einlagern</a></div></div>
+    <section class="inbox" id="inbox" hidden></section>
     <div class="pantry-filter">
       <label class="visually-hidden" for="pq">Im Vorrat suchen</label>
       <input id="pq" type="search" placeholder="Im Vorrat suchen, z. B. Nudeln" value="${esc(q)}" autocomplete="off" enterkeyhint="search">
@@ -116,8 +124,29 @@ async function viewPantry(query) {
     <a class="btn cook-btn" href="#/vorrat/kochen" id="cook-link" hidden>Was kann ich kochen?</a>
     <div id="pantry-list">${skeletonList(4)}</div>
     <p class="pantry-foot"><a href="#/vorrat/bilanz">Monatsbilanz: verbraucht und weggeworfen</a></p>`;
-  const { products, items } = await api('/pantry');
+  const { products, items, inbox = [] } = await api('/pantry');
   app.querySelector('#cook-link').hidden = !items.length;
+  // Gekauft, noch verräumen: kommt von der Einkaufsliste, sobald dort etwas abgehakt wird
+  const inboxEl = app.querySelector('#inbox');
+  const renderInbox = () => {
+    inboxEl.hidden = !inbox.length;
+    inboxEl.innerHTML = inbox.length ? `<h2 class="section-title">Gekauft, noch verräumen <span class="count">${inbox.length}</span></h2>
+      <ul class="lot-list">${inbox.map(x => `<li class="lot inbox-row">
+        <div class="lot-main"><span class="lot-img">${inboxImg(x, products)}</span>
+          <span class="lot-info"><span class="lot-name">${x.qty > 1 ? `${x.qty}× ` : ''}${esc(x.name)}</span>
+            <span class="lot-meta">${x.spec ? esc(x.spec) + '. ' : ''}Gekauft ${esc(shortDate(x.boughtAt))}${x.boughtBy ? ` von ${esc(displayName(x.boughtBy))}` : ''}</span></span></div>
+        <div class="inbox-actions"><a class="btn btn-primary" href="#/vorrat/neu?verraeumen=${encodeURIComponent(x.id)}">Einlagern</a>
+          <button class="btn btn-quiet" type="button" data-skip="${esc(x.id)}" aria-label="${esc(x.name)} kommt nicht in den Vorrat">Kommt nicht in den Vorrat</button></div>
+      </li>`).join('')}</ul>` : '';
+  };
+  renderInbox();
+  inboxEl.addEventListener('click', async e => {
+    const b = e.target.closest('[data-skip]'); if (!b) return;
+    const i = inbox.findIndex(x => x.id === b.dataset.skip); if (i < 0) return;
+    const [x] = inbox.splice(i, 1); renderInbox();
+    try { await api('/pantry/inbox/' + encodeURIComponent(x.id), { method: 'DELETE' }); toast(`${x.name} erledigt`); }
+    catch (err) { inbox.splice(i, 0, x); renderInbox(); toast(err.message, true); }
+  });
   const byEan = Object.fromEntries(products.map(p => [p.ean, p]));
   const listEl = app.querySelector('#pantry-list');
   const render = () => {
@@ -283,12 +312,14 @@ async function viewBalance() {
 }
 
 // ---------- Einlagern / Entnehmen mit Scanner ----------
-async function viewPantryScan(mode) {
+async function viewPantryScan(mode, query) {
   const take = mode === 'out';
+  const inboxId = new URLSearchParams(query || '').get('verraeumen');
+  const entry = inboxId ? ((await api('/pantry')).inbox || []).find(x => x.id === inboxId) : null;
   document.title = take ? 'Entnehmen' : 'Einlagern';
   app.innerHTML = `<a class="back" href="#/vorrat">Vorrat</a>
     <div class="page-head"><div><h1 class="page-title">${take ? 'Entnehmen' : 'Einlagern'}</h1>
-      <p class="sub">${take ? 'Scanne die Packung. Die mit dem ältesten MHD wird ausgebucht.' : 'Scanne den Strichcode der Packung.'}</p></div></div>
+      <p class="sub">${take ? 'Scanne die Packung. Die mit dem ältesten MHD wird ausgebucht.' : entry ? `Verräumen: <strong>${entry.qty > 1 ? entry.qty + '× ' : ''}${esc(entry.name)}</strong>. Scanne den Strichcode der Packung.` : 'Scanne den Strichcode der Packung.'}</p></div></div>
     <div class="scan-area" id="scan-area">
       <div class="scan-view"><video id="cam" playsinline muted></video><span class="scan-frame" aria-hidden="true"></span>
         <p class="scan-msg" id="scan-msg">Kamera wird gestartet …</p></div>
@@ -305,7 +336,7 @@ async function viewPantryScan(mode) {
     if (busy) return; busy = true;
     const code = readCode(raw);
     if (!code.ean) { busy = false; return; }
-    try { take ? await takeByCode(code.ean) : await showStoreForm(code, step, () => { busy = false; }); }
+    try { take ? await takeByCode(code.ean) : await showStoreForm(code, step, () => { busy = false; }, entry); }
     catch (err) { toast(err.message, true); }
     if (take) busy = false;
   };
@@ -317,7 +348,7 @@ async function viewPantryScan(mode) {
     e.target.elements.code.value = ''; busy = false; handle(v);
   });
   const nc = app.querySelector('#no-code');
-  if (nc) nc.addEventListener('click', () => { busy = true; showStoreForm({ ean: '', bestBefore: null }, step, () => { busy = false; }); });
+  if (nc) nc.addEventListener('click', () => { busy = true; showStoreForm({ ean: '', bestBefore: null }, step, () => { busy = false; }, entry); });
 
   async function takeByCode(ean) {
     const p = await api('/pantry/products/' + encodeURIComponent(ean));
@@ -328,12 +359,12 @@ async function viewPantryScan(mode) {
   }
 }
 
-async function showStoreForm(code, step, done) {
+async function showStoreForm(code, step, done, entry = null) {
   step.innerHTML = `<div class="progress" role="status">Suche Produkt …</div>`;
   step.scrollIntoView({ block: 'start', behavior: 'smooth' });
   const known = code.ean ? await api('/pantry/products/' + encodeURIComponent(code.ean)) : null;
   const found = known || (code.ean ? await Store.lookupProduct(code.ean) : null);
-  const p = found || { ean: code.ean, name: '', brand: '', quantity: '', imageUrl: '', photo: '' };
+  const p = found || { ean: code.ean, name: entry ? entry.name : '', brand: '', quantity: '', imageUrl: '', photo: '' };
   // MHD-Vorschlag: gleicher Abstand wie beim letzten Einlagern dieses Artikels
   let suggestion = null;
   const last = known && known.items.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
@@ -362,7 +393,7 @@ async function showStoreForm(code, step, done) {
       ${suggestion ? `<button class="chip" type="button" data-set="${suggestion}">Wie letztes Mal: ${fmtDate(suggestion)}</button>` : ''}
     </div>
     ${code.bestBefore ? '<p class="field-hint">MHD aus dem Code übernommen.</p>' : ''}
-    <label class="field" style="max-width: 10rem"><span>Menge</span><input type="number" name="qty" min="1" max="9999" inputmode="numeric" value="1"></label>
+    <label class="field" style="max-width: 10rem"><span>Menge</span><input type="number" name="qty" min="1" max="9999" inputmode="numeric" value="${entry ? entry.qty || 1 : 1}"></label>
     <div class="field"><span>Wo kommt es hin?</span>${locationChoices('location', lastLocation())}</div>
     <p class="field-hint" id="store-error" role="alert" hidden></p>
     <div class="actions"><button class="btn btn-primary" type="submit">Einlagern</button><button class="btn btn-quiet" type="button" id="cancel">Abbrechen</button></div>
@@ -390,10 +421,11 @@ async function showStoreForm(code, step, done) {
     try {
       const product = known || await api('/pantry/products', { method: 'POST', blob: photo || undefined,
         json: { ean: p.ean, name: f.name, brand: f.brand, quantity: f.quantity, imageUrl: photo ? '' : p.imageUrl } });
-      await api('/pantry/items', { method: 'POST', json: { ean: product.ean, bestBefore: f.bestBefore, qty: f.qty, location: f.location } });
+      await api('/pantry/items', { method: 'POST', json: { ean: product.ean, bestBefore: f.bestBefore, qty: f.qty, location: f.location, inbox: entry ? entry.id : undefined } });
       localStorage.setItem('pantry-location', f.location);
       toast(`${product.name} eingelagert${f.bestBefore ? `, MHD ${fmtDate(f.bestBefore)}` : ''}`);
       step.innerHTML = ''; done();
+      if (entry) { location.hash = '#/vorrat'; return; }      // zurück zur Liste „noch verräumen“
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) { errEl.hidden = false; errEl.textContent = err.message; btn.disabled = false; btn.removeAttribute('aria-busy'); }
   });

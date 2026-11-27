@@ -552,10 +552,17 @@ function shopAdd(array &$d, string $name, string $spec, string $ean, string $cat
   $d['shopping'] = $d['shopping'] ?? [];
   foreach ($d['shopping'] as $k => $x) if (mb_strtolower($x['name']) === mb_strtolower($name)) { if ($spec !== '') $d['shopping'][$k]['spec'] = $spec; return; }
   if (count($d['shopping']) >= 300) fail('Die Einkaufsliste ist voll.');
+  foreach ($d['pantry_inbox'] ?? [] as $k => $in)
+    if (mb_strtolower($in['name']) === mb_strtolower($name) && strtotime($in['boughtAt']) > time() - 15 * 60) { array_splice($d['pantry_inbox'], $k, 1); break; }
   $d['shopping'][] = ['id' => uuid(), 'name' => $name, 'spec' => $spec, 'ean' => $ean, 'cat' => $cat, 'auto' => $auto, 'by' => $EMAIL, 'at' => now()];
 }
-function shopDone(array &$d, int $i): void {          // gekauft: von der Liste, vorne in "Zuletzt gekauft"
+function shopDone(array &$d, int $i): void {          // gekauft: von der Liste, vorne in "Zuletzt gekauft", in den Vorrat-Eingang
+  global $EMAIL;
   $x = $d['shopping'][$i]; array_splice($d['shopping'], $i, 1);
+  $d['pantry_inbox'] = $d['pantry_inbox'] ?? [];
+  array_unshift($d['pantry_inbox'], ['id' => uuid(), 'name' => $x['name'], 'qty' => (int)($x['qty'] ?? 1), 'spec' => $x['spec'] ?? '',
+    'ean' => $x['ean'] ?? '', 'cat' => $x['cat'] ?? '', 'addedAt' => $x['at'] ?? null, 'boughtAt' => now(), 'boughtBy' => $EMAIL]);
+  $d['pantry_inbox'] = array_slice($d['pantry_inbox'], 0, 100);
   $recent = array_values(array_filter($d['shopping_recent'] ?? [], fn($r) => mb_strtolower($r['name']) !== mb_strtolower($x['name'])));
   array_unshift($recent, ['name' => $x['name'], 'cat' => $x['cat'], 'ean' => $x['ean']]);
   $d['shopping_recent'] = array_slice($recent, 0, 40);
@@ -671,7 +678,11 @@ if (($parts[0] ?? '') === 'pantry') {
     }
     out(array_values($months));
   }
-  if ($p1 === '' && $m === 'GET') { $d = dbRead(); $lots = $d['pantry_items']; lotSort($lots); out(['products' => $d['pantry_products'], 'items' => $lots]); }
+  if ($p1 === '' && $m === 'GET') { $d = dbRead(); $lots = $d['pantry_items']; lotSort($lots); out(['products' => $d['pantry_products'], 'items' => $lots, 'inbox' => $d['pantry_inbox'] ?? []]); }
+  // Gekauftes, das (noch) nicht eingelagert wird
+  if ($p1 === 'inbox' && $p2 !== '' && $m === 'DELETE') out(db(function (&$d, &$ch) use ($p2) {
+    $d['pantry_inbox'] = array_values(array_filter($d['pantry_inbox'] ?? [], fn($x) => $x['id'] !== $p2)); $ch = true; return ['ok' => true];
+  }));
   if ($p1 === 'products' && $p2 !== '' && $m === 'GET') {
     $ean = rawurldecode($p2); $d = dbRead();
     $i = findIdx($d['pantry_products'], 'ean', $ean); if ($i < 0) out(null);
@@ -703,6 +714,7 @@ if (($parts[0] ?? '') === 'pantry') {
       $lot = ['id' => uuid(), 'ean' => $b['ean'], 'bestBefore' => isoDate($b['bestBefore'] ?? null), 'qty' => qty($b['qty'] ?? 1),
         'location' => in_array($b['location'] ?? '', LOCATIONS, true) ? $b['location'] : 'Vorratskammer', 'createdAt' => now()];
       $d['pantry_items'][] = $lot;
+      if (!empty($b['inbox'])) $d['pantry_inbox'] = array_values(array_filter($d['pantry_inbox'] ?? [], fn($x) => $x['id'] !== $b['inbox']));
       // gekauft und eingelagert: passenden Eintrag auf der Einkaufsliste abhaken (wenn der Mindestbestand wieder erreicht ist)
       $pi = findIdx($d['pantry_products'], 'ean', $lot['ean']); $pname = mb_strtolower($d['pantry_products'][$pi]['name']);
       foreach ($d['shopping'] ?? [] as $si => $x) if (($x['ean'] ?? '') === $lot['ean'] || mb_strtolower($x['name']) === $pname) {

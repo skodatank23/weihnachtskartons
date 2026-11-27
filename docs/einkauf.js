@@ -71,6 +71,18 @@ const SHOP_DETAIL_ITEM = {
   'Pizza': ['Margherita', 'Salami', 'Thunfisch', 'Spinat', 'vegetarisch'],
   'Windeln': ['Größe 2', 'Größe 3', 'Größe 4', 'Größe 5', 'Größe 6', 'Vorratspack', 'Pants'],
 };
+// „heute“, „gestern“, Wochentag (diese Woche) oder Datum
+function shortDate(iso) {
+  if (!iso) return '';
+  const d = new Date(iso), t = new Date(); t.setHours(0, 0, 0, 0);
+  const day = new Date(d); day.setHours(0, 0, 0, 0);
+  const diff = Math.round((t - day) / 864e5);
+  if (diff <= 0) return 'heute';
+  if (diff === 1) return 'gestern';
+  if (diff < 7) return d.toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '');
+  return d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + '.';
+}
+const longDate = iso => iso ? new Date(iso).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', ',') : '';
 const SHOP_FLAGS = [['dringend', 'Dringend'], ['angebot', 'Im Angebot'], ['ohne-eile', 'Ohne Eile']];
 function detailChips(name, cat) {
   const c = catalogItem(name);
@@ -108,7 +120,7 @@ async function viewShop() {
 
   const tile = (x, kind) => `<li><button class="tile ${kind}${imgFor(x) ? ' has-img' : ''}" type="button" data-${kind === 'need' ? 'done' : 'add'}="${esc(kind === 'need' ? x.id : x.name)}"${x.cat ? ` data-cat="${esc(x.cat)}"` : ''}${x.ean ? ` data-ean="${esc(x.ean)}"` : ''}
       aria-label="${kind === 'need' ? `${x.qty || 1} Stück ` : ''}${esc(x.name)}${x.flag === 'dringend' ? ', dringend' : ''}${x.spec ? ', ' + esc(x.spec) : ''}${kind === 'need' ? ': gekauft' : ': auf die Liste'}">
-      ${(img => img ? `<span class="tile-img">${img}</span>` : '')(imgFor(x))}${kind === 'need' ? `<span class="tile-qty" aria-hidden="true">${x.qty || 1}×</span>` : ''}${x.flag ? `<span class="tile-flag flag-${esc(x.flag)}">${esc((SHOP_FLAGS.find(f => f[0] === x.flag) || [])[1] || '')}</span>` : ''}<span class="tile-name">${esc(x.name)}</span>${x.spec ? `<span class="tile-spec">${esc(x.spec)}</span>` : ''}</button>
+      ${(img => img ? `<span class="tile-img">${img}</span>` : '')(imgFor(x))}${kind === 'need' ? `<span class="tile-qty" aria-hidden="true">${x.qty || 1}×</span>` : ''}${x.flag ? `<span class="tile-flag flag-${esc(x.flag)}">${esc((SHOP_FLAGS.find(f => f[0] === x.flag) || [])[1] || '')}</span>` : ''}<span class="tile-name">${esc(x.name)}</span>${x.spec ? `<span class="tile-spec">${esc(x.spec)}</span>` : ''}${kind === 'need' && x.at ? `<span class="tile-date">${shortDate(x.at)}</span>` : ''}</button>
       ${kind === 'need' ? `<button class="tile-edit" type="button" data-edit="${esc(x.id)}" aria-label="${esc(x.name)} bearbeiten"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>` : ''}</li>`;
 
   function render() {
@@ -178,7 +190,8 @@ async function viewShop() {
         <label class="btn file-btn">${state.images[shopKey(x.name)] ? 'Neues Foto' : 'Foto machen'}<input type="file" accept="image/*" capture="environment" data-photo-for="${esc(x.name)}"></label>
         <button class="btn btn-quiet" type="button" data-sheet="remove">Von der Liste nehmen</button>
       </div>
-      ${x.auto ? '<p class="field-hint">Automatisch hinzugefügt, weil der Vorrat unter den Mindestbestand gefallen ist.</p>' : x.by ? `<p class="field-hint">Hinzugefügt von ${esc(displayName(x.by))}</p>` : ''}
+      ${x.auto ? `<p class="field-hint">Automatisch hinzugefügt${x.at ? ` am ${esc(longDate(x.at))}` : ''}, weil der Vorrat unter den Mindestbestand gefallen ist.</p>`
+        : x.by ? `<p class="field-hint">Hinzugefügt von ${esc(displayName(x.by))}${x.at ? ` am ${esc(longDate(x.at))} Uhr` : ''}</p>` : ''}
       <div class="sheet-next"><label class="visually-hidden" for="sheet-next">Nächster Artikel</label>
         <input id="sheet-next" type="search" placeholder="Nächster Artikel …" enterkeyhint="done" autocomplete="off"></div>`;
     sheetEl.hidden = backdropEl.hidden = false;
@@ -247,12 +260,12 @@ async function viewShop() {
     if (done) {
       const x = state.items.find(i => i.id === done.dataset.done); if (!x) return;
       state.items = state.items.filter(i => i !== x); state.recent = [{ name: x.name, cat: x.cat, ean: x.ean }, ...state.recent]; render();
-      toast(`${x.name} gekauft`);
+      toast(`${x.name} gekauft. Steht im Vorrat zum Verräumen.`);
       send(() => api(`/shop/${x.id}/done`, { method: 'POST' }));
     } else if (add) {
       const name = add.dataset.add, cat = add.dataset.cat || catOf(name), ean = add.dataset.ean || '';
       if (state.items.some(i => i.name.toLowerCase() === name.toLowerCase())) { openSheet(state.items.find(i => i.name.toLowerCase() === name.toLowerCase()).name); return; }
-      state.items = [...state.items, { id: 'neu-' + name, name, spec: '', cat, ean }]; qEl.value = ''; suggest(); render();
+      state.items = [...state.items, { id: 'neu-' + name, name, spec: '', cat, ean, at: new Date().toISOString() }]; qEl.value = ''; suggest(); render();
       openSheet(name);
       const sent = send(() => api('/shop', { method: 'POST', json: { name, cat, ean } }));
       // Wurden die Details schon gewählt, bevor der Server geantwortet hat: jetzt nachreichen

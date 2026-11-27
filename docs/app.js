@@ -522,7 +522,7 @@ async function route() {
   }
   if (loggedIn && parts[0] === 'vorrat') {
     try {
-      if (parts[1] === 'neu') await viewPantryScan('in');
+      if (parts[1] === 'neu') await viewPantryScan('in', query);
       else if (parts[1] === 'entnehmen') await viewPantryScan('out');
       else if (parts[1] === 'kochen') await viewCook();
       else if (parts[1] === 'bilanz') await viewBalance();
