@@ -85,6 +85,8 @@ const Store = (() => {
       if (!queued) { queued = true; setTimeout(flushSign, 0); }
     });
   }
+  // Foto wurde auf dem Server ersetzt (freigestellt oder Original zurück): Links neu holen
+  function forgetPhoto(name) { urlCache.delete(fileOf(name, 'full')); urlCache.delete(fileOf(name, 'thumb')); }
   async function flushSign() {
     const batch = queue; queue = new Map(); queued = false;
     try {
@@ -92,7 +94,7 @@ const Store = (() => {
       const base = new URL(API, location.href);
       for (const r of res) {
         const url = r.url ? new URL(r.url, base).href : '';
-        if (url) urlCache.set(r.path, { url, until: Date.now() + 50 * 60000 });
+        if (url) urlCache.set(r.path, { url, until: Date.now() + 10 * 60000 });
         (batch.get(r.path) || []).forEach(fn => fn(url));
         batch.delete(r.path);
       }
@@ -219,7 +221,7 @@ const Store = (() => {
   }
 
   return {
-    configured, api, photoURL, signIn, signOut, redeem, lookupProduct, LOCATIONS,
+    configured, api, photoURL, forgetPhoto, signIn, signOut, redeem, lookupProduct, LOCATIONS,
     signedIn: () => !!session, email: () => session?.email || '',
     importData, exportBackup, readBackupFile, localData,
   };

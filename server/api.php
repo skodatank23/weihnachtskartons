@@ -152,7 +152,17 @@ function saveUpload(string $field, string $rel): void {
   if (!move_uploaded_file($f['tmp_name'], $dest)) fail('Foto konnte nicht gespeichert werden.', 500);
 }
 function deletePhotos(array $names): void {
-  foreach ($names as $n) foreach (['.jpg', '_t.jpg'] as $suf) { $p = photoPath($n . $suf); if (is_file($p)) @unlink($p); }
+  global $DATA;
+  foreach ($names as $n) foreach (['.jpg', '_t.jpg'] as $suf) {
+    $p = photoPath($n . $suf); if (is_file($p)) @unlink($p);
+    $o = $DATA . '/photos_original/' . $n . $suf; if (is_file($o)) @unlink($o);
+  }
+}
+// Neues Foto zum Freistellen vormerken (freisteller.py, ausgelöst von inventar-freisteller.path)
+function queueCutout(string $name): void {
+  global $DATA;
+  @mkdir($DATA . '/freistellen', 0770, true);
+  @touch($DATA . '/freistellen/' . str_replace('/', '__', $name));
 }
 function sign(string $rel, int $exp): string { global $SECRET; return hash_hmac('sha256', $rel . '|' . $exp, $SECRET); }
 function servePhoto(): void {
@@ -204,7 +214,8 @@ if ($r === '/sign' && $m === 'POST') {
   foreach ((array)(body()['paths'] ?? []) as $p) {
     $p = (string)$p;
     $ok = preg_match('#^[a-zA-Z0-9_-]+(/[a-zA-Z0-9_-]+)*(_t)?\.jpg$#', $p) && is_file($DATA . '/photos/' . $p);
-    $res[] = ['path' => $p, 'url' => $ok ? 'api.php?r=/photo&p=' . rawurlencode($p) . '&e=' . $exp . '&s=' . sign($p, $exp) : ''];
+    // v = Änderungszeit, damit ein freigestelltes oder zurückgeholtes Foto nicht aus dem Browser-Speicher kommt
+    $res[] = ['path' => $p, 'url' => $ok ? 'api.php?r=/photo&p=' . rawurlencode($p) . '&e=' . $exp . '&s=' . sign($p, $exp) . '&v=' . filemtime($DATA . '/photos/' . $p) : ''];
   }
   out($res);
 }
@@ -328,8 +339,22 @@ if (($parts[0] ?? '') === 'items' && count($parts) >= 2) {
     saveUpload('full', $name . '.jpg'); saveUpload('thumb', $name . '_t.jpg');
     out(db(function (&$d, &$ch) use ($id, $name) {
       $i = findIdx($d['items'], 'id', $id); if ($i < 0) { deletePhotos([$name]); fail('Gegenstand nicht gefunden.', 404); }
-      $d['items'][$i]['photos'][] = $name; $ch = true; return $d['items'][$i];
+      $d['items'][$i]['photos'][] = $name; $ch = true; queueCutout($name); return $d['items'][$i];
     }));
+  }
+  // Freistellen rückgängig: Originalfoto zurückholen
+  if (($parts[2] ?? '') === 'restore' && count($parts) === 3 && $m === 'POST') {
+    $name = (string)(body()['photo'] ?? '');
+    $item = dbRead()['items'][findIdx(dbRead()['items'], 'id', $id)] ?? null;
+    if (!$item || !in_array($name, $item['photos'], true)) fail('Foto nicht gefunden.', 404);
+    $orig = $DATA . '/photos_original/' . $name;
+    if (!is_file($orig . '.jpg')) fail('Dieses Foto ist schon das Original.', 404);
+    @unlink($DATA . '/freistellen/' . str_replace('/', '__', $name));
+    foreach (['.jpg', '_t.jpg'] as $suf) if (is_file($orig . $suf)) {
+      $dest = photoPath($name . $suf);
+      copy($orig . $suf, $dest . '.neu'); rename($dest . '.neu', $dest);
+    }
+    out($item);
   }
   if (($parts[2] ?? '') === 'photos' && count($parts) >= 4 && $m === 'DELETE') {
     $name = implode('/', array_slice($parts, 3));

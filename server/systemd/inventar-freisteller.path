@@ -1,0 +1,11 @@
+# Startet das Freistellen, sobald api.php ein neues Foto vormerkt
+[Unit]
+Description=Inventar: neue Fotos zum Freistellen
+
+[Path]
+DirectoryNotEmpty=/var/www/inventar-data/freistellen
+MakeDirectory=yes
+DirectoryMode=0770
+
+[Install]
+WantedBy=multi-user.target

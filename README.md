@@ -46,4 +46,9 @@ und einer `kartons-config.php` daneben.
   VAPID-Schlüssel in `inventar-config.php`. Protokoll: `/var/www/inventar-data/mhd.log`. Probelauf: `--probe`.
 - **Sicherung auf den PC:** `tools/sicherung.ps1` (Kopie in `E:\Inventar-Sicherung`), geplante Aufgabe
   „Inventar-Sicherung“, sonntags 10 Uhr, behält 8 Stände. Protokoll: `E:\Inventar-Sicherung\sicherung.log`.
+- **Freistellen neuer Fotos:** `api.php` legt pro hochgeladenem Foto eine Datei in `inventar-data/freistellen/` an;
+  `inventar-freisteller.path` startet dann `inventar-freisteller.service` (`server/systemd/`), das
+  `/opt/inventar-freisteller/freisteller.py` (Python-venv mit rembg, Modell ISNet in `/var/lib/inventar-rembg`) ausführt.
+  Begrenzt auf 1,5 GB RAM; ca. 6 s je Foto. BiRefNet (besser, für den Altbestand am PC benutzt) passt nicht in den Server-Speicher.
+  Protokoll: `inventar-data/freisteller.log`. In der App holt „Original zurückholen“ das unbearbeitete Foto zurück.
 - Originalfotos vor dem Freistellen: `/var/www/inventar-data/photos_original/`.

@@ -1,0 +1,18 @@
+# Arbeitet die Warteschlange ab und beendet sich danach. Begrenzt, damit die anderen Dienste auf dem Server nicht leiden.
+[Unit]
+Description=Inventar: Fotos freistellen
+
+[Service]
+Type=oneshot
+User=www-data
+Group=www-data
+Environment=INVENTAR_DATA=/var/www/inventar-data
+Environment=U2NET_HOME=/var/lib/inventar-rembg
+Environment=NUMBA_CACHE_DIR=/var/lib/inventar-rembg/numba
+ExecStart=/opt/inventar-freisteller/bin/python /opt/inventar-freisteller/freisteller.py
+Nice=10
+CPUQuota=150%
+MemoryMax=1500M
+TimeoutStartSec=30min
+StandardOutput=append:/var/www/inventar-data/freisteller.log
+StandardError=append:/var/www/inventar-data/freisteller.log

@@ -374,6 +374,7 @@ async function viewItem(id) {
         <ul class="thumbs" id="thumbs"></ul>
         <div class="actions">
           <label class="btn file-btn">Foto hinzufügen<input type="file" accept="image/*" multiple id="add-photo"></label>
+          <button class="btn btn-quiet" type="button" id="restore-photo" hidden>Original zurückholen</button>
           <button class="btn btn-quiet" type="button" id="del-photo" hidden>Dieses Foto entfernen</button>
         </div>
       </div>
@@ -387,12 +388,12 @@ async function viewItem(id) {
       </form>
     </div>`;
 
-  const mainEl = app.querySelector('#main-photo'), thumbsEl = app.querySelector('#thumbs'), delPhoto = app.querySelector('#del-photo');
+  const mainEl = app.querySelector('#main-photo'), thumbsEl = app.querySelector('#thumbs'), delPhoto = app.querySelector('#del-photo'), restorePhoto = app.querySelector('#restore-photo');
   function renderPhotos() {
     current = Math.min(current, Math.max(0, item.photos.length - 1));
     mainEl.innerHTML = item.photos.length ? `<img ${photoAttr(item.photos[current], 'full')} alt="${esc(item.name || 'Foto')}">` : '<div class="none">Noch kein Foto. Füge eins hinzu, dann erkennst du es später sofort.</div>';
     thumbsEl.innerHTML = item.photos.length > 1 ? item.photos.map((p, i) => `<li><button class="pick" type="button" data-i="${i}" aria-label="Foto ${i + 1}" aria-current="${i === current}"><img ${photoAttr(p)} alt=""></button></li>`).join('') : '';
-    delPhoto.hidden = !item.photos.length;
+    delPhoto.hidden = restorePhoto.hidden = !item.photos.length;
   }
   renderPhotos();
   thumbsEl.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) { current = +b.dataset.i; renderPhotos(); } });
@@ -403,7 +404,22 @@ async function viewItem(id) {
       try { const blob = await shrink(f); Object.assign(item, await api(`/items/${item.id}/photos`, { method: 'POST', blob })); current = item.photos.length - 1; renderPhotos(); }
       catch (err) { toast(err.message, true); }
     }
-    if (files.length) toast('Foto gespeichert');
+    if (files.length) {
+      toast('Foto gespeichert. Es wird gleich freigestellt.');
+      // Der Server stellt neue Fotos im Hintergrund frei (wenige Sekunden je Foto); danach neu anzeigen
+      const added = item.photos.slice(-files.length);
+      for (const wait of [20000, 60000]) setTimeout(() => {
+        if (!mainEl.isConnected) return;
+        added.forEach(Store.forgetPhoto); renderPhotos();
+      }, wait);
+    }
+  });
+  restorePhoto.addEventListener('click', async () => {
+    const name = item.photos[current];
+    try {
+      await api(`/items/${item.id}/restore`, { method: 'POST', json: { photo: name } });
+      Store.forgetPhoto(name); renderPhotos(); toast('Originalfoto ist zurück');
+    } catch (err) { toast(err.message, true); }
   });
   delPhoto.addEventListener('click', async () => {
     if (!confirm('Dieses Foto entfernen?')) return;
