@@ -552,8 +552,6 @@ function shopAdd(array &$d, string $name, string $spec, string $ean, string $cat
   $d['shopping'] = $d['shopping'] ?? [];
   foreach ($d['shopping'] as $k => $x) if (mb_strtolower($x['name']) === mb_strtolower($name)) { if ($spec !== '') $d['shopping'][$k]['spec'] = $spec; return; }
   if (count($d['shopping']) >= 300) fail('Die Einkaufsliste ist voll.');
-  foreach ($d['pantry_inbox'] ?? [] as $k => $in)
-    if (mb_strtolower($in['name']) === mb_strtolower($name) && strtotime($in['boughtAt']) > time() - 15 * 60) { array_splice($d['pantry_inbox'], $k, 1); break; }
   $d['shopping'][] = ['id' => uuid(), 'name' => $name, 'spec' => $spec, 'ean' => $ean, 'cat' => $cat, 'auto' => $auto, 'by' => $EMAIL, 'at' => now()];
 }
 function shopDone(array &$d, int $i): void {          // gekauft: von der Liste, vorne in "Zuletzt gekauft", in den Vorrat-Eingang
