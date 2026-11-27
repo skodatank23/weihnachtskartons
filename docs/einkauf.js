@@ -2,26 +2,19 @@
 // Einkaufsliste: Kacheln antippen. Oben, was gebraucht wird; Tippen = gekauft. Unten „Zuletzt gekauft“ zum schnellen Wieder-Hinzufügen.
 // Gemeinsam für die ganze Familie; die Liste holt sich alle paar Sekunden den neuesten Stand.
 
-const SHOP_CATALOG = {
-  'Obst & Gemüse': 'Äpfel Bananen Birnen Orangen Mandarinen Zitronen Limetten Weintrauben Erdbeeren Heidelbeeren Kiwis Ananas Avocado Tomaten Gurke Paprika Zucchini Aubergine Karotten Kartoffeln Süßkartoffeln Zwiebeln Rote_Zwiebeln Knoblauch Ingwer Lauch Brokkoli Blumenkohl Kohlrabi Spinat Feldsalat Eisbergsalat Rucola Champignons Frühlingszwiebeln Radieschen Mais Petersilie Schnittlauch Basilikum',
-  'Brot & Gebäck': 'Brot Toastbrot Vollkornbrot Brötchen Laugenbrezeln Baguette Knäckebrot Croissants Wraps Zwieback',
-  'Milch & Käse': 'Milch Käse Hafermilch Butter Margarine Sahne Schmand Saure_Sahne Crème_fraîche Joghurt Naturjoghurt Quark Frischkäse Mozzarella Feta Gouda Emmentaler Parmesan Reibekäse Käseaufschnitt Eier Pudding Milchreis',
-  'Fleisch & Fisch': 'Fleisch Wurst Aufschnitt Hackfleisch Hähnchenbrust Hähnchenschenkel Putenbrust Schnitzel Bratwurst Wiener_Würstchen Salami Schinken Kochschinken Speck Leberwurst Lachs Thunfisch Fischstäbchen Garnelen',
-  'Nudeln, Reis & Konserven': 'Spaghetti Penne Fusilli Lasagneplatten Spätzle Reis Basmatireis Couscous Linsen Kichererbsen Kidneybohnen Mais_(Dose) Passierte_Tomaten Gehackte_Tomaten Tomatenmark Kokosmilch Brühe Ravioli',
-  'Backen & Gewürze': 'Mehl Zucker Puderzucker Backpulver Hefe Vanillezucker Speisestärke Salz Pfeffer Paprikapulver Curry Oregano Zimt Öl Olivenöl Essig Senf Ketchup Mayonnaise Sojasoße Honig',
-  'Frühstück': 'Müsli Haferflocken Cornflakes Marmelade Nutella Erdnussbutter Kaffee Kaffeebohnen Tee Kakao',
-  'Süßes & Knabbern': 'Schokolade Kekse Gummibärchen Chips Salzstangen Nüsse Popcorn Eis Kuchen',
-  'Getränke': 'Wasser Sprudel Apfelsaft Orangensaft Apfelschorle Cola Limonade Bier Wein Sekt',
-  'Tiefkühl': 'Pizza Pommes TK-Gemüse TK-Spinat Erbsen Kroketten Fischfilet Eiswürfel',
-  'Haushalt': 'Spülmittel Spülmaschinentabs Waschmittel Weichspüler Küchenrolle Toilettenpapier Taschentücher Müllbeutel Alufolie Frischhaltefolie Backpapier Gefrierbeutel Schwämme Batterien Kerzen',
-  'Drogerie': 'Zahnpasta Zahnbürste Duschgel Shampoo Spülung Deo Seife Handcreme Sonnencreme Rasierer Wattepads Pflaster',
-};
-const SHOP_CATS = [...Object.keys(SHOP_CATALOG), 'Sonstiges'];
-const SHOP_ITEMS = Object.entries(SHOP_CATALOG).flatMap(([cat, s]) => s.split(' ').map(n => ({ name: n.replace(/_/g, ' '), cat })));
-// Kategorie: genauer Treffer im Katalog, sonst der längste Katalogname, der im Namen steckt („Vollmilch“ -> Milch & Käse)
+// Katalog, Markennamen/Synonyme und vorhandene Katalogbilder kommen aus katalog.js (erzeugt von tools/katalog.py).
+const SHOP_CATS = [...Object.keys(SHOP_KATALOG), 'Sonstiges'];
+const SHOP_ITEMS = Object.entries(SHOP_KATALOG).flatMap(([cat, names]) => names.map(name => ({ name, cat })));
+const SHOP_BY_NAME = new Map(SHOP_ITEMS.map(x => [x.name.toLowerCase(), x]));
+// Vergleich ohne Groß/Klein, Akzente, Leerzeichen und Bindestriche: „RedBull“ = „Red Bull“ = „red-bull“
+const compact = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9]/g, '');
+const SHOP_ALIAS = new Map();     // bei gleicher Schreibweise ohne Leerzeichen gewinnt die erste („Red Bull“ vor „RedBull“)
+for (const [a, t] of Object.entries(SHOP_ALIASE)) if (!SHOP_ALIAS.has(compact(a))) SHOP_ALIAS.set(compact(a), { name: a, target: SHOP_BY_NAME.get(t.toLowerCase()) });
+// Katalogartikel zu einem Namen: genauer Treffer, Markenname/Synonym, sonst der längste Katalogname, der im Namen steckt („Vollmilch“ -> Milch)
 function catalogItem(name) {
   const n = String(name).toLowerCase();
-  const exact = SHOP_ITEMS.find(x => x.name.toLowerCase() === n); if (exact) return exact;
+  const exact = SHOP_BY_NAME.get(n); if (exact) return exact;
+  const al = SHOP_ALIAS.get(compact(name)); if (al) return al.target;
   let best = null; for (const x of SHOP_ITEMS) { const k = x.name.toLowerCase(); if (k.length >= 4 && n.includes(k) && (!best || k.length > best.name.length)) best = x; }
   return best;
 }
@@ -53,7 +46,7 @@ async function viewShop() {
     if (p && (p.photo || p.imageUrl)) return productImg(p);
     // Katalogbild (Produktfotos aus den Gemini-Bögen, liegen auf dem Server unter photos/katalog/)
     const c = catalogItem(x.name);
-    return c ? `<img ${photoAttr('katalog/' + shopKey(c.name))} alt="">` : '';
+    return c && SHOP_BILDER.has(shopKey(c.name)) ? `<img ${photoAttr('katalog/' + shopKey(c.name))} alt="">` : '';
   }
 
   const tile = (x, kind) => `<li><button class="tile ${kind}${imgFor(x) ? ' has-img' : ''}" type="button" data-${kind === 'need' ? 'done' : 'add'}="${esc(kind === 'need' ? x.id : x.name)}"${x.cat ? ` data-cat="${esc(x.cat)}"` : ''}${x.ean ? ` data-ean="${esc(x.ean)}"` : ''}
@@ -86,22 +79,26 @@ async function viewShop() {
   function suggest() {
     const q = qEl.value.trim();
     if (!q) { sugEl.hidden = true; sugEl.innerHTML = ''; return; }
-    const nq = norm(q), onList = new Set(state.items.map(x => x.name.toLowerCase()));
-    const pool = [...state.recent, ...state.products.map(p => ({ name: p.name, ean: p.ean, cat: catOf(p.name) })), ...SHOP_ITEMS];
+    const cq = compact(q), onList = new Set(state.items.map(x => compact(x.name)));
+    if (!cq) { sugEl.hidden = true; return; }
+    // Zuletzt gekauft, eigene Vorratsprodukte, Katalog und Markennamen (z. B. „Red Bull“ mit dem Energydrink-Bild)
+    const pool = [...state.recent, ...state.products.map(p => ({ name: p.name, ean: p.ean, cat: catOf(p.name) })), ...SHOP_ITEMS,
+      ...[...SHOP_ALIAS.values()].map(a => ({ name: a.name, cat: a.target?.cat || '' }))];
     const seen = new Set(), hits = [];
     for (const x of pool) {
-      const k = x.name.toLowerCase(); if (seen.has(k) || onList.has(k)) continue;
-      const nn = norm(x.name); if (!nn.includes(nq)) continue;
-      seen.add(k); hits.push({ ...x, rank: nn.startsWith(nq) ? 0 : nn.split(/[\s-]/).some(w => w.startsWith(nq)) ? 1 : 2 + nn.indexOf(nq) / 100 });
+      const k = compact(x.name); if (!k || seen.has(k) || onList.has(k) || !k.includes(cq)) continue;
+      const words = x.name.toLowerCase().split(/[\s-]+/).map(compact);
+      seen.add(k); hits.push({ ...x, rank: k.startsWith(cq) ? 0 : words.some(w => w.startsWith(cq)) ? 1 : 2 + k.indexOf(cq) / 100 });
     }
     hits.sort((a, b) => a.rank - b.rank || a.name.length - b.name.length);
-    const exact = hits.some(h => h.name.toLowerCase() === q.toLowerCase()) || onList.has(q.toLowerCase());
-    const own = exact ? [] : [{ name: q.charAt(0).toUpperCase() + q.slice(1), cat: '' }];
+    const exact = hits.some(h => compact(h.name) === cq) || onList.has(cq);
+    const own = exact ? [] : [{ name: q.charAt(0).toUpperCase() + q.slice(1), cat: catOf(q) }];
     sugEl.hidden = false;
     // Beste Treffer zuerst (Eingabetaste nimmt den ersten), das frei Getippte als letzte Kachel
     const list = hits.length ? [...hits.slice(0, own.length ? 11 : 12), ...own] : own;
     sugEl.innerHTML = `<ul class="tiles">${list.map(x => tile(x, 'had')).join('')}</ul>`;
   }
+
 
   async function send(fn) {
     pending++;
