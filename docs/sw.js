@@ -1,8 +1,8 @@
 // Offline-Fähigkeit: Die App-Dateien werden auf dem Handy zwischengespeichert.
 // Bei jeder Änderung an den Dateien VERSION hochzählen, damit Handys die neue Fassung holen.
-const VERSION = 'kartons-v30';
+const VERSION = 'kartons-v31';
 const SHELL = ['./', './index.html', './app.css', './tokens.css', './base.css', './config.js', './store.js', './vorrat.js', './katalog.js', './einkauf.js', './app.js',
-  './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
+  './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './badge-96.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -36,7 +36,7 @@ self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : '' }; }
   e.waitUntil(self.registration.showNotification(d.title || 'Inventar', {
-    body: d.body || '', tag: d.tag || 'inventar', renotify: !!d.renotify, icon: './icon-192.png', badge: './icon-192.png',
+    body: d.body || '', tag: d.tag || 'inventar', renotify: !!d.renotify, icon: './icon-192.png', badge: './badge-96.png',   // badge: einfarbige Silhouette (Android färbt sie), sonst weißes Viereck
     data: { url: d.url || '#/vorrat' },
   }));
 });
