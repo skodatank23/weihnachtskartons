@@ -25,12 +25,22 @@ const displayName = s => /@/.test(s || '') ? s : String(s || '').replace(/(^|[\s
 const fmtMB = b => b == null ? 'unbekannt' : (b / 1048576 >= 1000 ? (b / 1073741824).toFixed(1).replace('.', ',') + ' GB' : Math.max(0.1, b / 1048576).toFixed(1).replace('.', ',') + ' MB');
 
 let toastTimer;
-function toast(msg, isError = false) {
+// Meldung unten. Mit undo (Funktion) erscheint ein „Rückgängig“-Knopf und die Meldung bleibt 7 Sekunden stehen.
+function toast(msg, isError = false, undo = null) {
   toastEl.textContent = msg;
-  toastEl.className = 'toast' + (isError ? ' error' : '');
+  toastEl.className = 'toast' + (isError ? ' error' : '') + (undo ? ' has-action' : '');
+  if (undo) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'toast-action'; b.textContent = 'Rückgängig';
+    b.addEventListener('click', async () => {
+      b.disabled = true; clearTimeout(toastTimer); toastEl.hidden = true;
+      try { await undo(); toast('Rückgängig gemacht'); } catch (err) { toast(err.message, true); }
+    }, { once: true });
+    toastEl.append(' ', b);
+  }
   toastEl.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { toastEl.hidden = true; }, isError ? 5000 : 2500);
+  toastTimer = setTimeout(() => { toastEl.hidden = true; }, isError ? 5000 : undo ? 7000 : 2500);
 }
 
 function errorState(err, retry = true) {

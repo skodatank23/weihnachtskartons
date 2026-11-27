@@ -142,6 +142,9 @@ input[aria-invalid="true"] { border-color: var(--color-error); }
 
 .toast { position: fixed; left: 50%; bottom: calc(var(--space-lg) + env(safe-area-inset-bottom)); z-index: var(--z-toast); transform: translateX(-50%); max-width: calc(100% - 2 * var(--space-md)); padding: var(--space-sm) var(--space-md); background: var(--color-ink); color: var(--color-paper); animation: toast-in var(--dur-short) var(--ease-out); }
 .toast.error { background: var(--color-error); }
+.toast.has-action { display: flex; align-items: center; gap: var(--space-md); width: max-content; white-space: nowrap; }
+.toast-action { flex: none; min-height: var(--control-h); padding: 0 var(--space-sm); border: var(--rule-hair) solid currentColor; background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+.toast-action:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 8px); } }
 
 @media (max-width: 30rem) {

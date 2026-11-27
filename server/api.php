@@ -453,7 +453,7 @@ function cookIdeas(array $b): void {
       $days = (int)$today->diff(new DateTimeImmutable($lot['bestBefore']))->format('%r%a');
       $mhd = $days < 0 ? ', MHD seit ' . -$days . ' Tagen abgelaufen' : ($days <= 3 ? ', MHD in ' . $days . ' Tagen – BALD VERBRAUCHEN' : ', MHD in ' . $days . ' Tagen');
     }
-    $lines[] = "- [{$lot['ean']}] $n, {$lot['qty']}×, {$lot['location']}$mhd";
+    $lines[] = "- [{$lot['ean']}] $n, {$lot['qty']}×" . ($lot['location'] !== '' ? ", {$lot['location']}" : '') . $mhd;
   }
   if (!$lines) fail('Im Vorrat ist noch nichts eingelagert.');
   $people = max(1, min(12, (int)($b['personen'] ?? 3)));
@@ -559,7 +559,8 @@ function shopDone(array &$d, int $i): void {          // gekauft: von der Liste,
   $x = $d['shopping'][$i]; array_splice($d['shopping'], $i, 1);
   $d['pantry_inbox'] = $d['pantry_inbox'] ?? [];
   array_unshift($d['pantry_inbox'], ['id' => uuid(), 'name' => $x['name'], 'qty' => (int)($x['qty'] ?? 1), 'spec' => $x['spec'] ?? '',
-    'ean' => $x['ean'] ?? '', 'cat' => $x['cat'] ?? '', 'addedAt' => $x['at'] ?? null, 'boughtAt' => now(), 'boughtBy' => $EMAIL]);
+    'ean' => $x['ean'] ?? '', 'cat' => $x['cat'] ?? '', 'addedAt' => $x['at'] ?? null, 'boughtAt' => now(), 'boughtBy' => $EMAIL,
+    'shop' => $x]);                                        // ursprünglicher Listeneintrag, für „Rückgängig“
   $d['pantry_inbox'] = array_slice($d['pantry_inbox'], 0, 100);
   $recent = array_values(array_filter($d['shopping_recent'] ?? [], fn($r) => mb_strtolower($r['name']) !== mb_strtolower($x['name'])));
   array_unshift($recent, ['name' => $x['name'], 'cat' => $x['cat'], 'ean' => $x['ean']]);
@@ -610,8 +611,19 @@ if (($parts[0] ?? '') === 'shop') {
   }
   if ($p1 !== '') out(db(function (&$d, &$ch) use ($p1, $p2, $m) {
     $d['shopping'] = $d['shopping'] ?? [];
+    if ($p1 === 'undo' && $m === 'POST') {                 // „Rückgängig“ nach dem Abhaken: zurück auf die Liste, raus aus „noch verräumen“
+      $iid = (string)(body()['inbox'] ?? '');
+      $k = findIdx($d['pantry_inbox'] ?? [], 'id', $iid);
+      if ($k >= 0) {
+        $x = $d['pantry_inbox'][$k]['shop'] ?? null; array_splice($d['pantry_inbox'], $k, 1);
+        if ($x && findIdx($d['shopping'], 'id', $x['id']) < 0) $d['shopping'][] = $x;
+        $d['shopping_recent'] = array_values(array_filter($d['shopping_recent'] ?? [], fn($r) => !$x || mb_strtolower($r['name']) !== mb_strtolower($x['name'])));
+        $ch = true;
+      }
+      return shopState($d);
+    }
     $i = findIdx($d['shopping'], 'id', $p1); if ($i < 0) return shopState($d);   // schon erledigt (anderes Handy)
-    if ($p2 === 'done' && $m === 'POST') shopDone($d, $i);
+    if ($p2 === 'done' && $m === 'POST') { shopDone($d, $i); $ch = true; return shopState($d) + ['inbox' => $d['pantry_inbox'][0]['id']]; }
     elseif ($p2 === '' && $m === 'PUT') {
       $b = body();
       if (isset($b['spec'])) $d['shopping'][$i]['spec'] = str($b['spec'], 80);
@@ -647,7 +659,7 @@ if (($parts[0] ?? '') === 'pantry') {
     out(db(function (&$d, &$ch) use ($b) {
       $i = findIdx($d['pantry_items'], 'id', (string)($b['id'] ?? '')); if ($i < 0) fail('Posten nicht gefunden.', 404);
       $lot = $d['pantry_items'][$i]; array_splice($d['pantry_items'], $i, 1);
-      logUse($d, $lot['ean'], $lot['qty'], (string)($b['kind'] ?? 'used')); checkMin($d, $lot['ean']);
+      if (($b['kind'] ?? '') !== 'undo') { logUse($d, $lot['ean'], $lot['qty'], (string)($b['kind'] ?? 'used')); checkMin($d, $lot['ean']); }   // undo = versehentlich eingelagert
       $ch = true; return ['ok' => true];
     }));
   }
@@ -692,11 +704,43 @@ if (($parts[0] ?? '') === 'pantry') {
         $pi = count($d['pantry_products']) - 1;
       }
       $ean = $d['pantry_products'][$pi]['ean'];
-      $loc = in_array($b['location'] ?? '', LOCATIONS, true) ? $b['location'] : 'Vorratskammer';
+      $loc = in_array($b['location'] ?? '', LOCATIONS, true) ? $b['location'] : '';      // ohne Ort: später an der Packung wählen
       $lot = ['id' => uuid(), 'ean' => $ean, 'bestBefore' => null, 'qty' => max(1, (int)$x['qty']), 'location' => $loc, 'createdAt' => now()];
       $d['pantry_items'][] = $lot;
       array_splice($d['pantry_inbox'], $k, 1);
       $ch = true; return ['lot' => $lot, 'product' => $d['pantry_products'][$pi]];
+    }));
+  }
+  // „Rückgängig“: Eingangs-Eintrag zurückholen (nach „Einlagern“ oder „Kommt nicht in den Vorrat“), ggf. die eben angelegte Packung wieder entfernen
+  if ($p1 === 'inbox' && $p2 === 'restore' && $m === 'POST') {
+    $b = body(); $e = $b['entry'] ?? null;
+    if (!is_array($e) || empty($e['id']) || empty($e['name'])) fail('Nichts zum Zurückholen.');
+    out(db(function (&$d, &$ch) use ($b, $e) {
+      if (!empty($b['lot'])) {
+        $i = findIdx($d['pantry_items'], 'id', (string)$b['lot']);
+        if ($i >= 0) { $q = (int)($b['qty'] ?? $d['pantry_items'][$i]['qty']);
+          if ($d['pantry_items'][$i]['qty'] > $q) $d['pantry_items'][$i]['qty'] -= $q; else array_splice($d['pantry_items'], $i, 1); }
+      }
+      if (findIdx($d['pantry_inbox'] ?? [], 'id', (string)$e['id']) < 0) {
+        $keep = array_intersect_key($e, array_flip(['id', 'name', 'qty', 'spec', 'ean', 'cat', 'addedAt', 'boughtAt', 'boughtBy', 'shop']));
+        $keep['name'] = str((string)$keep['name'], 80); $keep['qty'] = max(1, min(99, (int)($keep['qty'] ?? 1)));
+        array_unshift($d['pantry_inbox'], $keep);
+      }
+      $ch = true; return ['inbox' => $d['pantry_inbox']];
+    }));
+  }
+  // „Rückgängig“ nach „−1“ / „Weg“: Packung zurück und den Eintrag im Verbrauchsprotokoll entfernen
+  if ($p1 === 'untake' && $m === 'POST') {
+    $l = body()['lot'] ?? null;
+    if (!is_array($l) || empty($l['id']) || empty($l['ean'])) fail('Nichts zum Zurückholen.');
+    out(db(function (&$d, &$ch) use ($l) {
+      $i = findIdx($d['pantry_items'], 'id', (string)$l['id']);
+      if ($i >= 0) $d['pantry_items'][$i]['qty']++;
+      else $d['pantry_items'][] = ['id' => (string)$l['id'], 'ean' => (string)$l['ean'], 'bestBefore' => isoDate($l['bestBefore'] ?? null), 'qty' => 1,
+        'location' => in_array($l['location'] ?? '', LOCATIONS, true) ? $l['location'] : '', 'createdAt' => (string)($l['createdAt'] ?? now())];
+      for ($k = count($d['pantry_log'] ?? []) - 1; $k >= 0; $k--)
+        if ($d['pantry_log'][$k]['ean'] === $l['ean']) { if ($d['pantry_log'][$k]['qty'] > 1) $d['pantry_log'][$k]['qty']--; else array_splice($d['pantry_log'], $k, 1); break; }
+      $ch = true; return ['ok' => true];
     }));
   }
   // Gekauftes, das (noch) nicht eingelagert wird
@@ -732,7 +776,7 @@ if (($parts[0] ?? '') === 'pantry') {
     out(db(function (&$d, &$ch) use ($b) {
       if (findIdx($d['pantry_products'], 'ean', (string)($b['ean'] ?? '')) < 0) fail('Artikel nicht gefunden.');
       $lot = ['id' => uuid(), 'ean' => $b['ean'], 'bestBefore' => isoDate($b['bestBefore'] ?? null), 'qty' => qty($b['qty'] ?? 1),
-        'location' => in_array($b['location'] ?? '', LOCATIONS, true) ? $b['location'] : 'Vorratskammer', 'createdAt' => now()];
+        'location' => in_array($b['location'] ?? '', LOCATIONS, true) ? $b['location'] : '', 'createdAt' => now()];
       $d['pantry_items'][] = $lot;
       if (!empty($b['inbox'])) $d['pantry_inbox'] = array_values(array_filter($d['pantry_inbox'] ?? [], fn($x) => $x['id'] !== $b['inbox']));
       // gekauft und eingelagert: passenden Eintrag auf der Einkaufsliste abhaken (wenn der Mindestbestand wieder erreicht ist)

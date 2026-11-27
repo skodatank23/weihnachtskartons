@@ -20,7 +20,7 @@ $due = [];                                   // Tage => [Namen]
 foreach ($db['pantry_items'] ?? [] as $lot) {
   if (empty($lot['bestBefore'])) continue;
   $days = (int)$today->diff(new DateTimeImmutable($lot['bestBefore']))->format('%r%a');
-  if (in_array($days, [0, 1, 3], true)) $due[$days][] = ($names[$lot['ean']] ?? 'Unbekannt') . ($lot['qty'] > 1 ? " ({$lot['qty']}×)" : '') . ($lot['location'] !== 'Vorratskammer' ? ', ' . $lot['location'] : '');
+  if (in_array($days, [0, 1, 3], true)) $due[$days][] = ($names[$lot['ean']] ?? 'Unbekannt') . ($lot['qty'] > 1 ? " ({$lot['qty']}×)" : '') . (($lot['location'] ?? '') !== '' && $lot['location'] !== 'Vorratskammer' ? ', ' . $lot['location'] : '');
 }
 if (!$due) { echo date('Y-m-d H:i'), " nichts fällig\n"; exit; }
 

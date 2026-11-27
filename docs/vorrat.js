@@ -142,7 +142,7 @@ async function viewPantry(query) {
         <div class="lot-main"><span class="lot-img">${inboxImg(x, products)}</span>
           <span class="lot-info"><span class="lot-name">${x.qty > 1 ? `${x.qty}× ` : ''}${esc(x.name)}</span>
             <span class="lot-meta">${x.spec ? esc(x.spec) + '. ' : ''}Gekauft ${esc(shortDate(x.boughtAt))}${x.boughtBy ? ` von ${esc(displayName(x.boughtBy))}` : ''}</span></span></div>
-        <div class="inbox-actions"><button class="btn btn-primary" type="button" data-quick="${esc(x.id)}">Einlagern (${esc(guessLocation(x))})</button>
+        <div class="inbox-actions"><button class="btn btn-primary" type="button" data-quick="${esc(x.id)}">Einlagern</button>
           <a class="btn" href="#/vorrat/neu?verraeumen=${encodeURIComponent(x.id)}">Scannen</a>
           <button class="btn btn-quiet" type="button" data-skip="${esc(x.id)}" aria-label="${esc(x.name)} kommt nicht in den Vorrat">Kommt nicht in den Vorrat</button></div>
       </li>`).join('')}</ul>` : '';
@@ -154,8 +154,10 @@ async function viewPantry(query) {
       const x = inbox.find(i => i.id === q.dataset.quick); if (!x) return;
       q.disabled = true;
       try {
-        await api(`/pantry/inbox/${encodeURIComponent(x.id)}/store`, { method: 'POST', json: { location: guessLocation(x) } });
-        toast(`${x.name} eingelagert (${guessLocation(x)}). MHD: Packung antippen und nachtragen.`);
+        const r = await api(`/pantry/inbox/${encodeURIComponent(x.id)}/store`, { method: 'POST', json: {} });
+        toast(`${x.name} eingelagert`, false, async () => {
+          await api('/pantry/inbox/restore', { method: 'POST', json: { entry: x, lot: r.lot.id, qty: r.lot.qty } }); viewPantry(query);
+        });
         viewPantry(query);
       } catch (err) { toast(err.message, true); q.disabled = false; }
       return;
@@ -163,7 +165,10 @@ async function viewPantry(query) {
     const b = e.target.closest('[data-skip]'); if (!b) return;
     const i = inbox.findIndex(x => x.id === b.dataset.skip); if (i < 0) return;
     const [x] = inbox.splice(i, 1); renderInbox();
-    try { await api('/pantry/inbox/' + encodeURIComponent(x.id), { method: 'DELETE' }); toast(`${x.name} erledigt`); }
+    try {
+      await api('/pantry/inbox/' + encodeURIComponent(x.id), { method: 'DELETE' });
+      toast(`${x.name} erledigt`, false, async () => { await api('/pantry/inbox/restore', { method: 'POST', json: { entry: x } }); viewPantry(query); });
+    }
     catch (err) { inbox.splice(i, 0, x); renderInbox(); toast(err.message, true); }
   });
   const byEan = Object.fromEntries(products.map(p => [p.ean, p]));
@@ -190,7 +195,7 @@ async function viewPantry(query) {
         <a class="lot-main" href="#/vorrat/posten/${it.id}">
           <span class="lot-img">${productImg(p)}</span>
           <span class="lot-info"><span class="lot-name">${esc(p.name)}</span>
-            <span class="lot-meta">${productLine(p) ? productLine(p) + '. ' : ''}${esc(it.location)}</span>
+            <span class="lot-meta">${productLine(p) ? productLine(p) + '. ' : ''}${it.location ? esc(it.location) : 'Ort offen'}</span>
             <span class="badge ${st.cls}">${st.text}</span></span>
           <span class="lot-qty" aria-label="${it.qty} Stück">${it.qty}×</span>
         </a>
@@ -216,7 +221,10 @@ async function viewPantry(query) {
       const lot = await api('/pantry/take', { method: 'POST', json: { id: b.dataset.take, kind: b.dataset.kind || 'used' } });
       const it = items.find(i => i.id === lot.id);
       if (lot.qty === 0) items.splice(items.indexOf(it), 1); else it.qty = lot.qty;
-      toast(`${byEan[lot.ean].name} ${b.dataset.kind === 'wasted' ? 'weggeworfen' : 'entnommen'}${lot.qty ? `, noch ${lot.qty}` : ', alle aufgebraucht'}`);
+      const before = items.find(i => i.id === lot.id) || { ...lot };
+      toast(`${byEan[lot.ean].name} ${b.dataset.kind === 'wasted' ? 'weggeworfen' : 'entnommen'}${lot.qty ? `, noch ${lot.qty}` : ', alle aufgebraucht'}`, false, async () => {
+        await api('/pantry/untake', { method: 'POST', json: { lot: { ...before, ...lot } } }); viewPantry(query);
+      });
       render();
     } catch (err) { toast(err.message, true); b.disabled = false; }
   });
@@ -395,8 +403,7 @@ async function viewPantryScan(mode, query) {
       if (!name) { step.innerHTML = ''; return false; }
       product = await api('/pantry/products', { method: 'POST', json: { ean: code.ean, name, brand: found?.brand || '', quantity: found?.quantity || '', imageUrl: found?.imageUrl || '' } });
     }
-    const location = entry ? guessLocation(entry) : guessLocation({ name: product.name, cat: '' }, lastLocation());
-    const lot = await api('/pantry/items', { method: 'POST', json: { ean: product.ean, bestBefore: code.bestBefore || null, qty: entry ? entry.qty || 1 : 1, location, inbox: entry ? entry.id : undefined } });
+    const lot = await api('/pantry/items', { method: 'POST', json: { ean: product.ean, bestBefore: code.bestBefore || null, qty: entry ? entry.qty || 1 : 1, location: '', inbox: entry ? entry.id : undefined } });
     showStored(product, lot);
     return true;
   }
@@ -404,10 +411,14 @@ async function viewPantryScan(mode, query) {
     step.innerHTML = `<div class="stored" role="status">
       <span class="lot-img">${productImg(product)}</span>
       <div><p class="lot-name">${lot.qty > 1 ? lot.qty + '× ' : ''}${esc(product.name)} eingelagert</p>
-        <p class="lot-meta">${esc(lot.location)}${lot.bestBefore ? `, MHD ${fmtDate(lot.bestBefore)}` : ', ohne MHD'}</p></div>
+        <p class="lot-meta">${lot.location ? esc(lot.location) + ', ' : ''}${lot.bestBefore ? `MHD ${fmtDate(lot.bestBefore)}` : 'ohne MHD'}</p></div>
       <a class="btn" href="#/vorrat/posten/${encodeURIComponent(lot.id)}">Bearbeiten</a>
     </div>${entry ? '' : '<p class="field-hint">Nächste Packung einfach scannen.</p>'}`;
-    toast(`${product.name} eingelagert`);
+    toast(`${product.name} eingelagert`, false, async () => {
+      if (entry) await api('/pantry/inbox/restore', { method: 'POST', json: { entry, lot: lot.id, qty: lot.qty } });
+      else await api('/pantry/remove', { method: 'POST', json: { id: lot.id, kind: 'undo' } });
+      step.innerHTML = '';
+    });
     if (entry) { setTimeout(() => { if (location.hash.includes('verraeumen')) location.hash = '#/vorrat'; }, 1800); return; }
     setTimeout(() => { busy = false; }, 1500);        // kurze Pause, damit dieselbe Packung nicht doppelt zählt
   }
@@ -531,7 +542,7 @@ async function viewPantryLot(id) {
         <button class="btn" type="submit">Übernehmen</button></div>
     </form>
     ${others.length ? `<h2 class="section-title">Weitere Packungen davon</h2><ul class="lot-list">${others.map(o => `<li class="lot ${status(o.bestBefore).cls}"><a class="lot-main" href="#/vorrat/posten/${o.id}">
-      <span class="lot-info"><span class="lot-name">${o.qty}× ${esc(o.location)}</span><span class="badge ${status(o.bestBefore).cls}">${status(o.bestBefore).text}</span></span></a></li>`).join('')}</ul>` : ''}
+      <span class="lot-info"><span class="lot-name">${o.qty}× ${o.location ? esc(o.location) : 'Ort offen'}</span><span class="badge ${status(o.bestBefore).cls}">${status(o.bestBefore).text}</span></span></a></li>`).join('')}</ul>` : ''}
     <p class="field-hint" style="margin-top: var(--space-lg)">${/^\d+$/.test(p.ean) ? `Strichcode ${esc(p.ean)}` : 'Ohne Strichcode'}</p>`;
   const form = app.querySelector('#lot');
   form.addEventListener('submit', async e => {

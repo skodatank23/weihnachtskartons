@@ -260,8 +260,11 @@ async function viewShop() {
     if (done) {
       const x = state.items.find(i => i.id === done.dataset.done); if (!x) return;
       state.items = state.items.filter(i => i !== x); state.recent = [{ name: x.name, cat: x.cat, ean: x.ean }, ...state.recent]; render();
-      toast(`${x.name} gekauft. Steht im Vorrat zum Verräumen.`);
-      send(() => api(`/shop/${x.id}/done`, { method: 'POST' }));
+      const doneReq = send(() => api(`/shop/${x.id}/done`, { method: 'POST' }));
+      toast(`${x.name} gekauft`, false, async () => {
+        const r = await doneReq; if (!r || !r.inbox) throw new Error('Konnte nicht zurückgeholt werden.');
+        await send(() => api('/shop/undo', { method: 'POST', json: { inbox: r.inbox } }));
+      });
     } else if (add) {
       const name = add.dataset.add, cat = add.dataset.cat || catOf(name), ean = add.dataset.ean || '';
       if (state.items.some(i => i.name.toLowerCase() === name.toLowerCase())) { openSheet(state.items.find(i => i.name.toLowerCase() === name.toLowerCase()).name); return; }
