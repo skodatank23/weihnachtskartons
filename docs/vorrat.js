@@ -93,7 +93,12 @@ const Scanner = (() => {
 })();
 
 // ---------- Darstellung ----------
-const productImg = p => p.photo ? `<img ${photoAttr(p.photo)} alt="">` : p.imageUrl ? `<img src="${esc(p.imageUrl)}" alt="" referrerpolicy="no-referrer">` : '';
+// Katalogbild aus der Einkaufsliste (z. B. „Milch“, auch „Vollmilch“), wenn ein Produkt kein eigenes Foto hat
+const catalogImg = name => {
+  const c = typeof catalogItem === 'function' ? catalogItem(name) : null;
+  return c && typeof SHOP_BILDER !== 'undefined' && SHOP_BILDER.has(shopKey(c.name)) ? `<img ${photoAttr('katalog/' + shopKey(c.name))} alt="">` : '';
+};
+const productImg = p => p.photo ? `<img ${photoAttr(p.photo)} alt="">` : p.imageUrl ? `<img src="${esc(p.imageUrl)}" alt="" referrerpolicy="no-referrer">` : catalogImg(p.name || '');
 const productLine = p => [p.brand, p.quantity].filter(Boolean).map(esc).join(', ');
 const locationChoices = (name, current) => `<fieldset class="segmented"><legend class="visually-hidden">Ort</legend>
   ${Store.LOCATIONS.map(l => `<label><input type="radio" name="${name}" value="${esc(l)}"${l === current ? ' checked' : ''}><span>${esc(l)}</span></label>`).join('')}</fieldset>`;
@@ -109,8 +114,7 @@ function guessLocation(x, fallback = 'Vorratskammer') {
 function inboxImg(x, products) {
   const p = products.find(p => (x.ean && p.ean === x.ean) || p.name.toLowerCase() === x.name.toLowerCase());
   if (p && (p.photo || p.imageUrl)) return productImg(p);
-  const c = typeof catalogItem === 'function' ? catalogItem(x.name) : null;
-  return c && SHOP_BILDER.has(shopKey(c.name)) ? `<img ${photoAttr('katalog/' + shopKey(c.name))} alt="">` : '';
+  return catalogImg(x.name);
 }
 
 // ---------- Übersicht ----------
