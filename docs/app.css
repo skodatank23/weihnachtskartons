@@ -166,6 +166,28 @@ input[aria-invalid="true"] { border-color: var(--color-error); }
   --color-ok-wash: oklch(93% 0.03 150);
   --color-scrim: oklch(15% 0.01 60 / 0.55);
 }
+
+/* =========================================================
+   Dunkler Modus: warmes Tiefschwarz, Creme-Schrift, Gold wie das Monogramm.
+   data-theme wird im <head> gesetzt (Automatisch folgt dem Handy).
+   ========================================================= */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-paper: oklch(17% 0.006 70); --color-paper-2: oklch(22% 0.008 70); --color-paper-3: oklch(28% 0.01 72);
+  --color-ink: oklch(93% 0.016 85); --color-ink-2: oklch(84% 0.016 85); --color-muted: oklch(70% 0.016 82);
+  --color-rule: oklch(31% 0.01 72); --color-rule-ink: oklch(62% 0.075 82);
+  --color-accent: oklch(79% 0.105 82); --color-accent-2: oklch(85% 0.095 86); --color-accent-ink: oklch(17% 0.006 70);
+  --color-focus: oklch(84% 0.12 86);
+  --color-error: oklch(70% 0.16 27); --color-success: oklch(76% 0.12 150);
+  --color-warn: oklch(82% 0.13 80);
+  --color-warn-wash: oklch(30% 0.05 80);
+  --color-error-wash: oklch(27% 0.055 27);
+  --color-ok-wash: oklch(28% 0.04 150);
+  --color-scrim: oklch(8% 0.005 60 / 0.6);
+}
+/* Fotos sind auf hellem Grund freigestellt: im Dunkeln etwas abdämpfen, damit sie nicht blenden */
+:root[data-theme="dark"] :is(.item-card .photo, .gallery .main, .box-link .thumb, .lot-img) img { filter: brightness(0.88) saturate(0.95); }
+:root[data-theme="dark"] .badge.expired { color: var(--color-accent-ink); }
 body { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
 .toast { bottom: calc(var(--tabbar-h) + var(--space-md) + env(safe-area-inset-bottom)); }
 

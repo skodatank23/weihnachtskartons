@@ -180,11 +180,17 @@ async function viewSettings() {
     <div class="page-head"><div><h1 class="page-title">Einstellungen</h1><p class="sub">Angemeldet als ${esc(displayName(Store.email()))}</p></div>
       <button class="btn" type="button" id="logout">Abmelden</button></div>
     <div class="form">
-      ${local ? `<h2 class="section-title" style="margin-top: 0">Daten von diesem Handy übertragen</h2>
+      <h2 class="section-title" style="margin-top: 0">Darstellung</h2>
+      <fieldset class="segmented" id="theme-choice"><legend class="visually-hidden">Hell oder dunkel</legend>
+        ${[['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']].map(([v, l]) =>
+          `<label><input type="radio" name="theme" value="${v}"${(localStorage.getItem('theme') || 'auto') === v ? ' checked' : ''}><span>${l}</span></label>`).join('')}
+      </fieldset>
+      <p class="field-hint">Automatisch folgt der Einstellung des Handys.</p>
+      ${local ? `<h2 class="section-title">Daten von diesem Handy übertragen</h2>
         <p>Auf diesem Handy liegen noch <strong>${local.boxes.length} Kartons, ${local.items.length} Gegenstände und ${local.photoCount} Fotos</strong> aus der ersten Fassung der App. Beim Übertragen kommen sie in die gemeinsame Datenbank. Gibt es eine Kartonnummer dort schon, landen die Sachen in diesem Karton.</p>
         <div class="actions"><button class="btn btn-primary" type="button" id="migrate">Jetzt übertragen</button></div>
         <div id="migrate-progress"></div>` : ''}
-      <h2 class="section-title"${local ? '' : ' style="margin-top: 0"'}>Erinnerung ans Mindesthaltbarkeitsdatum</h2>
+      <h2 class="section-title">Erinnerung ans Mindesthaltbarkeitsdatum</h2>
       <p>Das Handy meldet sich morgens um 9 Uhr, wenn im Vorrat etwas heute, morgen oder in 3 Tagen abläuft.</p>
       <p class="sub" id="push-state">Wird geprüft …</p>
       <div class="actions" id="push-actions"></div>
@@ -198,6 +204,11 @@ async function viewSettings() {
 
   app.querySelector('#logout').addEventListener('click', async () => { await Store.signOut(); location.hash = '#/anmelden'; });
   setupPush();
+  app.querySelector('#theme-choice').addEventListener('change', e => {
+    if (e.target.name !== 'theme') return;
+    e.target.value === 'auto' ? localStorage.removeItem('theme') : localStorage.setItem('theme', e.target.value);
+    if (window.applyTheme) window.applyTheme();
+  });
 
   const runImport = async (source, progEl, label) => {
     const prog = app.querySelector(progEl);

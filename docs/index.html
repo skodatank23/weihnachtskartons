@@ -6,6 +6,21 @@
   <title>Inventar</title>
   <meta name="description" content="Inventar der Familie: was in welchem Karton steckt und was im Vorrat liegt.">
   <meta name="theme-color" content="#f3efe6">
+  <script>
+    // Hell/Dunkel vor dem ersten Zeichnen setzen (kein Aufblitzen). "auto" folgt der Einstellung des Handys.
+    (function () {
+      var mq = window.matchMedia('(prefers-color-scheme: dark)');
+      window.applyTheme = function () {
+        var pref = localStorage.getItem('theme') || 'auto';
+        var dark = pref === 'dark' || (pref === 'auto' && mq.matches);
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.setAttribute('content', dark ? '#141210' : '#f3efe6');
+      };
+      applyTheme();
+      mq.addEventListener ? mq.addEventListener('change', applyTheme) : mq.addListener(applyTheme);
+    })();
+  </script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="icon" href="./icon-192.png" type="image/png" sizes="192x192">
