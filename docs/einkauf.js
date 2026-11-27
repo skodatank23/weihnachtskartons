@@ -24,6 +24,59 @@ const shopKey = n => String(n).trim().toLowerCase().replace(/ä/g, 'a').replace(
   .normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss');
 
+// Schnellwahl im Detailfeld: erst artikelgenau, sonst nach Kategorie. Mengen stehen vorne.
+const SHOP_DETAIL_CAT = {
+  'Obst & Gemüse': ['1', '2', '3', '500 g', '1 kg', '2 kg', 'Bio', 'lose', 'reif', 'regional'],
+  'Brot & Gebäck': ['1', '2', '4', '6', 'geschnitten', 'Vollkorn', 'Körner', 'Dinkel', 'Roggen', 'Bio', 'glutenfrei'],
+  'Milch & Käse': ['1', '2', '4', 'Bio', 'laktosefrei', 'fettarm', 'vegan', 'groß', 'klein'],
+  'Fleisch & Fisch': ['250 g', '500 g', '1 kg', 'Familienpackung', 'Bio', 'frisch', 'TK', 'vom Metzger'],
+  'Nudeln, Reis & Konserven': ['1', '2', '3', '500 g', '1 kg', 'Vollkorn', 'Bio', 'glutenfrei', 'Dose', 'Glas'],
+  'Backen & Gewürze': ['1', '2', 'klein', 'groß', 'Nachfüllpack', 'Bio'],
+  'Frühstück': ['1', '2', 'Bio', 'zuckerfrei', 'groß', 'Familienpackung'],
+  'Süßes & Knabbern': ['1', '2', '3', 'Familienpackung', 'Zartbitter', 'Vollmilch', 'zuckerfrei', 'vegan'],
+  'Getränke': ['1', '2', '6er-Pack', 'Kasten', '0,5 l', '1 l', '1,5 l', 'Glas', 'PET', 'zuckerfrei', 'light'],
+  'Tiefkühl': ['1', '2', '3', 'Familienpackung', 'Bio', 'vegetarisch'],
+  'Haushalt': ['1', '2', 'Vorratspack', 'Nachfüllpack', 'groß', 'sensitiv'],
+  'Drogerie': ['1', '2', 'Nachfüllpack', 'Reisegröße', 'sensitiv', 'für Kinder'],
+  'Baby': ['1', '2', 'Größe 3', 'Größe 4', 'Größe 5', 'ab 6 Monaten', 'Bio'],
+  'Tier': ['1', '2', '6er-Pack', 'Katze', 'Hund', 'Nassfutter', 'Trockenfutter', 'Senior', 'Junior'],
+  'Sonstiges': ['1', '2', '3', '4', '6', 'groß', 'klein'],
+};
+const SHOP_DETAIL_ITEM = {
+  'Brot': ['1', '2', '500 g', '1 kg', 'geschnitten', 'Weizen', 'Mischbrot', 'Vollkorn', 'Mehrkorn', 'Roggen', 'Dinkel', 'Körner', 'Bio', 'glutenfrei'],
+  'Brötchen': ['4', '6', '8', '10', 'Weizen', 'Körner', 'Dinkel', 'Laugen', 'Vollkorn', 'zum Aufbacken'],
+  'Milch': ['1 l', '2 l', '6 l', '3,5 %', '1,5 %', 'frisch', 'H-Milch', 'laktosefrei', 'Bio'],
+  'Eier': ['6', '10', '12', '30', 'Freiland', 'Bodenhaltung', 'Bio', 'Größe M', 'Größe L'],
+  'Käse': ['am Stück', 'Scheiben', 'gerieben', 'mild', 'würzig', 'Gouda', 'Emmentaler', 'Bergkäse'],
+  'Butter': ['1', '2', 'gesalzen', 'Süßrahm', 'Streichzart', 'Bio'],
+  'Joghurt': ['1', '4', '500 g', '1 kg', 'Natur', 'Frucht', 'griechisch', 'laktosefrei', 'Bio'],
+  'Sahne': ['1', '2', 'Schlagsahne', 'Kochsahne', 'laktosefrei'],
+  'Hackfleisch': ['250 g', '500 g', '1 kg', 'gemischt', 'Rind', 'Schwein', 'Geflügel', 'Bio'],
+  'Hähnchenbrust': ['250 g', '500 g', '1 kg', 'Filet', 'Bio', 'frisch', 'TK'],
+  'Wasser': ['1 Kasten', '2 Kästen', '6er-Pack', 'still', 'medium', 'spritzig', 'Glas', 'PET'],
+  'Sprudel': ['1 Kasten', '2 Kästen', '6er-Pack', 'medium', 'spritzig', 'Glas', 'PET'],
+  'Bier': ['6er-Pack', 'Kasten', 'Pils', 'Helles', 'Weizen', 'alkoholfrei', 'Radler'],
+  'Cola': ['1 l', '1,5 l', '6er-Pack', 'Kasten', 'zero', 'light', 'Dose'],
+  'Energydrink': ['1', '4', '6', '12', 'zuckerfrei', 'Dose'],
+  'Kaffee': ['gemahlen', 'Bohnen', 'entkoffeiniert', 'Espresso', '250 g', '500 g', '1 kg'],
+  'Toilettenpapier': ['8 Rollen', '16 Rollen', '24 Rollen', '3-lagig', '4-lagig', 'Recycling'],
+  'Küchenrolle': ['2 Rollen', '4 Rollen', '8 Rollen'],
+  'Waschmittel': ['Pulver', 'flüssig', 'Color', 'Vollwaschmittel', 'Feinwaschmittel', 'Pods', 'sensitiv'],
+  'Spülmaschinentabs': ['30 Stück', '60 Stück', '100 Stück', 'All-in-One', 'Öko'],
+  'Kartoffeln': ['1 kg', '2,5 kg', '5 kg', 'festkochend', 'mehligkochend', 'Drillinge', 'Bio'],
+  'Äpfel': ['1 kg', '2 kg', '4', '6', 'süß', 'säuerlich', 'Bio', 'regional'],
+  'Bananen': ['3', '5', '1 Staude', 'reif', 'noch grün', 'Bio'],
+  'Tomaten': ['500 g', '1 kg', 'Rispe', 'Cherry', 'Fleischtomaten', 'Bio'],
+  'Nudeln': ['500 g', '1 kg', 'Spaghetti', 'Penne', 'Fusilli', 'Vollkorn'],
+  'Pizza': ['1', '2', '4', 'Margherita', 'Salami', 'Thunfisch', 'Spinat', 'vegetarisch'],
+  'Windeln': ['Größe 2', 'Größe 3', 'Größe 4', 'Größe 5', 'Größe 6', 'Vorratspack', 'Pants'],
+};
+const SHOP_FLAGS = [['dringend', 'Dringend'], ['angebot', 'Im Angebot'], ['ohne-eile', 'Ohne Eile']];
+function detailChips(name, cat) {
+  const c = catalogItem(name);
+  return SHOP_DETAIL_ITEM[name] || (c && SHOP_DETAIL_ITEM[c.name]) || SHOP_DETAIL_CAT[cat || c?.cat] || SHOP_DETAIL_CAT['Sonstiges'];
+}
+
 async function viewShop() {
   document.title = 'Einkaufsliste';
   app.innerHTML = `<div id="shop-root"><div class="page-head"><div><h1 class="page-title">Einkaufsliste</h1><p class="sub" id="shop-count">&nbsp;</p></div></div>
@@ -34,10 +87,13 @@ async function viewShop() {
     <div id="shop-push" class="shop-push" hidden></div>
     <div id="shop-suggest" class="shop-section" hidden></div>
     <div id="shop-list" aria-live="polite">${skeletonList(2)}</div>
-    <div id="shop-recent" class="shop-section"></div></div>`;
+    <div id="shop-recent" class="shop-section"></div>
+    <div class="sheet-backdrop" id="sheet-backdrop" hidden></div>
+    <section class="sheet" id="shop-sheet" role="dialog" aria-labelledby="sheet-title" hidden></section></div>`;
   const root = app.querySelector('#shop-root');
   const qEl = app.querySelector('#shop-q'), listEl = app.querySelector('#shop-list'),
-    recentEl = app.querySelector('#shop-recent'), sugEl = app.querySelector('#shop-suggest');
+    recentEl = app.querySelector('#shop-recent'), sugEl = app.querySelector('#shop-suggest'),
+    sheetEl = app.querySelector('#shop-sheet'), backdropEl = app.querySelector('#sheet-backdrop');
   let state = { items: [], recent: [], products: [], images: {} }, editing = null, pending = 0;
   // Bild zum Artikel: eigenes Foto der Familie, sonst Foto des gescannten Vorratsprodukts
   function imgFor(x) {
@@ -51,8 +107,8 @@ async function viewShop() {
   }
 
   const tile = (x, kind) => `<li><button class="tile ${kind}${imgFor(x) ? ' has-img' : ''}" type="button" data-${kind === 'need' ? 'done' : 'add'}="${esc(kind === 'need' ? x.id : x.name)}"${x.cat ? ` data-cat="${esc(x.cat)}"` : ''}${x.ean ? ` data-ean="${esc(x.ean)}"` : ''}
-      aria-label="${esc(x.name)}${x.spec ? ', ' + esc(x.spec) : ''}${kind === 'need' ? ': gekauft' : ': auf die Liste'}">
-      ${(img => img ? `<span class="tile-img">${img}</span>` : '')(imgFor(x))}<span class="tile-name">${esc(x.name)}</span>${x.spec ? `<span class="tile-spec">${esc(x.spec)}</span>` : ''}</button>
+      aria-label="${esc(x.name)}${x.flag === 'dringend' ? ', dringend' : ''}${x.spec ? ', ' + esc(x.spec) : ''}${kind === 'need' ? ': gekauft' : ': auf die Liste'}">
+      ${(img => img ? `<span class="tile-img">${img}</span>` : '')(imgFor(x))}${x.flag ? `<span class="tile-flag flag-${esc(x.flag)}">${esc((SHOP_FLAGS.find(f => f[0] === x.flag) || [])[1] || '')}</span>` : ''}<span class="tile-name">${esc(x.name)}</span>${x.spec ? `<span class="tile-spec">${esc(x.spec)}</span>` : ''}</button>
       ${kind === 'need' ? `<button class="tile-edit" type="button" data-edit="${esc(x.id)}" aria-label="${esc(x.name)} bearbeiten"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>` : ''}</li>`;
 
   function render() {
@@ -62,15 +118,9 @@ async function viewShop() {
     else {
       const groups = {};
       for (const x of state.items) (groups[x.cat || catOf(x.name) || 'Sonstiges'] ??= []).push(x);
+      const urgent = x => x.flag === 'dringend' ? 0 : x.flag === 'ohne-eile' ? 2 : 1;
       listEl.innerHTML = SHOP_CATS.filter(c => groups[c]).map(c => `<section class="shop-group"><h2 class="shop-cat">${esc(c)}</h2>
-        <ul class="tiles">${groups[c].map(x => editing === x.id ? `<li class="tile-editor"><form data-form="${esc(x.id)}">
-            <label class="field"><span>${esc(x.name)}: Menge oder Hinweis</span><input name="spec" maxlength="80" value="${esc(x.spec)}" placeholder="z. B. 2 Liter, die laktosefreie"></label>
-            <div class="actions"><button class="btn btn-primary" type="submit">Speichern</button>
-              <label class="btn file-btn">${state.images[shopKey(x.name)] ? 'Neues Foto' : 'Foto machen'}<input type="file" accept="image/*" capture="environment" data-photo-for="${esc(x.name)}"></label>
-              <button class="btn btn-quiet" type="button" data-remove="${esc(x.id)}">Von der Liste nehmen</button></div>
-            ${x.auto ? '<p class="field-hint">Automatisch hinzugefügt, weil der Vorrat unter den Mindestbestand gefallen ist.</p>' : x.by ? `<p class="field-hint">Hinzugefügt von ${esc(displayName(x.by))}</p>` : ''}
-          </form></li>` : tile(x, 'need')).join('')}</ul></section>`).join('');
-      const f = listEl.querySelector('[data-form] input'); if (f) f.focus();
+        <ul class="tiles">${groups[c].slice().sort((a, b) => urgent(a) - urgent(b)).map(x => tile(x, 'need')).join('')}</ul></section>`).join('');
     }
     const onList = new Set(state.items.map(x => x.name.toLowerCase()));
     const recent = state.recent.filter(r => !onList.has(r.name.toLowerCase())).slice(0, 24);
@@ -101,6 +151,81 @@ async function viewShop() {
   }
 
 
+  // ---------- Detailfeld („Details zu …“) ----------
+  let sheetName = null, sheetFlag = '', sheetChosen = new Set(), lastFocus = null;
+  const pendingDetails = {};      // Details zu Artikeln, die der Server noch nicht bestätigt hat
+  function openSheet(name) {
+    const x = state.items.find(i => i.name === name); if (!x) return;
+    const chips = detailChips(x.name, x.cat);
+    const parts = (x.spec || '').split(',').map(t => t.trim()).filter(Boolean);
+    sheetName = x.name; editing = x.id; sheetFlag = x.flag || '';
+    sheetChosen = new Set(parts.filter(t => chips.includes(t)));
+    const note = parts.filter(t => !chips.includes(t)).join(', ');
+    const img = imgFor(x);
+    lastFocus = document.activeElement;
+    sheetEl.innerHTML = `<div class="sheet-grip" aria-hidden="true"></div>
+      <div class="sheet-head">${img ? `<span class="sheet-img">${img}</span>` : ''}
+        <h2 id="sheet-title">Details zu ${esc(x.name)}</h2>
+        <button class="btn btn-quiet sheet-close" type="button" data-sheet="close" aria-label="Schließen">Fertig</button></div>
+      <div class="chips sheet-chips" role="group" aria-label="Menge und Sorte">${chips.map(c => `<button class="chip" type="button" data-chip="${esc(c)}" aria-pressed="${sheetChosen.has(c)}">${esc(c)}</button>`).join('')}</div>
+      <div class="chips sheet-flags" role="group" aria-label="Wichtigkeit">${SHOP_FLAGS.map(([k, l]) => `<button class="chip flag-chip flag-${k}" type="button" data-flag="${k}" aria-pressed="${sheetFlag === k}">${l}</button>`).join('')}</div>
+      <label class="field"><span>Eigene Notiz</span><input id="sheet-note" maxlength="80" value="${esc(note)}" placeholder="z. B. die vom Bäcker am Markt"></label>
+      <div class="actions">
+        <label class="btn file-btn">${state.images[shopKey(x.name)] ? 'Neues Foto' : 'Foto machen'}<input type="file" accept="image/*" capture="environment" data-photo-for="${esc(x.name)}"></label>
+        <button class="btn btn-quiet" type="button" data-sheet="remove">Von der Liste nehmen</button>
+      </div>
+      ${x.auto ? '<p class="field-hint">Automatisch hinzugefügt, weil der Vorrat unter den Mindestbestand gefallen ist.</p>' : x.by ? `<p class="field-hint">Hinzugefügt von ${esc(displayName(x.by))}</p>` : ''}
+      <div class="sheet-next"><label class="visually-hidden" for="sheet-next">Nächster Artikel</label>
+        <input id="sheet-next" type="search" placeholder="Nächster Artikel …" enterkeyhint="done" autocomplete="off"></div>`;
+    sheetEl.hidden = backdropEl.hidden = false;
+    requestAnimationFrame(() => sheetEl.classList.add('open'));
+    sheetEl.querySelector('.chip')?.focus({ preventScroll: true });
+  }
+  function closeSheet(save = true) {
+    if (!sheetName) return;
+    const x = state.items.find(i => i.name === sheetName);
+    if (save && x) {
+      const chips = detailChips(x.name, x.cat);
+      const note = sheetEl.querySelector('#sheet-note')?.value.trim() || '';
+      const spec = [...chips.filter(c => sheetChosen.has(c)), ...(note ? [note] : [])].join(', ').slice(0, 80);
+      if (spec !== (x.spec || '') || sheetFlag !== (x.flag || '')) {
+        state.items = state.items.map(i => i === x ? { ...i, spec, flag: sheetFlag } : i);
+        // Die Kennung kommt erst vom Server, wenn der Artikel gerade erst hinzugefügt wurde
+        const id = state.items.find(i => i.name === x.name)?.id;
+        if (id && !id.startsWith('neu-')) send(() => api(`/shop/${id}`, { method: 'PUT', json: { spec, flag: sheetFlag } }));
+        else pendingDetails[x.name] = { spec, flag: sheetFlag };
+      }
+    }
+    sheetName = null; editing = null;
+    sheetEl.classList.remove('open'); backdropEl.hidden = true;
+    setTimeout(() => { if (!sheetName) { sheetEl.hidden = true; sheetEl.innerHTML = ''; } }, 200);
+    render();
+    if (lastFocus && lastFocus.isConnected) lastFocus.focus({ preventScroll: true });
+  }
+  sheetEl.addEventListener('click', e => {
+    const chip = e.target.closest('[data-chip]'), flag = e.target.closest('[data-flag]'), act = e.target.closest('[data-sheet]');
+    if (chip) { const v = chip.dataset.chip; sheetChosen.has(v) ? sheetChosen.delete(v) : sheetChosen.add(v); chip.setAttribute('aria-pressed', sheetChosen.has(v)); }
+    else if (flag) {
+      sheetFlag = sheetFlag === flag.dataset.flag ? '' : flag.dataset.flag;
+      sheetEl.querySelectorAll('[data-flag]').forEach(b => b.setAttribute('aria-pressed', b.dataset.flag === sheetFlag));
+    } else if (act?.dataset.sheet === 'close') closeSheet();
+    else if (act?.dataset.sheet === 'remove') {
+      const x = state.items.find(i => i.name === sheetName); closeSheet(false);
+      if (x) { state.items = state.items.filter(i => i !== x); render(); send(() => api(`/shop/${x.id}`, { method: 'DELETE' })); }
+    }
+  });
+  // „Nächster Artikel …“: Details übernehmen und gleich weitertippen
+  sheetEl.addEventListener('input', e => {
+    if (e.target.id !== 'sheet-next') return;
+    const v = e.target.value; closeSheet();
+    qEl.value = v; qEl.focus(); suggest();
+  });
+  backdropEl.addEventListener('click', () => closeSheet());
+  document.addEventListener('keydown', function onKey(e) {
+    if (!sheetEl.isConnected) { document.removeEventListener('keydown', onKey); return; }
+    if (e.key === 'Escape' && sheetName) closeSheet();
+  });
+
   async function send(fn) {
     pending++;
     try { const r = await fn(); pending--; if (!pending) { state = { ...state, ...r }; render(); suggest(); } return r; }
@@ -120,36 +245,33 @@ async function viewShop() {
       send(() => api(`/shop/${x.id}/done`, { method: 'POST' }));
     } else if (add) {
       const name = add.dataset.add, cat = add.dataset.cat || catOf(name), ean = add.dataset.ean || '';
+      if (state.items.some(i => i.name.toLowerCase() === name.toLowerCase())) { openSheet(state.items.find(i => i.name.toLowerCase() === name.toLowerCase()).name); return; }
       state.items = [...state.items, { id: 'neu-' + name, name, spec: '', cat, ean }]; qEl.value = ''; suggest(); render();
-      send(() => api('/shop', { method: 'POST', json: { name, cat, ean } }));
-    } else if (ed) { editing = ed.dataset.edit; render(); }
-    else if (rm) {
-      const id = rm.dataset.remove; editing = null; state.items = state.items.filter(i => i.id !== id); render();
-      send(() => api(`/shop/${id}`, { method: 'DELETE' }));
-    }
-  });
-  listEl.addEventListener('submit', e => {
-    const f = e.target.closest('[data-form]'); if (!f) return;
-    e.preventDefault();
-    const id = f.dataset.form, spec = f.elements.spec.value.trim(); editing = null;
-    state.items = state.items.map(i => i.id === id ? { ...i, spec } : i); render();
-    send(() => api(`/shop/${id}`, { method: 'PUT', json: { spec } }));
+      openSheet(name);
+      const sent = send(() => api('/shop', { method: 'POST', json: { name, cat, ean } }));
+      // Wurden die Details schon gewählt, bevor der Server geantwortet hat: jetzt nachreichen
+      sent.then(() => {
+        const d = pendingDetails[name]; if (!d) return;
+        delete pendingDetails[name];
+        const id = state.items.find(i => i.name === name)?.id;
+        if (id) { state.items = state.items.map(i => i.id === id ? { ...i, ...d } : i); render(); send(() => api(`/shop/${id}`, { method: 'PUT', json: d })); }
+      });
+    } else if (ed) { const x = state.items.find(i => i.id === ed.dataset.edit); if (x) openSheet(x.name); }
   });
   // Eigenes Foto für einen Artikel: gilt danach für die ganze Familie, der Server stellt es im Hintergrund frei
-  listEl.addEventListener('change', async e => {
+  sheetEl.addEventListener('change', async e => {
     const inp = e.target.closest('[data-photo-for]'); if (!inp || !inp.files[0]) return;
     const name = inp.dataset.photoFor, file = inp.files[0]; inp.value = '';
+    closeSheet();
     try {
       toast('Foto wird hochgeladen …');
       const blob = await shrink(file, 1400);
-      editing = null;
       await send(() => api('/shop/bild', { method: 'POST', blob, json: { name } }));
       toast('Foto gespeichert. Es wird gleich freigestellt.');
       const photo = state.images[shopKey(name)];
       for (const wait of [20000, 60000]) setTimeout(() => { if (listEl.isConnected && photo) { Store.forgetPhoto(photo); render(); } }, wait);
     } catch (err) { toast(err.message, true); }
   });
-  listEl.addEventListener('keydown', e => { if (e.key === 'Escape' && editing) { editing = null; render(); } });
   qEl.addEventListener('input', suggest);
   app.querySelector('#shop-add').addEventListener('submit', e => {
     e.preventDefault();

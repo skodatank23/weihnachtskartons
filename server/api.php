@@ -607,7 +607,12 @@ if (($parts[0] ?? '') === 'shop') {
     $d['shopping'] = $d['shopping'] ?? [];
     $i = findIdx($d['shopping'], 'id', $p1); if ($i < 0) return shopState($d);   // schon erledigt (anderes Handy)
     if ($p2 === 'done' && $m === 'POST') shopDone($d, $i);
-    elseif ($p2 === '' && $m === 'PUT') { $b = body(); if (isset($b['spec'])) $d['shopping'][$i]['spec'] = str($b['spec'], 80); if (!empty($b['name'])) $d['shopping'][$i]['name'] = str($b['name'], 80); }
+    elseif ($p2 === '' && $m === 'PUT') {
+      $b = body();
+      if (isset($b['spec'])) $d['shopping'][$i]['spec'] = str($b['spec'], 80);
+      if (!empty($b['name'])) $d['shopping'][$i]['name'] = str($b['name'], 80);
+      if (array_key_exists('flag', $b)) $d['shopping'][$i]['flag'] = in_array($b['flag'], ['dringend', 'angebot', 'ohne-eile'], true) ? $b['flag'] : '';
+    }
     elseif ($p2 === '' && $m === 'DELETE') array_splice($d['shopping'], $i, 1);
     else fail('Unbekannt.', 404);
     $ch = true; return shopState($d);
