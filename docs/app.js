@@ -540,4 +540,6 @@ qInput.addEventListener('input', () => {
 });
 document.getElementById('search-form').addEventListener('submit', e => { e.preventDefault(); qInput.blur(); });
 window.addEventListener('hashchange', route);
+// Beim Öffnen ohne Ziel (Startbildschirm-Symbol, Adresse ohne #) mit der Einkaufsliste beginnen
+if (!location.hash || location.hash === '#') history.replaceState(null, '', '#/einkauf');
 route();
