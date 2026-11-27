@@ -455,7 +455,8 @@ function cookIdeas(array $b): void {
       $days = (int)$today->diff(new DateTimeImmutable($lot['bestBefore']))->format('%r%a');
       $mhd = $days < 0 ? ', MHD seit ' . -$days . ' Tagen abgelaufen' : ($days <= 3 ? ', MHD in ' . $days . ' Tagen – BALD VERBRAUCHEN' : ', MHD in ' . $days . ' Tagen');
     }
-    $lines[] = "- [{$lot['ean']}] $n, {$lot['qty']}×" . ($lot['location'] !== '' ? ", {$lot['location']}" : '') . $mhd;
+    $open = !empty($lot['openedAt']) ? ', GEÖFFNET seit ' . (int)(new DateTimeImmutable($lot['openedAt']))->diff($today)->days . ' Tagen – BALD VERBRAUCHEN' : '';
+    $lines[] = "- [{$lot['ean']}] $n, {$lot['qty']}×" . (($lot['location'] ?? '') !== '' ? ", {$lot['location']}" : '') . $mhd . $open;
   }
   if (!$lines) fail('Im Vorrat ist noch nichts eingelagert.');
   $people = max(1, min(12, (int)($b['personen'] ?? 3)));
@@ -515,7 +516,25 @@ function cookIdeas(array $b): void {
   if (!$out) fail('Die Antwort der KI war unvollständig. Bitte noch einmal versuchen.', 502);
   out(['gerichte' => $out, 'tipp' => str((string)($data['tipp'] ?? ''), 300)]);
 }
-function lotSort(array &$lots): void { usort($lots, fn($a, $b) => strcmp($a['bestBefore'] ?? '9999-12-31', $b['bestBefore'] ?? '9999-12-31') ?: strcmp($a['createdAt'], $b['createdAt'])); }
+function lotSort(array &$lots): void { usort($lots, fn($a, $b) => (empty($b['openedAt']) <=> empty($a['openedAt'])) * -1 ?: strcmp($a['bestBefore'] ?? '9999-12-31', $b['bestBefore'] ?? '9999-12-31') ?: strcmp($a['createdAt'], $b['createdAt'])); }
+// n Packungen eines Postens abspalten (für Umlagern/Öffnen einzelner Packungen). Gibt den Index des abgespaltenen Postens zurück.
+function splitLot(array &$d, int $i, int $n): int {
+  $lot = $d['pantry_items'][$i];
+  if ($n >= $lot['qty']) return $i;
+  $d['pantry_items'][$i]['qty'] -= $n;
+  $d['pantry_items'][] = ['id' => uuid(), 'qty' => $n] + $lot;
+  return count($d['pantry_items']) - 1;
+}
+// Gleichartige Posten zusammenlegen (gleiches Produkt, MHD, Ort, ungeöffnet), damit nach dem Umlagern keine Splitter bleiben
+function mergeLot(array &$d, int $i): string {
+  $a = $d['pantry_items'][$i];
+  if (!empty($a['openedAt'])) return $a['id'];
+  foreach ($d['pantry_items'] as $k => $b)
+    if ($k !== $i && $b['ean'] === $a['ean'] && ($b['bestBefore'] ?? null) === ($a['bestBefore'] ?? null) && ($b['location'] ?? '') === ($a['location'] ?? '') && empty($b['openedAt'])) {
+      $d['pantry_items'][$k]['qty'] += $a['qty']; array_splice($d['pantry_items'], $i, 1); return $b['id'];
+    }
+  return $a['id'];
+}
 function stockOf(array $d, string $ean): int { $n = 0; foreach ($d['pantry_items'] as $x) if ($x['ean'] === $ean) $n += $x['qty']; return $n; }
 // Verbrauchsprotokoll für die Monatsbilanz: kind = used (verbraucht) oder wasted (weggeworfen)
 function logUse(array &$d, string $ean, int $qty, string $kind): void {
@@ -653,6 +672,29 @@ if (($parts[0] ?? '') === 'pantry') {
         $before = stockOf($d, $ean); takeFefo($d, $ean, $k, 'used'); $n += $before - stockOf($d, $ean);
       }
       $ch = true; return ['taken' => $n];
+    }));
+  }
+  // Umlagern: n Packungen (oder alle) an einen anderen Ort
+  if ($p1 === 'move' && $m === 'POST') {
+    $b = body();
+    out(db(function (&$d, &$ch) use ($b) {
+      $i = findIdx($d['pantry_items'], 'id', (string)($b['id'] ?? '')); if ($i < 0) fail('Packung nicht gefunden.', 404);
+      $loc = in_array($b['location'] ?? '', LOCATIONS, true) ? $b['location'] : fail('Unbekannter Ort.');
+      $n = max(1, (int)($b['qty'] ?? $d['pantry_items'][$i]['qty']));
+      $j = splitLot($d, $i, $n); $d['pantry_items'][$j]['location'] = $loc;
+      $id = mergeLot($d, $j);
+      $ch = true; return ['id' => $id];
+    }));
+  }
+  // Geöffnet: Datum setzen (bei mehreren Packungen wird eine abgespalten) oder zurücknehmen (date = null)
+  if ($p1 === 'open' && $m === 'POST') {
+    $b = body();
+    out(db(function (&$d, &$ch) use ($b) {
+      $i = findIdx($d['pantry_items'], 'id', (string)($b['id'] ?? '')); if ($i < 0) fail('Packung nicht gefunden.', 404);
+      $date = isoDate($b['date'] ?? null);
+      if ($date === null) { unset($d['pantry_items'][$i]['openedAt']); $id = mergeLot($d, $i); }
+      else { $j = empty($d['pantry_items'][$i]['openedAt']) ? splitLot($d, $i, 1) : $i; $d['pantry_items'][$j]['openedAt'] = $date; $id = $d['pantry_items'][$j]['id']; }
+      $ch = true; return ['id' => $id];
     }));
   }
   // Ganzen Posten herausnehmen: verbraucht oder weggeworfen

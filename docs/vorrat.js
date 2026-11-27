@@ -15,6 +15,7 @@ function addTo(iso, { days = 0, months = 0, years = 0 }) {
   if (months || years) { const day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + months + years * 12); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); }
   return toISO(d);
 }
+const openedText = iso => { if (!iso) return ''; const n = -daysLeft(iso); return n <= 0 ? 'heute geöffnet' : n === 1 ? 'seit gestern offen' : `seit ${n} Tagen offen`; };
 function status(iso) {
   const n = daysLeft(iso);
   if (n === null) return { cls: 'none', text: 'Ohne MHD' };
@@ -200,7 +201,7 @@ async function viewPantry(query) {
           <span class="lot-img">${productImg(p)}</span>
           <span class="lot-info"><span class="lot-name">${esc(p.name)}</span>
             <span class="lot-meta">${productLine(p) ? productLine(p) + '. ' : ''}${it.location ? esc(it.location) : 'Ort offen'}</span>
-            <span class="badge ${st.cls}">${st.text}</span></span>
+            <span class="badges"><span class="badge ${st.cls}">${st.text}</span>${it.openedAt ? `<span class="badge opened">${openedText(it.openedAt)}</span>` : ''}</span></span>
           <span class="lot-qty" aria-label="${it.qty} Stück">${it.qty}×</span>
         </a>
         ${st.cls === 'expired'
@@ -553,12 +554,31 @@ async function viewPantryLot(id) {
     <div class="product-card">
       <span class="lot-img big">${productImg(p)}</span>
       <div><h1 class="page-title">${esc(p.name)}</h1><p class="lot-meta">${productLine(p)}</p>
-        <span class="badge ${st.cls}">${st.text}</span></div>
+        <span class="badges"><span class="badge ${st.cls}">${st.text}</span>${lot.openedAt ? `<span class="badge opened">${openedText(lot.openedAt)}</span>` : ''}</span></div>
     </div>
-    <form class="form" id="lot" novalidate style="margin-top: var(--space-lg)">
+    <section class="lot-section" aria-labelledby="where-title">
+      <h2 class="section-title" id="where-title">Wo steht es?</h2>
+      ${lot.qty > 1 ? `<div class="sheet-qty"><span id="move-label">Wie viele umlagern?</span>
+        <span class="stepper" role="group" aria-labelledby="move-label"><button class="btn btn-quiet" type="button" data-mq="-1" aria-label="Eine weniger">−</button><output id="move-n">${lot.qty}</output><button class="btn btn-quiet" type="button" data-mq="1" aria-label="Eine mehr">+</button></span>
+        <span class="lot-meta">von ${lot.qty}</span></div>` : ''}
+      ${locationChoices('move-location', lot.location)}
+      <p class="field-hint">Ort antippen, dann ist es sofort umgelagert.</p>
+    </section>
+    <section class="lot-section" aria-labelledby="open-title">
+      <h2 class="section-title" id="open-title">Geöffnet</h2>
+      ${lot.openedAt
+        ? `<p>Geöffnet am <strong>${fmtDate(lot.openedAt)}</strong> (${openedText(lot.openedAt)}).</p>`
+        : `<p class="lot-meta">${lot.qty > 1 ? 'Gilt für eine der Packungen; die anderen bleiben zu.' : 'Noch zu.'}</p>`}
+      <div class="actions open-row">
+        ${lot.openedAt ? '' : '<button class="btn btn-primary" type="button" data-open="today">Heute geöffnet</button>'}
+        <label class="field open-date"><span>${lot.openedAt ? 'Datum ändern' : 'Anderes Datum'}</span><input type="date" id="open-date" value="${lot.openedAt || ''}" max="${todayISO()}"></label>
+        ${lot.openedAt ? '<button class="btn btn-quiet" type="button" data-open="none">Doch nicht geöffnet</button>' : ''}
+      </div>
+    </section>
+    <form class="form" id="lot" novalidate>
+      <h2 class="section-title">Haltbarkeit und Menge</h2>
       <label class="field"><span>Mindesthaltbar bis</span><input type="date" name="bestBefore" value="${lot.bestBefore || ''}"></label>
       <label class="field" style="max-width: 10rem"><span>Menge</span><input type="number" name="qty" min="1" max="9999" inputmode="numeric" value="${lot.qty}"></label>
-      <div class="field"><span>Ort</span>${locationChoices('location', lot.location)}</div>
       <div class="actions"><button class="btn btn-primary" type="submit">Speichern</button></div>
     </form>
     <div class="lot-out">
@@ -574,8 +594,35 @@ async function viewPantryLot(id) {
         <button class="btn" type="submit">Übernehmen</button></div>
     </form>
     ${others.length ? `<h2 class="section-title">Weitere Packungen davon</h2><ul class="lot-list">${others.map(o => `<li class="lot ${status(o.bestBefore).cls}"><a class="lot-main" href="#/vorrat/posten/${o.id}">
-      <span class="lot-info"><span class="lot-name">${o.qty}× ${o.location ? esc(o.location) : 'Ort offen'}</span><span class="badge ${status(o.bestBefore).cls}">${status(o.bestBefore).text}</span></span></a></li>`).join('')}</ul>` : ''}
+      <span class="lot-info"><span class="lot-name">${o.qty}× ${o.location ? esc(o.location) : 'Ort offen'}</span><span class="badges"><span class="badge ${status(o.bestBefore).cls}">${status(o.bestBefore).text}</span>${o.openedAt ? `<span class="badge opened">${openedText(o.openedAt)}</span>` : ''}</span></span></a></li>`).join('')}</ul>` : ''}
     <p class="field-hint" style="margin-top: var(--space-lg)">${/^\d+$/.test(p.ean) ? `Strichcode ${esc(p.ean)}` : 'Ohne Strichcode'}</p>`;
+  // Umlagern: Ort antippen = sofort (bei mehreren Packungen die gewählte Anzahl)
+  let moveN = lot.qty;
+  app.querySelectorAll('[data-mq]').forEach(b => b.addEventListener('click', () => {
+    moveN = Math.max(1, Math.min(lot.qty, moveN + +b.dataset.mq)); app.querySelector('#move-n').textContent = moveN;
+  }));
+  app.querySelectorAll('input[name="move-location"]').forEach(r => r.addEventListener('change', async () => {
+    if (r.value === lot.location && moveN === lot.qty) return;
+    const from = lot.location;
+    try {
+      const res = await api('/pantry/move', { method: 'POST', json: { id, qty: moveN, location: r.value } });
+      toast(`${moveN > 1 ? moveN + '× ' : ''}${p.name} in ${r.value}`, false, from ? async () => {
+        await api('/pantry/move', { method: 'POST', json: { id: res.id, qty: moveN, location: from } }); route();
+      } : null);
+      if (res.id !== id) location.hash = '#/vorrat/posten/' + res.id; else viewPantryLot(id);
+    } catch (err) { toast(err.message, true); }
+  }));
+  // Geöffnet
+  const setOpened = async date => {
+    try {
+      const res = await api('/pantry/open', { method: 'POST', json: { id, date } });
+      toast(date ? `${p.name} als geöffnet markiert` : 'Wieder als ungeöffnet markiert');
+      if (res.id !== id) location.hash = '#/vorrat/posten/' + res.id; else viewPantryLot(id);
+    } catch (err) { toast(err.message, true); }
+  };
+  app.querySelector('[data-open="today"]')?.addEventListener('click', () => setOpened(todayISO()));
+  app.querySelector('[data-open="none"]')?.addEventListener('click', () => setOpened(null));
+  app.querySelector('#open-date').addEventListener('change', e => { if (e.target.value) setOpened(e.target.value); });
   const form = app.querySelector('#lot');
   form.addEventListener('submit', async e => {
     e.preventDefault();
