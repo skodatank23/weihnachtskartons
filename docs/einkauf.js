@@ -26,49 +26,49 @@ const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').repla
 
 // Schnellwahl im Detailfeld: erst artikelgenau, sonst nach Kategorie. Mengen stehen vorne.
 const SHOP_DETAIL_CAT = {
-  'Obst & Gemüse': ['1', '2', '3', '500 g', '1 kg', '2 kg', 'Bio', 'lose', 'reif', 'regional'],
-  'Brot & Gebäck': ['1', '2', '4', '6', 'geschnitten', 'Vollkorn', 'Körner', 'Dinkel', 'Roggen', 'Bio', 'glutenfrei'],
-  'Milch & Käse': ['1', '2', '4', 'Bio', 'laktosefrei', 'fettarm', 'vegan', 'groß', 'klein'],
+  'Obst & Gemüse': ['500 g', '1 kg', '2 kg', 'Bio', 'lose', 'reif', 'regional'],
+  'Brot & Gebäck': ['geschnitten', 'Vollkorn', 'Körner', 'Dinkel', 'Roggen', 'Bio', 'glutenfrei'],
+  'Milch & Käse': ['Bio', 'laktosefrei', 'fettarm', 'vegan', 'groß', 'klein'],
   'Fleisch & Fisch': ['250 g', '500 g', '1 kg', 'Familienpackung', 'Bio', 'frisch', 'TK', 'vom Metzger'],
-  'Nudeln, Reis & Konserven': ['1', '2', '3', '500 g', '1 kg', 'Vollkorn', 'Bio', 'glutenfrei', 'Dose', 'Glas'],
-  'Backen & Gewürze': ['1', '2', 'klein', 'groß', 'Nachfüllpack', 'Bio'],
-  'Frühstück': ['1', '2', 'Bio', 'zuckerfrei', 'groß', 'Familienpackung'],
-  'Süßes & Knabbern': ['1', '2', '3', 'Familienpackung', 'Zartbitter', 'Vollmilch', 'zuckerfrei', 'vegan'],
-  'Getränke': ['1', '2', '6er-Pack', 'Kasten', '0,5 l', '1 l', '1,5 l', 'Glas', 'PET', 'zuckerfrei', 'light'],
-  'Tiefkühl': ['1', '2', '3', 'Familienpackung', 'Bio', 'vegetarisch'],
-  'Haushalt': ['1', '2', 'Vorratspack', 'Nachfüllpack', 'groß', 'sensitiv'],
-  'Drogerie': ['1', '2', 'Nachfüllpack', 'Reisegröße', 'sensitiv', 'für Kinder'],
-  'Baby': ['1', '2', 'Größe 3', 'Größe 4', 'Größe 5', 'ab 6 Monaten', 'Bio'],
-  'Tier': ['1', '2', '6er-Pack', 'Katze', 'Hund', 'Nassfutter', 'Trockenfutter', 'Senior', 'Junior'],
-  'Sonstiges': ['1', '2', '3', '4', '6', 'groß', 'klein'],
+  'Nudeln, Reis & Konserven': ['500 g', '1 kg', 'Vollkorn', 'Bio', 'glutenfrei', 'Dose', 'Glas'],
+  'Backen & Gewürze': ['klein', 'groß', 'Nachfüllpack', 'Bio'],
+  'Frühstück': ['Bio', 'zuckerfrei', 'groß', 'Familienpackung'],
+  'Süßes & Knabbern': ['Familienpackung', 'Zartbitter', 'Vollmilch', 'zuckerfrei', 'vegan'],
+  'Getränke': ['6er-Pack', 'Kasten', '0,5 l', '1 l', '1,5 l', 'Glas', 'PET', 'zuckerfrei', 'light'],
+  'Tiefkühl': ['Familienpackung', 'Bio', 'vegetarisch'],
+  'Haushalt': ['Vorratspack', 'Nachfüllpack', 'groß', 'sensitiv'],
+  'Drogerie': ['Nachfüllpack', 'Reisegröße', 'sensitiv', 'für Kinder'],
+  'Baby': ['Größe 3', 'Größe 4', 'Größe 5', 'ab 6 Monaten', 'Bio'],
+  'Tier': ['6er-Pack', 'Katze', 'Hund', 'Nassfutter', 'Trockenfutter', 'Senior', 'Junior'],
+  'Sonstiges': ['groß', 'klein'],
 };
 const SHOP_DETAIL_ITEM = {
-  'Brot': ['1', '2', '500 g', '1 kg', 'geschnitten', 'Weizen', 'Mischbrot', 'Vollkorn', 'Mehrkorn', 'Roggen', 'Dinkel', 'Körner', 'Bio', 'glutenfrei'],
-  'Brötchen': ['4', '6', '8', '10', 'Weizen', 'Körner', 'Dinkel', 'Laugen', 'Vollkorn', 'zum Aufbacken'],
+  'Brot': ['500 g', '1 kg', 'geschnitten', 'Weizen', 'Mischbrot', 'Vollkorn', 'Mehrkorn', 'Roggen', 'Dinkel', 'Körner', 'Bio', 'glutenfrei'],
+  'Brötchen': ['Weizen', 'Körner', 'Dinkel', 'Laugen', 'Vollkorn', 'zum Aufbacken'],
   'Milch': ['1 l', '2 l', '6 l', '3,5 %', '1,5 %', 'frisch', 'H-Milch', 'laktosefrei', 'Bio'],
-  'Eier': ['6', '10', '12', '30', 'Freiland', 'Bodenhaltung', 'Bio', 'Größe M', 'Größe L'],
+  'Eier': ['6er', '10er', '12er', '30er', 'Freiland', 'Bodenhaltung', 'Bio', 'Größe M', 'Größe L'],
   'Käse': ['am Stück', 'Scheiben', 'gerieben', 'mild', 'würzig', 'Gouda', 'Emmentaler', 'Bergkäse'],
-  'Butter': ['1', '2', 'gesalzen', 'Süßrahm', 'Streichzart', 'Bio'],
-  'Joghurt': ['1', '4', '500 g', '1 kg', 'Natur', 'Frucht', 'griechisch', 'laktosefrei', 'Bio'],
-  'Sahne': ['1', '2', 'Schlagsahne', 'Kochsahne', 'laktosefrei'],
+  'Butter': ['gesalzen', 'Süßrahm', 'Streichzart', 'Bio'],
+  'Joghurt': ['500 g', '1 kg', 'Natur', 'Frucht', 'griechisch', 'laktosefrei', 'Bio'],
+  'Sahne': ['Schlagsahne', 'Kochsahne', 'laktosefrei'],
   'Hackfleisch': ['250 g', '500 g', '1 kg', 'gemischt', 'Rind', 'Schwein', 'Geflügel', 'Bio'],
   'Hähnchenbrust': ['250 g', '500 g', '1 kg', 'Filet', 'Bio', 'frisch', 'TK'],
   'Wasser': ['1 Kasten', '2 Kästen', '6er-Pack', 'still', 'medium', 'spritzig', 'Glas', 'PET'],
   'Sprudel': ['1 Kasten', '2 Kästen', '6er-Pack', 'medium', 'spritzig', 'Glas', 'PET'],
   'Bier': ['6er-Pack', 'Kasten', 'Pils', 'Helles', 'Weizen', 'alkoholfrei', 'Radler'],
   'Cola': ['1 l', '1,5 l', '6er-Pack', 'Kasten', 'zero', 'light', 'Dose'],
-  'Energydrink': ['1', '4', '6', '12', 'zuckerfrei', 'Dose'],
+  'Energydrink': ['zuckerfrei', 'Dose'],
   'Kaffee': ['gemahlen', 'Bohnen', 'entkoffeiniert', 'Espresso', '250 g', '500 g', '1 kg'],
   'Toilettenpapier': ['8 Rollen', '16 Rollen', '24 Rollen', '3-lagig', '4-lagig', 'Recycling'],
   'Küchenrolle': ['2 Rollen', '4 Rollen', '8 Rollen'],
   'Waschmittel': ['Pulver', 'flüssig', 'Color', 'Vollwaschmittel', 'Feinwaschmittel', 'Pods', 'sensitiv'],
   'Spülmaschinentabs': ['30 Stück', '60 Stück', '100 Stück', 'All-in-One', 'Öko'],
   'Kartoffeln': ['1 kg', '2,5 kg', '5 kg', 'festkochend', 'mehligkochend', 'Drillinge', 'Bio'],
-  'Äpfel': ['1 kg', '2 kg', '4', '6', 'süß', 'säuerlich', 'Bio', 'regional'],
-  'Bananen': ['3', '5', '1 Staude', 'reif', 'noch grün', 'Bio'],
+  'Äpfel': ['1 kg', '2 kg', 'süß', 'säuerlich', 'Bio', 'regional'],
+  'Bananen': ['1 Staude', 'reif', 'noch grün', 'Bio'],
   'Tomaten': ['500 g', '1 kg', 'Rispe', 'Cherry', 'Fleischtomaten', 'Bio'],
   'Nudeln': ['500 g', '1 kg', 'Spaghetti', 'Penne', 'Fusilli', 'Vollkorn'],
-  'Pizza': ['1', '2', '4', 'Margherita', 'Salami', 'Thunfisch', 'Spinat', 'vegetarisch'],
+  'Pizza': ['Margherita', 'Salami', 'Thunfisch', 'Spinat', 'vegetarisch'],
   'Windeln': ['Größe 2', 'Größe 3', 'Größe 4', 'Größe 5', 'Größe 6', 'Vorratspack', 'Pants'],
 };
 const SHOP_FLAGS = [['dringend', 'Dringend'], ['angebot', 'Im Angebot'], ['ohne-eile', 'Ohne Eile']];
@@ -107,8 +107,8 @@ async function viewShop() {
   }
 
   const tile = (x, kind) => `<li><button class="tile ${kind}${imgFor(x) ? ' has-img' : ''}" type="button" data-${kind === 'need' ? 'done' : 'add'}="${esc(kind === 'need' ? x.id : x.name)}"${x.cat ? ` data-cat="${esc(x.cat)}"` : ''}${x.ean ? ` data-ean="${esc(x.ean)}"` : ''}
-      aria-label="${esc(x.name)}${x.flag === 'dringend' ? ', dringend' : ''}${x.spec ? ', ' + esc(x.spec) : ''}${kind === 'need' ? ': gekauft' : ': auf die Liste'}">
-      ${(img => img ? `<span class="tile-img">${img}</span>` : '')(imgFor(x))}${x.flag ? `<span class="tile-flag flag-${esc(x.flag)}">${esc((SHOP_FLAGS.find(f => f[0] === x.flag) || [])[1] || '')}</span>` : ''}<span class="tile-name">${esc(x.name)}</span>${x.spec ? `<span class="tile-spec">${esc(x.spec)}</span>` : ''}</button>
+      aria-label="${kind === 'need' ? `${x.qty || 1} Stück ` : ''}${esc(x.name)}${x.flag === 'dringend' ? ', dringend' : ''}${x.spec ? ', ' + esc(x.spec) : ''}${kind === 'need' ? ': gekauft' : ': auf die Liste'}">
+      ${(img => img ? `<span class="tile-img">${img}</span>` : '')(imgFor(x))}${kind === 'need' ? `<span class="tile-qty" aria-hidden="true">${x.qty || 1}×</span>` : ''}${x.flag ? `<span class="tile-flag flag-${esc(x.flag)}">${esc((SHOP_FLAGS.find(f => f[0] === x.flag) || [])[1] || '')}</span>` : ''}<span class="tile-name">${esc(x.name)}</span>${x.spec ? `<span class="tile-spec">${esc(x.spec)}</span>` : ''}</button>
       ${kind === 'need' ? `<button class="tile-edit" type="button" data-edit="${esc(x.id)}" aria-label="${esc(x.name)} bearbeiten"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>` : ''}</li>`;
 
   function render() {
@@ -151,13 +151,13 @@ async function viewShop() {
 
 
   // ---------- Detailfeld („Details zu …“) ----------
-  let sheetName = null, sheetFlag = '', sheetChosen = new Set(), lastFocus = null;
+  let sheetName = null, sheetFlag = '', sheetChosen = new Set(), sheetQty = 1, lastFocus = null;
   const pendingDetails = {};      // Details zu Artikeln, die der Server noch nicht bestätigt hat
   function openSheet(name) {
     const x = state.items.find(i => i.name === name); if (!x) return;
     const chips = detailChips(x.name, x.cat);
     const parts = (x.spec || '').split(',').map(t => t.trim()).filter(Boolean);
-    sheetName = x.name; editing = x.id; sheetFlag = x.flag || '';
+    sheetName = x.name; editing = x.id; sheetFlag = x.flag || ''; sheetQty = x.qty || 1;
     sheetChosen = new Set(parts.filter(t => chips.includes(t)));
     const note = parts.filter(t => !chips.includes(t)).join(', ');
     const img = imgFor(x);
@@ -166,7 +166,12 @@ async function viewShop() {
       <div class="sheet-head">${img ? `<span class="sheet-img">${img}</span>` : ''}
         <h2 id="sheet-title">Details zu ${esc(x.name)}</h2>
         <button class="btn btn-quiet sheet-close" type="button" data-sheet="close" aria-label="Schließen">Fertig</button></div>
-      <div class="chips sheet-chips" role="group" aria-label="Menge und Sorte">${chips.map(c => `<button class="chip" type="button" data-chip="${esc(c)}" aria-pressed="${sheetChosen.has(c)}">${esc(c)}</button>`).join('')}</div>
+      <div class="sheet-qty"><span id="qty-label">Stückzahl</span>
+        <span class="stepper big" role="group" aria-labelledby="qty-label">
+          <button class="btn btn-quiet" type="button" data-qty="-1" aria-label="Eins weniger">−</button>
+          <output id="sheet-qty" aria-live="polite">${sheetQty}</output>
+          <button class="btn btn-quiet" type="button" data-qty="1" aria-label="Eins mehr">+</button></span></div>
+      <div class="chips sheet-chips" role="group" aria-label="Größe und Sorte">${chips.map(c => `<button class="chip" type="button" data-chip="${esc(c)}" aria-pressed="${sheetChosen.has(c)}">${esc(c)}</button>`).join('')}</div>
       <div class="chips sheet-flags" role="group" aria-label="Wichtigkeit">${SHOP_FLAGS.map(([k, l]) => `<button class="chip flag-chip flag-${k}" type="button" data-flag="${k}" aria-pressed="${sheetFlag === k}">${l}</button>`).join('')}</div>
       <label class="field"><span>Eigene Notiz</span><input id="sheet-note" maxlength="80" value="${esc(note)}" placeholder="z. B. die vom Bäcker am Markt"></label>
       <div class="actions">
@@ -187,12 +192,12 @@ async function viewShop() {
       const chips = detailChips(x.name, x.cat);
       const note = sheetEl.querySelector('#sheet-note')?.value.trim() || '';
       const spec = [...chips.filter(c => sheetChosen.has(c)), ...(note ? [note] : [])].join(', ').slice(0, 80);
-      if (spec !== (x.spec || '') || sheetFlag !== (x.flag || '')) {
-        state.items = state.items.map(i => i === x ? { ...i, spec, flag: sheetFlag } : i);
+      if (spec !== (x.spec || '') || sheetFlag !== (x.flag || '') || sheetQty !== (x.qty || 1)) {
+        state.items = state.items.map(i => i === x ? { ...i, spec, flag: sheetFlag, qty: sheetQty } : i);
         // Die Kennung kommt erst vom Server, wenn der Artikel gerade erst hinzugefügt wurde
         const id = state.items.find(i => i.name === x.name)?.id;
-        if (id && !id.startsWith('neu-')) send(() => api(`/shop/${id}`, { method: 'PUT', json: { spec, flag: sheetFlag } }));
-        else pendingDetails[x.name] = { spec, flag: sheetFlag };
+        if (id && !id.startsWith('neu-')) send(() => api(`/shop/${id}`, { method: 'PUT', json: { spec, flag: sheetFlag, qty: sheetQty } }));
+        else pendingDetails[x.name] = { spec, flag: sheetFlag, qty: sheetQty };
       }
     }
     sheetName = null; editing = null;
@@ -203,6 +208,8 @@ async function viewShop() {
   }
   sheetEl.addEventListener('click', e => {
     const chip = e.target.closest('[data-chip]'), flag = e.target.closest('[data-flag]'), act = e.target.closest('[data-sheet]');
+    const q = e.target.closest('[data-qty]');
+    if (q) { sheetQty = Math.max(1, Math.min(99, sheetQty + +q.dataset.qty)); sheetEl.querySelector('#sheet-qty').textContent = sheetQty; return; }
     if (chip) { const v = chip.dataset.chip; sheetChosen.has(v) ? sheetChosen.delete(v) : sheetChosen.add(v); chip.setAttribute('aria-pressed', sheetChosen.has(v)); }
     else if (flag) {
       sheetFlag = sheetFlag === flag.dataset.flag ? '' : flag.dataset.flag;

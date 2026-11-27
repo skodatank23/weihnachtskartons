@@ -611,6 +611,7 @@ if (($parts[0] ?? '') === 'shop') {
       $b = body();
       if (isset($b['spec'])) $d['shopping'][$i]['spec'] = str($b['spec'], 80);
       if (!empty($b['name'])) $d['shopping'][$i]['name'] = str($b['name'], 80);
+      if (array_key_exists('qty', $b)) $d['shopping'][$i]['qty'] = max(1, min(99, (int)$b['qty']));
       if (array_key_exists('flag', $b)) $d['shopping'][$i]['flag'] = in_array($b['flag'], ['dringend', 'angebot', 'ohne-eile'], true) ? $b['flag'] : '';
     }
     elseif ($p2 === '' && $m === 'DELETE') array_splice($d['shopping'], $i, 1);
