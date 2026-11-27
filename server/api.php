@@ -446,7 +446,9 @@ function cookIdeas(array $b): void {
   $names = []; foreach ($d['pantry_products'] as $p) $names[$p['ean']] = trim(($p['name'] ?? '') . (!empty($p['quantity']) ? ' (' . $p['quantity'] . ')' : ''));
   $today = new DateTimeImmutable('today', new DateTimeZone('Europe/Berlin'));
   $lines = [];
+  $only = isset($b['eans']) && is_array($b['eans']) && $b['eans'] ? array_flip(array_map('strval', $b['eans'])) : null;   // nur ausgewählte Artikel
   foreach ($d['pantry_items'] as $lot) {
+    if ($only !== null && !isset($only[$lot['ean']])) continue;
     $n = $names[$lot['ean']] ?? ''; if ($n === '') continue;
     $mhd = '';
     if (!empty($lot['bestBefore'])) {

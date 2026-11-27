@@ -251,8 +251,35 @@ async function viewCook() {
       <label class="field"><span>Worauf habt ihr Lust? (optional)</span><input type="text" name="wunsch" maxlength="200" placeholder="z. B. etwas Warmes, Pasta, für die Brotdose"></label>
       <div class="actions"><button class="btn btn-primary" type="submit">Vorschläge holen</button></div>
     </form>
+    <section class="cook-stock" id="cook-stock">${skeletonList(2)}</section>
     <div id="cook-out" aria-live="polite"></div>`;
   const form = app.querySelector('#cook-form'), outEl = app.querySelector('#cook-out');
+  // Alles, was da ist: je Produkt zusammengefasst, bald Ablaufendes zuerst. Antippen = für die Vorschläge ab-/anwählen.
+  const stockEl = app.querySelector('#cook-stock');
+  const { products, items } = await api('/pantry');
+  const byEan = Object.fromEntries(products.map(p => [p.ean, p]));
+  const stock = Object.values(items.reduce((acc, it) => {
+    const p = byEan[it.ean]; if (!p) return acc;
+    const a = acc[it.ean] ??= { ean: it.ean, p, qty: 0, mhd: null };
+    a.qty += it.qty; if (it.bestBefore && (!a.mhd || it.bestBefore < a.mhd)) a.mhd = it.bestBefore;
+    return acc;
+  }, {})).sort((a, b) => (a.mhd || '9999') .localeCompare(b.mhd || '9999') || a.p.name.localeCompare(b.p.name, 'de'));
+  const off = new Set();
+  const renderStock = () => {
+    if (!stock.length) { stockEl.innerHTML = `<div class="state"><h2>Der Vorrat ist leer</h2><p>Erst einlagern, dann kommen hier die Vorschläge.</p></div>`; form.querySelector('[type=submit]').disabled = true; return; }
+    const n = stock.length - off.size;
+    stockEl.innerHTML = `<h2 class="section-title">Das habt ihr da <span class="lot-meta">${n} von ${stock.length} ausgewählt. Antippen zum Abwählen.</span></h2>
+      <ul class="stock-grid">${stock.map(s => { const st = status(s.mhd); return `<li><button class="stock-item${off.has(s.ean) ? ' off' : ''}" type="button" data-ean="${esc(s.ean)}" aria-pressed="${!off.has(s.ean)}">
+        <span class="lot-img">${productImg(s.p)}</span>
+        <span class="stock-info"><span class="lot-name">${s.qty > 1 ? s.qty + '× ' : ''}${esc(s.p.name)}</span>${s.mhd ? `<span class="badge ${st.cls}">${st.text}</span>` : ''}</span>
+      </button></li>`; }).join('')}</ul>`;
+    form.querySelector('[type=submit]').disabled = n === 0;
+  };
+  renderStock();
+  stockEl.addEventListener('click', e => {
+    const b = e.target.closest('[data-ean]'); if (!b) return;
+    off.has(b.dataset.ean) ? off.delete(b.dataset.ean) : off.add(b.dataset.ean); renderStock();
+  });
   let dishes = [];
   // Gekocht: verwendete Packungen bestätigen und ausbuchen. Fehlendes: auf die gemeinsame Einkaufsliste.
   outEl.addEventListener('click', async e => {
@@ -294,7 +321,8 @@ async function viewCook() {
     const btn = form.querySelector('button'); btn.disabled = true; btn.textContent = 'Claude überlegt …';
     outEl.innerHTML = skeletonList(3);
     try {
-      const r = await api('/pantry/kochen', { method: 'POST', json: { ...prefs, wunsch: f.get('wunsch') || '' } });
+      const eans = off.size ? stock.filter(s => !off.has(s.ean)).map(s => s.ean) : undefined;
+      const r = await api('/pantry/kochen', { method: 'POST', json: { ...prefs, wunsch: f.get('wunsch') || '', eans } });
       dishes = r.gerichte;
       outEl.innerHTML = `<ul class="cook-list">${r.gerichte.map((g, gi) => `<li class="cook">
           <h2>${esc(g.titel)}</h2>

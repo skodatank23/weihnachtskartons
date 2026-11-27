@@ -269,6 +269,17 @@ body { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
 .stepper.big output { min-width: 3ch; font-size: var(--text-xl); }
 
 .tile-date { font-size: var(--text-xs); opacity: 0.75; font-variant-numeric: tabular-nums; }
+/* Was kann ich kochen: Vorrat zum An-/Abwählen */
+.cook-stock { margin-bottom: var(--space-lg); }
+.cook-stock .section-title { display: grid; gap: var(--space-3xs); }
+.stock-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr)); gap: var(--space-xs); }
+.stock-item { width: 100%; display: grid; grid-template-columns: 3rem minmax(0, 1fr); gap: var(--space-sm); align-items: center; padding: var(--space-xs);
+  text-align: left; font: inherit; color: var(--color-ink); background: var(--color-paper); border: var(--rule-ink) solid var(--color-accent); cursor: pointer; }
+.stock-item .lot-img { width: 3rem; }
+.stock-item.off { border-color: var(--color-rule); opacity: 0.5; }
+.stock-item.off .lot-name { text-decoration: line-through; }
+.stock-item:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.stock-info { display: grid; gap: var(--space-3xs); justify-items: start; min-width: 0; }
 /* Scan: gerade eingelagert */
 .stored { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr) auto; align-items: center; gap: var(--space-sm); margin-top: var(--space-md);
   padding: var(--space-sm); background: var(--color-ok-wash); border-top: var(--rule-ink) solid var(--color-rule-ink); }
