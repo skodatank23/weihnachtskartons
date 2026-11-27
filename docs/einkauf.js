@@ -119,13 +119,13 @@ async function viewShop() {
   }
 
   const tile = (x, kind) => `<li><button class="tile ${kind}${imgFor(x) ? ' has-img' : ''}" type="button" data-${kind === 'need' ? 'done' : 'add'}="${esc(kind === 'need' ? x.id : x.name)}"${x.cat ? ` data-cat="${esc(x.cat)}"` : ''}${x.ean ? ` data-ean="${esc(x.ean)}"` : ''}
-      aria-label="${kind === 'need' ? `${x.qty || 1} Stück ` : ''}${esc(x.name)}${x.flag === 'dringend' ? ', dringend' : ''}${x.spec ? ', ' + esc(x.spec) : ''}${kind === 'need' ? ': gekauft' : ': auf die Liste'}">
-      ${(img => img ? `<span class="tile-img">${img}</span>` : '')(imgFor(x))}${kind === 'need' ? `<span class="tile-qty" aria-hidden="true">${x.qty || 1}×</span>` : ''}${x.flag ? `<span class="tile-flag flag-${esc(x.flag)}">${esc((SHOP_FLAGS.find(f => f[0] === x.flag) || [])[1] || '')}</span>` : ''}<span class="tile-name">${esc(x.name)}</span>${x.spec ? `<span class="tile-spec">${esc(x.spec)}</span>` : ''}${kind === 'need' && x.at ? `<span class="tile-date">${shortDate(x.at)}</span>` : ''}</button>
-      ${kind === 'need' ? `<button class="tile-edit" type="button" data-edit="${esc(x.id)}" aria-label="${esc(x.name)} bearbeiten"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>` : ''}</li>`;
+      aria-label="${kind === 'need' ? `${x.qty || 1} Stück ` : ''}${esc(x.name)}${x.flag === 'dringend' ? ', dringend' : ''}${x.spec ? ', ' + esc(x.spec) : ''}${kind === 'need' ? ': antippen = gekauft, lange drücken = Details' : ': auf die Liste'}">
+      ${(img => img ? `<span class="tile-img">${img}</span>` : '')(imgFor(x))}${x.flag ? `<span class="tile-flag flag-${esc(x.flag)}">${esc((SHOP_FLAGS.find(f => f[0] === x.flag) || [])[1] || '')}</span>` : ''}<span class="tile-row"><span class="tile-name">${esc(x.name)}</span>${kind === 'need' ? `<span class="tile-qty" aria-hidden="true">${x.qty || 1}×</span>` : ''}</span>${x.spec ? `<span class="tile-spec">${esc(x.spec)}</span>` : ''}${kind === 'need' && x.at ? `<span class="tile-date">${shortDate(x.at)}</span>` : ''}</button>
+</li>`;
 
   function render() {
     const n = state.items.length;
-    app.querySelector('#shop-count').textContent = n ? `${n} ${n === 1 ? 'Artikel' : 'Artikel'} · Antippen, wenn es im Wagen liegt` : '';
+    app.querySelector('#shop-count').textContent = n ? `${n} Artikel · Antippen, wenn es im Wagen liegt · lange drücken für Details` : '';
     if (!n) listEl.innerHTML = `<div class="state"><h2>Alles da</h2><p>Oben eintippen, was fehlt, oder unten bei „Zuletzt gekauft“ antippen. Was unter den Mindestbestand fällt, kommt von selbst auf die Liste.</p></div>`;
     else {
       // Alle Artikel nebeneinander, ohne Überschriften, nach dem Alphabet (Ä wie A, Groß/Klein egal)
@@ -255,8 +255,24 @@ async function viewShop() {
     try { const r = await api('/shop'); if (!pending && !editing) { state = r; render(); } } catch { /* nächster Versuch */ }
   }
 
+  // Langes Drücken (bzw. Rechtsklick / Kontextmenü-Taste) auf einen Artikel der Liste öffnet die Details, kurzes Tippen = gekauft
+  let pressTimer = null, longPressed = false;
+  const openDetails = el => { const x = state.items.find(i => i.id === el.dataset.done); if (x) openSheet(x.name); };
+  listEl.addEventListener('pointerdown', e => {
+    const t = e.target.closest('[data-done]'); if (!t || e.button > 0) return;
+    longPressed = false; clearTimeout(pressTimer);
+    pressTimer = setTimeout(() => { longPressed = true; if (navigator.vibrate) navigator.vibrate(15); openDetails(t); }, 480);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => listEl.addEventListener(ev, () => clearTimeout(pressTimer)));
+  listEl.addEventListener('pointermove', e => { if (Math.abs(e.movementX) + Math.abs(e.movementY) > 6) clearTimeout(pressTimer); });   // Scrollen ist kein langes Drücken
+  listEl.addEventListener('contextmenu', e => {
+    const t = e.target.closest('[data-done]'); if (!t) return;
+    e.preventDefault(); clearTimeout(pressTimer);
+    if (!longPressed) { longPressed = true; openDetails(t); }
+  });
   root.addEventListener('click', async e => {
-    const done = e.target.closest('[data-done]'), add = e.target.closest('[data-add]'), ed = e.target.closest('[data-edit]'), rm = e.target.closest('[data-remove]');
+    if (longPressed && e.target.closest('[data-done]')) { longPressed = false; e.preventDefault(); return; }   // nach langem Drücken nicht auch noch abhaken
+    const done = e.target.closest('[data-done]'), add = e.target.closest('[data-add]'), rm = e.target.closest('[data-remove]');
     if (done) {
       const x = state.items.find(i => i.id === done.dataset.done); if (!x) return;
       state.items = state.items.filter(i => i !== x); state.recent = [{ name: x.name, cat: x.cat, ean: x.ean }, ...state.recent]; render();
@@ -278,7 +294,7 @@ async function viewShop() {
         const id = state.items.find(i => i.name === name)?.id;
         if (id) { state.items = state.items.map(i => i.id === id ? { ...i, ...d } : i); render(); send(() => api(`/shop/${id}`, { method: 'PUT', json: d })); }
       });
-    } else if (ed) { const x = state.items.find(i => i.id === ed.dataset.edit); if (x) openSheet(x.name); }
+    }
   });
   // Eigenes Foto für einen Artikel: gilt danach für die ganze Familie, der Server stellt es im Hintergrund frei
   sheetEl.addEventListener('change', async e => {
