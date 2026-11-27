@@ -107,6 +107,7 @@ const Store = (() => {
   async function api(path, opts = {}) {
     const m = opts.method || 'GET';
     if (opts.blob && /^\/items\/[^/]+\/photos$/.test(path)) return call(path, { method: 'POST', form: await photoForm(opts.blob, opts.thumb) });
+    if (opts.blob && path === '/shop/bild') return call(path, { method: 'POST', form: await photoForm(opts.blob, null, opts.json || {}) });
     if (opts.blob && path === '/pantry/products') return call(path, { method: 'POST', form: await photoForm(opts.blob, null, opts.json || {}) });
     return call(path, { method: m, json: m === 'GET' || m === 'DELETE' ? undefined : (opts.json || {}) });
   }

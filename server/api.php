@@ -513,12 +513,32 @@ function shopDone(array &$d, int $i): void {          // gekauft: von der Liste,
   array_unshift($recent, ['name' => $x['name'], 'cat' => $x['cat'], 'ean' => $x['ean']]);
   $d['shopping_recent'] = array_slice($recent, 0, 40);
 }
-function shopState(array $d): array { return ['items' => $d['shopping'] ?? [], 'recent' => $d['shopping_recent'] ?? []]; }
+function shopState(array $d): array { return ['items' => $d['shopping'] ?? [], 'recent' => $d['shopping_recent'] ?? [], 'images' => (object)($d['shop_images'] ?? [])]; }
+// Bild-Schlüssel eines Artikels: kleingeschrieben, ohne Akzente ("Äpfel" -> "apfel")
+function shopKey(string $name): string {
+  $k = mb_strtolower(trim($name));
+  $k = strtr($k, ['ä' => 'a', 'ö' => 'o', 'ü' => 'u', 'ß' => 'ss', 'é' => 'e', 'è' => 'e', 'ê' => 'e', 'à' => 'a', 'â' => 'a', 'î' => 'i', 'ô' => 'o', 'û' => 'u', 'ç' => 'c']);
+  return trim(preg_replace('/[^a-z0-9]+/', '-', $k), '-');
+}
 if (($parts[0] ?? '') === 'shop') {
   $p1 = $parts[1] ?? ''; $p2 = $parts[2] ?? '';
   if ($p1 === '' && $m === 'GET') {
     $d = dbRead();
-    out(shopState($d) + ['products' => array_map(fn($p) => ['name' => $p['name'], 'ean' => $p['ean']], $d['pantry_products'])]);
+    out(shopState($d) + ['products' => array_map(fn($p) => ['name' => $p['name'], 'ean' => $p['ean'], 'photo' => $p['photo'] ?? '', 'imageUrl' => $p['imageUrl'] ?? ''], $d['pantry_products'])]);
+  }
+  // Eigenes Foto für einen Artikel (gilt danach für alle, die ihn auf die Liste setzen); wird im Hintergrund freigestellt
+  if ($p1 === 'bild' && $m === 'POST') {
+    $b = isset($_POST['json']) ? (json_decode($_POST['json'], true) ?: []) : [];
+    $key = shopKey(str($b['name'] ?? '', 80)); if ($key === '') fail('Bitte einen Artikel angeben.');
+    $name = 'shop/' . uuid();
+    saveUpload('full', $name . '.jpg'); saveUpload('thumb', $name . '_t.jpg');
+    $old = null;
+    $res = db(function (&$d, &$ch) use ($key, $name, &$old) {
+      $old = $d['shop_images'][$key] ?? null; $d['shop_images'][$key] = $name; $ch = true; return shopState($d);
+    });
+    if ($old) deletePhotos([$old]);
+    queueCutout($name);
+    out($res);
   }
   if ($p1 === '' && $m === 'POST') {
     $b = body();

@@ -25,6 +25,9 @@ function catOf(name) {
   let best = null; for (const x of SHOP_ITEMS) { const k = x.name.toLowerCase(); if (k.length >= 4 && n.includes(k) && (!best || k.length > best.name.length)) best = x; }
   return best?.cat || '';
 }
+// Bild-Schlüssel wie auf dem Server ("Äpfel" -> "apfel")
+const shopKey = n => String(n).trim().toLowerCase().replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/ß/g, 'ss')
+  .normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss');
 
 async function viewShop() {
@@ -40,11 +43,18 @@ async function viewShop() {
   const root = app.querySelector('#shop-root');
   const qEl = app.querySelector('#shop-q'), listEl = app.querySelector('#shop-list'),
     recentEl = app.querySelector('#shop-recent'), sugEl = app.querySelector('#shop-suggest');
-  let state = { items: [], recent: [], products: [] }, editing = null, pending = 0;
+  let state = { items: [], recent: [], products: [], images: {} }, editing = null, pending = 0;
+  // Bild zum Artikel: eigenes Foto der Familie, sonst Foto des gescannten Vorratsprodukts
+  function imgFor(x) {
+    const own = state.images[shopKey(x.name)];
+    if (own) return `<img ${photoAttr(own)} alt="">`;
+    const p = state.products.find(p => (x.ean && p.ean === x.ean) || p.name.toLowerCase() === x.name.toLowerCase());
+    return p ? productImg(p) : '';
+  }
 
-  const tile = (x, kind) => `<li><button class="tile ${kind}" type="button" data-${kind === 'need' ? 'done' : 'add'}="${esc(kind === 'need' ? x.id : x.name)}"${x.cat ? ` data-cat="${esc(x.cat)}"` : ''}${x.ean ? ` data-ean="${esc(x.ean)}"` : ''}
+  const tile = (x, kind) => `<li><button class="tile ${kind}${imgFor(x) ? ' has-img' : ''}" type="button" data-${kind === 'need' ? 'done' : 'add'}="${esc(kind === 'need' ? x.id : x.name)}"${x.cat ? ` data-cat="${esc(x.cat)}"` : ''}${x.ean ? ` data-ean="${esc(x.ean)}"` : ''}
       aria-label="${esc(x.name)}${x.spec ? ', ' + esc(x.spec) : ''}${kind === 'need' ? ': gekauft' : ': auf die Liste'}">
-      <span class="tile-name">${esc(x.name)}</span>${x.spec ? `<span class="tile-spec">${esc(x.spec)}</span>` : ''}</button>
+      ${(img => img ? `<span class="tile-img">${img}</span>` : '')(imgFor(x))}<span class="tile-name">${esc(x.name)}</span>${x.spec ? `<span class="tile-spec">${esc(x.spec)}</span>` : ''}</button>
       ${kind === 'need' ? `<button class="tile-edit" type="button" data-edit="${esc(x.id)}" aria-label="${esc(x.name)} bearbeiten"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>` : ''}</li>`;
 
   function render() {
@@ -57,7 +67,9 @@ async function viewShop() {
       listEl.innerHTML = SHOP_CATS.filter(c => groups[c]).map(c => `<section class="shop-group"><h2 class="shop-cat">${esc(c)}</h2>
         <ul class="tiles">${groups[c].map(x => editing === x.id ? `<li class="tile-editor"><form data-form="${esc(x.id)}">
             <label class="field"><span>${esc(x.name)}: Menge oder Hinweis</span><input name="spec" maxlength="80" value="${esc(x.spec)}" placeholder="z. B. 2 Liter, die laktosefreie"></label>
-            <div class="actions"><button class="btn btn-primary" type="submit">Speichern</button><button class="btn btn-quiet" type="button" data-remove="${esc(x.id)}">Von der Liste nehmen</button></div>
+            <div class="actions"><button class="btn btn-primary" type="submit">Speichern</button>
+              <label class="btn file-btn">${state.images[shopKey(x.name)] ? 'Neues Foto' : 'Foto machen'}<input type="file" accept="image/*" capture="environment" data-photo-for="${esc(x.name)}"></label>
+              <button class="btn btn-quiet" type="button" data-remove="${esc(x.id)}">Von der Liste nehmen</button></div>
             ${x.auto ? '<p class="field-hint">Automatisch hinzugefügt, weil der Vorrat unter den Mindestbestand gefallen ist.</p>' : x.by ? `<p class="field-hint">Hinzugefügt von ${esc(displayName(x.by))}</p>` : ''}
           </form></li>` : tile(x, 'need')).join('')}</ul></section>`).join('');
       const f = listEl.querySelector('[data-form] input'); if (f) f.focus();
@@ -120,6 +132,20 @@ async function viewShop() {
     const id = f.dataset.form, spec = f.elements.spec.value.trim(); editing = null;
     state.items = state.items.map(i => i.id === id ? { ...i, spec } : i); render();
     send(() => api(`/shop/${id}`, { method: 'PUT', json: { spec } }));
+  });
+  // Eigenes Foto für einen Artikel: gilt danach für die ganze Familie, der Server stellt es im Hintergrund frei
+  listEl.addEventListener('change', async e => {
+    const inp = e.target.closest('[data-photo-for]'); if (!inp || !inp.files[0]) return;
+    const name = inp.dataset.photoFor, file = inp.files[0]; inp.value = '';
+    try {
+      toast('Foto wird hochgeladen …');
+      const blob = await shrink(file, 1400);
+      editing = null;
+      await send(() => api('/shop/bild', { method: 'POST', blob, json: { name } }));
+      toast('Foto gespeichert. Es wird gleich freigestellt.');
+      const photo = state.images[shopKey(name)];
+      for (const wait of [20000, 60000]) setTimeout(() => { if (listEl.isConnected && photo) { Store.forgetPhoto(photo); render(); } }, wait);
+    } catch (err) { toast(err.message, true); }
   });
   listEl.addEventListener('keydown', e => { if (e.key === 'Escape' && editing) { editing = null; render(); } });
   qEl.addEventListener('input', suggest);

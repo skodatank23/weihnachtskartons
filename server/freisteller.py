@@ -14,7 +14,7 @@ MODEL = os.environ.get('FREISTELLER_MODELL', 'isnet-general-use')   # passt in d
 PAPER = (243, 238, 229)          # --color-paper der App
 SIZE, THUMB = 1400, 480
 MARGIN = 0.09
-NAME_RE = __import__('re').compile(r'^[a-f0-9-]{36}__[a-f0-9-]{36}$')
+NAME_RE = __import__('re').compile(r'^([a-f0-9-]{36}|shop)__[a-f0-9-]{36}$')   # Gegenstandsfotos und Einkaufsartikel
 
 def log(*a):
     print(time.strftime('%Y-%m-%d %H:%M:%S'), *a, flush=True)
