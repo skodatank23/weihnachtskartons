@@ -797,6 +797,25 @@ if (($parts[0] ?? '') === 'pantry') {
     $lots = array_values(array_filter($d['pantry_items'], fn($x) => $x['ean'] === $ean)); lotSort($lots);
     out($d['pantry_products'][$i] + ['items' => $lots]);
   }
+  // Packungsfoto von Open Food Facts auf den eigenen Server holen und freistellen lassen (läuft nach der Antwort)
+  function fetchProductPhoto(string $ean, string $url): void {
+    global $DATA;
+    if (!preg_match('#^https://images\.openfoodfacts\.org/#', $url)) return;
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_USERAGENT => 'Inventar-Familienapp/1.0',
+      CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXFILESIZE => 10 * 1024 * 1024]);
+    $bytes = curl_exec($ch); curl_close($ch);
+    if (!is_string($bytes) || strlen($bytes) < 1000 || substr($bytes, 0, 3) !== "\xFF\xD8\xFF") return;   // nur JPEG
+    $name = 'pantry/' . $ean . '/' . uuid();
+    $dest = photoPath($name . '.jpg'); @mkdir(dirname($dest), 0750, true);
+    file_put_contents($dest, $bytes); file_put_contents(photoPath($name . '_t.jpg'), $bytes);   // Vorschau entsteht beim Freistellen
+    $used = db(function (&$d, &$ch) use ($ean, $name) {
+      $i = findIdx($d['pantry_products'], 'ean', $ean);
+      if ($i < 0 || !empty($d['pantry_products'][$i]['photo'])) return false;        // inzwischen eigenes Foto: das gilt
+      $d['pantry_products'][$i]['photo'] = $name; $ch = true; return true;
+    });
+    if ($used) queueCutout($name); else deletePhotos([$name]);
+  }
   if ($p1 === 'products' && $p2 === '' && $m === 'POST') {
     $b = isset($_POST['json']) ? (json_decode($_POST['json'], true) ?: []) : body();
     $ean = str($b['ean'] ?? '', 64) ?: 'ohne-' . substr(uuid(), 0, 8);
@@ -805,7 +824,7 @@ if (($parts[0] ?? '') === 'pantry') {
     $photo = null;
     if (isset($_FILES['full'])) { $photo = 'pantry/' . $ean . '/' . uuid(); saveUpload('full', $photo . '.jpg'); saveUpload('thumb', $photo . '_t.jpg'); }
     $img = isset($b['imageUrl']) && preg_match('#^https://#', (string)$b['imageUrl']) ? mb_substr($b['imageUrl'], 0, 500) : null;
-    out(db(function (&$d, &$ch) use ($ean, $name, $b, $photo, $img) {
+    $row = db(function (&$d, &$ch) use ($ean, $name, $b, $photo, $img) {
       $i = findIdx($d['pantry_products'], 'ean', $ean);
       $row = $i >= 0 ? $d['pantry_products'][$i] : ['ean' => $ean, 'imageUrl' => '', 'photo' => '', 'createdAt' => now()];
       $row['name'] = $name; $row['brand'] = str($b['brand'] ?? '', 120); $row['quantity'] = str($b['quantity'] ?? '', 60);
@@ -813,7 +832,10 @@ if (($parts[0] ?? '') === 'pantry') {
       if ($photo) $row['photo'] = $photo;
       if ($i >= 0) $d['pantry_products'][$i] = $row; else $d['pantry_products'][] = $row;
       $ch = true; return $row;
-    }));
+    });
+    if ($photo) queueCutout($photo);                                          // eigenes Foto: freistellen
+    if (!$photo && empty($row['photo']) && !empty($row['imageUrl'])) outThen($row, fn() => fetchProductPhoto($ean, $row['imageUrl']));
+    out($row);
   }
   if ($p1 === 'items' && $p2 === '' && $m === 'POST') {
     $b = body();
