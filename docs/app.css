@@ -281,6 +281,7 @@ body { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
 .stock-item:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .stock-info { display: grid; gap: var(--space-3xs); justify-items: start; min-width: 0; }
 /* Packung: Umlagern, Geöffnet */
+.photo-actions { margin-top: var(--space-sm); }
 .badges { display: flex; flex-wrap: wrap; gap: var(--space-2xs); }
 .badge.opened { background: var(--color-accent); color: var(--color-accent-ink); }
 .lot-section { display: grid; gap: var(--space-sm); margin-top: var(--space-xl); max-width: 36rem; }

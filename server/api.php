@@ -707,6 +707,21 @@ if (($parts[0] ?? '') === 'pantry') {
       $ch = true; return ['ok' => true];
     }));
   }
+  // Produktfoto: Original zurückholen oder (erneut) freistellen
+  if ($p1 === 'products' && $p2 !== '' && ($parts[3] ?? '') === 'photo' && $m === 'POST') {
+    $d = dbRead(); $i = findIdx($d['pantry_products'], 'ean', $p2);
+    $name = $i >= 0 ? (string)($d['pantry_products'][$i]['photo'] ?? '') : '';
+    if ($name === '') fail('Dieses Produkt hat kein eigenes Foto.', 404);
+    $orig = $DATA . '/photos_original/' . $name;
+    if ((body()['action'] ?? '') === 'original') {
+      if (!is_file($orig . '.jpg')) fail('Dieses Foto ist schon das Original.', 404);
+      @unlink($DATA . '/freistellen/' . str_replace('/', '__', $name));
+      foreach (['.jpg', '_t.jpg'] as $suf) if (is_file($orig . $suf)) { $dest = photoPath($name . $suf); copy($orig . $suf, $dest . '.neu'); rename($dest . '.neu', $dest); }
+      out(['ok' => true, 'state' => 'original']);
+    }
+    queueCutout($name);                                     // der Freisteller nimmt das gesicherte Original als Vorlage
+    out(['ok' => true, 'state' => 'queued']);
+  }
   // Mindestbestand eines Produkts
   if ($p1 === 'products' && $p2 !== '' && ($parts[3] ?? '') === 'min' && $m === 'PUT') {
     $min = max(0, min(99, (int)(body()['minQty'] ?? 0)));

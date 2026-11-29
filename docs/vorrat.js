@@ -556,6 +556,9 @@ async function viewPantryLot(id) {
       <div><h1 class="page-title">${esc(p.name)}</h1><p class="lot-meta">${productLine(p)}</p>
         <span class="badges"><span class="badge ${st.cls}">${st.text}</span>${lot.openedAt ? `<span class="badge opened">${openedText(lot.openedAt)}</span>` : ''}</span></div>
     </div>
+    ${p.photo ? `<div class="actions photo-actions">
+      <button class="btn btn-quiet" type="button" data-photo="original">Original-Foto zurückholen</button>
+      <button class="btn btn-quiet" type="button" data-photo="cutout">Neu freistellen</button></div>` : ''}
     <section class="lot-section" aria-labelledby="where-title">
       <h2 class="section-title" id="where-title">Wo steht es?</h2>
       ${lot.qty > 1 ? `<div class="sheet-qty"><span id="move-label">Wie viele umlagern?</span>
@@ -596,6 +599,16 @@ async function viewPantryLot(id) {
     ${others.length ? `<h2 class="section-title">Weitere Packungen davon</h2><ul class="lot-list">${others.map(o => `<li class="lot ${status(o.bestBefore).cls}"><a class="lot-main" href="#/vorrat/posten/${o.id}">
       <span class="lot-info"><span class="lot-name">${o.qty}× ${o.location ? esc(o.location) : 'Ort offen'}</span><span class="badges"><span class="badge ${status(o.bestBefore).cls}">${status(o.bestBefore).text}</span>${o.openedAt ? `<span class="badge opened">${openedText(o.openedAt)}</span>` : ''}</span></span></a></li>`).join('')}</ul>` : ''}
     <p class="field-hint" style="margin-top: var(--space-lg)">${/^\d+$/.test(p.ean) ? `Strichcode ${esc(p.ean)}` : 'Ohne Strichcode'}</p>`;
+  // Produktfoto: Original zurück oder neu freistellen (dauert ein paar Sekunden)
+  app.querySelectorAll('[data-photo]').forEach(b => b.addEventListener('click', async () => {
+    b.disabled = true;
+    try {
+      const r = await api(`/pantry/products/${encodeURIComponent(p.ean)}/photo`, { method: 'POST', json: { action: b.dataset.photo } });
+      const refresh = () => { Store.forgetPhoto(p.photo); if (location.hash.includes(id)) viewPantryLot(id); };
+      if (r.state === 'original') { toast('Original-Foto ist zurück'); refresh(); }
+      else { toast('Wird freigestellt, gleich fertig …'); setTimeout(refresh, 15000); }
+    } catch (err) { toast(err.message, true); b.disabled = false; }
+  }));
   // Umlagern: Ort antippen = sofort (bei mehreren Packungen die gewählte Anzahl)
   let moveN = lot.qty;
   app.querySelectorAll('[data-mq]').forEach(b => b.addEventListener('click', () => {
