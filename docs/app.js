@@ -135,6 +135,51 @@ async function viewLogin() {
   });
 }
 
+// ---------- Was wir essen: pro Person „isst nicht“ / „mag gern“ (für die Kochvorschläge in App und Alexa) ----------
+const ICON_X = '<svg class="chip-x" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>';
+async function setupFoodPrefs(el) {
+  let people;
+  try { people = await Store.api('/food-prefs'); }
+  catch (err) { el.innerHTML = `<p class="sub">Konnte nicht geladen werden: ${esc(err.message)}</p>`; return; }
+  const me = Store.email();
+  people.sort((a, b) => (b.email === me) - (a.email === me) || a.name.localeCompare(b.name, 'de'));
+  const row = (p, list, label) => `<div class="food-row"><span class="food-label">${label}</span>
+    ${p[list].length ? `<ul class="chips">${p[list].map(v => `<li><button class="chip chip-remove" type="button" data-list="${list}" data-v="${esc(v)}" aria-label="${esc(v)} entfernen">${esc(v)}${ICON_X}</button></li>`).join('')}</ul>`
+      : '<span class="field-hint">Noch nichts eingetragen</span>'}</div>`;
+  const render = () => {
+    el.innerHTML = people.map(p => `<section class="food-person" data-email="${esc(p.email)}">
+      <h3 class="food-name">${esc(p.name)}${p.email === me ? ' <span class="sub">(du)</span>' : ''}</h3>
+      ${row(p, 'magNicht', 'Isst nicht')}${row(p, 'mag', 'Mag gern')}
+      <form class="food-add"><input type="text" maxlength="60" placeholder="z. B. Spinat" aria-label="Lebensmittel für ${esc(p.name)}" autocomplete="off">
+        <button class="btn" type="submit" value="magNicht">Isst nicht</button><button class="btn" type="submit" value="mag">Mag gern</button></form>
+    </section>`).join('');
+  };
+  const save = async (p, next) => {
+    const before = { mag: p.mag, magNicht: p.magNicht };
+    Object.assign(p, next); render();                                   // sofort anzeigen, bei Fehler zurück
+    try { Object.assign(p, await Store.api('/food-prefs/' + encodeURIComponent(p.email), { method: 'PUT', json: { mag: p.mag, magNicht: p.magNicht } })); render(); }
+    catch (err) { Object.assign(p, before); render(); toast(err.message, true); }
+  };
+  render();
+  el.addEventListener('click', e => {
+    const b = e.target.closest('.chip-remove'); if (!b) return;
+    const p = people.find(x => x.email === b.closest('.food-person').dataset.email);
+    const list = b.dataset.list, v = b.dataset.v;
+    save(p, { [list]: p[list].filter(x => x !== v) });
+    toast(`${v} entfernt`, false, () => save(p, { [list]: [...p[list], v] }));
+  });
+  el.addEventListener('submit', e => {
+    e.preventDefault();
+    const form = e.target, input = form.querySelector('input'), list = e.submitter?.value || 'magNicht';
+    const items = input.value.split(/,|\bund\b/).map(s => s.trim()).filter(Boolean); if (!items.length) { input.focus(); return; }
+    const p = people.find(x => x.email === form.closest('.food-person').dataset.email);
+    const other = list === 'mag' ? 'magNicht' : 'mag', low = s => s.toLowerCase();
+    const add = items.map(s => s.charAt(0).toUpperCase() + s.slice(1)).filter(s => !p[list].some(x => low(x) === low(s)));
+    save(p, { [list]: [...p[list], ...add], [other]: p[other].filter(x => !items.some(s => low(s) === low(x))) });
+    const name = p.email; requestAnimationFrame(() => el.querySelector(`.food-person[data-email="${CSS.escape(name)}"] input`)?.focus());
+  });
+}
+
 // ---------- Benachrichtigungen (MHD-Erinnerung, Einkaufsliste) ----------
 const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 // Benachrichtigungen auf diesem Handy einschalten (fragt einmal um Erlaubnis)
@@ -223,6 +268,9 @@ async function viewSettings() {
       <p>Das Handy meldet sich, wenn jemand anderes aus der Familie etwas auf die Einkaufsliste setzt, und morgens um 9 Uhr, wenn im Vorrat etwas heute, morgen oder in 3 Tagen abläuft. Was davon kommt, legt jeder auf seinem Handy selbst fest.</p>
       <p class="sub" id="push-state">Wird geprüft …</p>
       <div class="actions" id="push-actions"></div>
+      <h2 class="section-title">Was wir essen</h2>
+      <p>Die Kochvorschläge in der App und bei Alexa lassen weg, was jemand nicht isst, und planen Lieblingssachen gern ein. Bei Alexa geht auch: „Alexa, sag Inventar, ich esse keinen Fisch.“</p>
+      <div id="food-prefs" class="food-prefs" aria-live="polite"><p class="sub">Wird geladen …</p></div>
       <h2 class="section-title">Sicherungsdatei</h2>
       <p>Alles liegt online in eurer Familien-Datenbank. Zur Sicherheit kannst du trotzdem ab und zu eine Datei mit allen Kartons und Fotos speichern, z. B. auf dem PC.</p>
       <p class="sub">${last ? `Letzte Sicherung auf diesem Gerät: ${new Date(last).toLocaleString('de-DE')}` : 'Auf diesem Gerät noch keine Sicherung gemacht.'}</p>
@@ -233,6 +281,7 @@ async function viewSettings() {
 
   app.querySelector('#logout').addEventListener('click', async () => { await Store.signOut(); location.hash = '#/anmelden'; });
   setupPush();
+  setupFoodPrefs(app.querySelector('#food-prefs'));
   app.querySelector('#theme-choice').addEventListener('change', e => {
     if (e.target.name !== 'theme') return;
     e.target.value === 'auto' ? localStorage.removeItem('theme') : localStorage.setItem('theme', e.target.value);

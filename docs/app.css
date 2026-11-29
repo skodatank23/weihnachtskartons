@@ -407,3 +407,20 @@ input[type="date"]:focus-visible { outline: 2px solid var(--color-focus); outlin
 .segmented label + label span { border-left: var(--rule-hair) solid var(--color-ink); }
 .segmented input:checked + span { background: var(--color-ink); color: var(--color-paper); }
 .segmented input:focus-visible + span { outline: 2px solid var(--color-focus); outline-offset: -4px; }
+
+/* Was wir essen (Einstellungen): pro Person „isst nicht“ / „mag gern“ */
+.food-prefs { display: grid; gap: var(--space-lg); margin-top: var(--space-md); }
+.food-person { display: grid; gap: var(--space-sm); padding-top: var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); }
+.food-person:first-child { padding-top: 0; border-top: 0; }
+.food-name { margin: 0; font-family: var(--font-body); font-size: var(--text-md); font-weight: 600; }
+.food-name .sub { font-weight: 400; }
+.food-row { display: grid; grid-template-columns: 6.5rem 1fr; align-items: baseline; gap: var(--space-xs); }
+.food-label { font-size: var(--text-sm); color: var(--color-muted); }
+.food-row .chips { list-style: none; margin: 0; padding: 0; }
+.chip-remove { gap: var(--space-2xs); }
+.chip-remove .chip-x { color: var(--color-muted); flex: none; }
+.chip-remove:hover .chip-x { color: var(--color-ink); }
+.food-add { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-xs); }
+.food-add input { grid-column: 1 / -1; min-width: 0; }
+@media (min-width: 560px) { .food-add { grid-template-columns: 1fr auto auto; } .food-add input { grid-column: auto; } }
+@media (max-width: 420px) { .food-row { grid-template-columns: 1fr; gap: var(--space-2xs); } }

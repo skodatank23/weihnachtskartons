@@ -146,6 +146,15 @@ Fertig. Ab jetzt funktioniert es auf allen Echo-Geräten eures Kontos.
 - „Noch eine Idee“ oder „was anderes“ bringt den nächsten Vorschlag (bis zu drei). Ausführliche Rezepte gibt es in der App unter „Was kann ich kochen?“.
 - Gemeinsame Grenze mit der App: 20 Vorschläge pro Stunde.
 
+## Was mag wer? (Essensvorlieben)
+Alexa merkt sich pro Person, was sie nicht isst und was sie gern mag. Die Kochvorschläge in der App und bei Alexa
+lassen das Abgelehnte weg (auch als Beilage oder Soße) und planen Lieblingssachen gern ein.
+
+- **Über sich selbst** (mit Stimmprofil): „Alexa, sag Inventar, ich esse keinen Fisch und keinen Spinat.“ · „… ich mag Nudeln.“ · „… ich esse doch Spinat.“
+- **Für jemand anderen** (geht auch ohne Stimmprofil): „Alexa, sag Inventar, Lillien isst keine Pilze.“ · „… Annett mag Lachs.“
+- **Nachfragen:** „Alexa, frag Inventar, was esse ich nicht?“ · „… was isst Frank nicht?“ · „… was mag Annett?“
+- **In der App:** Einstellungen → „Was wir essen“. Dort steht alles pro Person und lässt sich antippen zum Entfernen oder neu eintragen.
+
 ## Wer spricht? (Stimmprofile)
 Alexa kann Frank, Annett und Lillien an der Stimme unterscheiden. Dann steht auf der Einkaufsliste der richtige Name statt „Alexa“,
 und die Push-Nachricht geht an alle außer der Person, die etwas hinzugefügt hat – genau wie in der App.

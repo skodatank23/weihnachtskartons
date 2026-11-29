@@ -404,7 +404,8 @@ function alexaKochen(): void {
     . 'Salz, Pfeffer, Öl, Zucker, Mehl und Wasser gelten als vorhanden. Was sonst fehlt, unter "fehlt" (höchstens 2 Dinge, kurze Namen wie „Parmesan“). '
     . 'Antworte NUR mit kompaktem JSON ohne Markdown: {"gerichte":[{"titel":"kurzer Name","dauer_min":20,"warum":"ein kurzer Satz mit höchstens 15 Wörtern, z. B. welche bald ablaufende Zutat verbraucht wird","fehlt":["..."]}]}. '
     . 'Titel und Sätze müssen sich gut vorlesen lassen: keine Abkürzungen, keine Klammern, keine Sonderzeichen. Sprich die Familie mit „ihr“ an, nie mit „Sie“.';
-  $user = "Unser Vorrat:\n" . implode("\n", array_slice($lines, 0, 120));
+  global $EMAIL;
+  $user = "Unser Vorrat:\n" . implode("\n", array_slice($lines, 0, 120)) . foodPrefsPrompt($d, $EMAIL === 'alexa' ? '' : $EMAIL);
   $ch = curl_init('https://n8n.miami17.de/webhook/taktik-ai');
   curl_setopt_array($ch, [
     CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_TIMEOUT => 6, CURLOPT_CONNECTTIMEOUT => 2,   // Alexa wartet nur etwa 8 Sekunden
@@ -446,6 +447,49 @@ function alexaIchBin(string $personId, string $name): void {
   alexaSay('Hallo ' . alexaAnzeigename($hit) . '! Ab jetzt erkenne ich dich an deiner Stimme. Was du auf die Liste setzt, steht dann unter deinem Namen.');
 }
 
+// ---------- Essensvorlieben: „Ich esse keinen Fisch“, „Annett mag Nudeln“ ----------
+// Für wen? Genannter Name („Lillien isst keinen Spinat“), sonst die erkannte Stimme.
+function alexaFuerWen(array $req, string $person): string {
+  $slot = $req['request']['intent']['slots']['name'] ?? [];
+  $name = trim((string)($slot['resolutions']['resolutionsPerAuthority'][0]['values'][0]['value']['name'] ?? $slot['value'] ?? ''));
+  if ($name === '') return $person;
+  $k = alexaKey($name);
+  foreach (array_keys(users()) as $e) { $lk = alexaKey(explode('@', $e)[0]); if ($lk === $k || ($k !== '' && str_starts_with($lk, $k))) return $e; }
+  alexaSay("Ich finde niemanden mit dem Namen $name in der App. Angemeldet sind " . alexaJoin(array_map('alexaAnzeigename', array_keys(users()))) . '.');
+}
+function alexaVorlieben(string $intent, array $req, string $person, string $slot): void {
+  $wer = alexaFuerWen($req, $person);
+  $genannt = trim((string)($req['request']['intent']['slots']['name']['value'] ?? '')) !== '';
+  if ($wer === '') alexaSay('Ich weiß noch nicht, wer du bist. Sag zuerst: ich bin, und deinen Namen. Oder sag zum Beispiel: Frank isst keinen Fisch.', false, 'Sag zum Beispiel: ich bin Frank.');
+  $name = alexaAnzeigename($wer);
+  $du = !$genannt && $wer === $person;                                   // spricht über sich selbst
+  if ($intent === 'PrefListIntent') {
+    $p = foodPrefsAll(dbRead())[$wer] ?? ['mag' => [], 'magNicht' => []];
+    if (!$p['mag'] && !$p['magNicht']) alexaSay(($du ? 'Von dir' : "Von $name") . ' weiß ich noch nichts. Sag zum Beispiel: ' . ($du ? 'ich esse keinen Fisch.' : "$name isst keinen Fisch."));
+    $t = [];
+    if ($p['magNicht']) $t[] = ($du ? 'Du isst nicht: ' : "$name isst nicht: ") . alexaJoin($p['magNicht']) . '.';
+    if ($p['mag']) $t[] = ($du ? 'Du magst gern: ' : "$name mag gern: ") . alexaJoin($p['mag']) . '.';
+    alexaSay(implode(' ', $t));
+  }
+  $slot = preg_replace('/^\s*(?:keinen|keinem|keiner|keines|keine|kein|so gerne|so gern|sehr gerne|sehr gern|gerne|gern)\b\s*/iu', '', $slot);   // „keinen Fisch“ -> „Fisch“
+  $slot = preg_replace('/\s+(?:und\s+)?(?:keinen|keinem|keiner|keines|keine|kein|auch kein\w*)\b\s*/iu', ', ', $slot);   // „Fisch keinen Spinat“ -> „Fisch, Spinat“
+  $items = array_map(fn($x) => $x['name'], alexaParse($slot));
+  if (!$items) alexaSay('Was genau?', false, 'Sag zum Beispiel: ich esse keinen Fisch.');
+  $liste = alexaJoin($items);
+  if ($intent === 'PrefNoIntent') {
+    foodPrefsChange($wer, 'magNicht', $items);
+    alexaSay("Okay, ich merke mir: $liste " . ($du ? 'isst du' : "isst $name") . ' nicht. Das lasse ich bei Kochvorschlägen weg.');
+  }
+  if ($intent === 'PrefYesIntent') {
+    foodPrefsChange($wer, 'mag', $items);
+    alexaSay("Okay, ich merke mir: $liste " . ($du ? 'magst du' : "mag $name") . ' gern.');
+  }
+  if ($intent === 'PrefUndoIntent') {
+    foodPrefsChange($wer, 'magNicht', [], $items);
+    alexaSay("Okay, $liste kommt bei " . ($du ? 'dir' : $name) . ' wieder in Frage.');
+  }
+}
+
 // ---------- Anfrage beantworten ----------
 function alexaHandle(string $raw, bool $verify = true): void {
   global $EMAIL, $DATA;
@@ -456,7 +500,7 @@ function alexaHandle(string $raw, bool $verify = true): void {
   $EMAIL = $person !== '' ? $person : 'alexa';                         // Absender auf der Liste und in Push-Nachrichten
   $type = $req['request']['type'] ?? '';
   $intent = $req['request']['intent']['name'] ?? '';
-  $slot = trim((string)($req['request']['intent']['slots']['artikel']['value'] ?? ''));
+  $slot = trim((string)($req['request']['intent']['slots']['artikel']['value'] ?? $req['request']['intent']['slots']['essen']['value'] ?? ''));
   $wer = $person !== '' ? alexaAnzeigename($person) : ($personId !== '' ? 'unbekannte Stimme' : 'ohne Stimmprofil');
   @file_put_contents($DATA . '/alexa.log', date('Y-m-d H:i:s') . " [$wer] $type $intent $slot\n", FILE_APPEND);
 
@@ -483,6 +527,8 @@ function alexaHandle(string $raw, bool $verify = true): void {
     if (!$items) alexaSay('Was soll auf die Liste?', false, 'Sag zum Beispiel: Milch und Brot.');
     alexaSay(alexaAdd($items));
   }
+  if (in_array($intent, ['PrefNoIntent', 'PrefYesIntent', 'PrefUndoIntent', 'PrefListIntent'], true))
+    alexaVorlieben($intent, $req, $person, trim((string)($req['request']['intent']['slots']['essen']['value'] ?? '')));
   if ($intent === 'CookIntent') alexaKochen();
   // „Möchtest du noch eine Idee?“ – ja = nächste Idee, nein = fertig
   if (($attrs['frage'] ?? '') === 'idee') {

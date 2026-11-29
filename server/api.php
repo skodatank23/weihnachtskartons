@@ -300,6 +300,63 @@ if (($parts[0] ?? '') === 'push') {
   }
 }
 
+// --- Essensvorlieben pro Person („Frank isst keinen Fisch“) – für die Kochvorschläge in App und Alexa ---
+function foodName(string $email): string { return mb_convert_case(explode('@', $email)[0], MB_CASE_TITLE); }
+// alle Familienmitglieder mit ihren Vorlieben: [email => ['name', 'mag' => [], 'magNicht' => []]]
+function foodPrefsAll(array $d): array {
+  $r = [];
+  foreach (array_keys(users()) as $e) {
+    $p = $d['food_prefs'][$e] ?? [];
+    $r[$e] = ['email' => $e, 'name' => foodName($e), 'mag' => array_values($p['mag'] ?? []), 'magNicht' => array_values($p['magNicht'] ?? [])];
+  }
+  return $r;
+}
+// Vorlieben ändern: $add/$remove je Liste ('mag' | 'magNicht'); ein Eintrag steht nie in beiden Listen
+function foodPrefsChange(string $email, string $list, array $add, array $remove = []): array {
+  return db(function (&$d, &$ch) use ($email, $list, $add, $remove) {
+    $p = $d['food_prefs'][$email] ?? ['mag' => [], 'magNicht' => []];
+    $other = $list === 'mag' ? 'magNicht' : 'mag';
+    $k = fn($s) => mb_strtolower(trim($s));
+    foreach ($add as $x) {
+      $x = str((string)$x, 60); if ($x === '') continue;
+      $p[$other] = array_values(array_filter($p[$other] ?? [], fn($y) => $k($y) !== $k($x)));
+      if (!in_array($k($x), array_map($k, $p[$list] ?? []), true)) $p[$list][] = $x;
+    }
+    foreach ($remove as $x) $p[$list] = array_values(array_filter($p[$list] ?? [], fn($y) => $k($y) !== $k((string)$x)));
+    $p['mag'] = array_slice($p['mag'] ?? [], 0, 40); $p['magNicht'] = array_slice($p['magNicht'] ?? [], 0, 40);
+    $d['food_prefs'][$email] = $p; $ch = true;
+    return $p;
+  });
+}
+// Text für die KI: wer was nicht isst / gern mag; $wer = wer gerade fragt (dessen Abneigungen sind strikt)
+function foodPrefsPrompt(array $d, string $wer = ''): string {
+  $lines = [];
+  foreach (foodPrefsAll($d) as $e => $p) {
+    if (!$p['mag'] && !$p['magNicht']) continue;
+    $s = '- ' . $p['name'] . ($e === $wer ? ' (fragt gerade)' : '') . ':';
+    if ($p['magNicht']) $s .= ' isst NICHT: ' . implode(', ', $p['magNicht']) . '.';
+    if ($p['mag']) $s .= ' mag gern: ' . implode(', ', $p['mag']) . '.';
+    $lines[] = $s;
+  }
+  if (!$lines) return '';
+  return "\n\nVorlieben der Familie:\n" . implode("\n", $lines)
+    . "\nSchlage keine Gerichte mit Zutaten vor, die jemand nicht isst – auch nicht als Beilage oder Soße. "
+    . 'Lieblingssachen gern einplanen.' . ($wer !== '' ? ' Die Wünsche der Person, die gerade fragt, sind am wichtigsten.' : '');
+}
+if (($parts[0] ?? '') === 'food-prefs') {
+  if ($m === 'GET' && count($parts) === 1) out(array_values(foodPrefsAll(dbRead())));
+  // PUT /food-prefs/<email> {mag:[], magNicht:[]} – ganze Listen ersetzen (die Familie darf auch für Kinder eintragen)
+  if ($m === 'PUT' && count($parts) === 2) {
+    $e = (string)$parts[1]; if (!isset(users()[$e])) fail('Diese Person gibt es nicht.', 404);
+    $b = body(); $clean = fn($v) => array_values(array_unique(array_filter(array_map(fn($x) => str((string)$x, 60), is_array($v) ? $v : []), 'strlen')));
+    $mag = array_slice($clean($b['mag'] ?? []), 0, 40); $nicht = array_slice($clean($b['magNicht'] ?? []), 0, 40);
+    $mag = array_values(array_filter($mag, fn($x) => !in_array(mb_strtolower($x), array_map('mb_strtolower', $nicht), true)));
+    db(function (&$d, &$ch) use ($e, $mag, $nicht) { $d['food_prefs'][$e] = ['mag' => $mag, 'magNicht' => $nicht]; $ch = true; });
+    out(foodPrefsAll(dbRead())[$e]);
+  }
+  fail('Nicht gefunden.', 404);
+}
+
 // --- Kartons ---
 if (($parts[0] ?? '') === 'boxes' && count($parts) === 1) {
   if ($m === 'GET') { $d = dbRead(); sortBoxes($d['boxes']); out(array_map(fn($b) => summary($b, $d['items']), $d['boxes'])); }
@@ -479,7 +536,8 @@ function cookIdeas(array $b): void {
   $user = "Unser Bestand (Name, Anzahl Packungen, Ort, Mindesthaltbarkeit):\n" . implode("\n", $lines)
     . "\n\nWir sind $people " . ($people === 1 ? 'Person' : 'Personen') . '.'
     . ($wish ? ' Bitte: ' . implode(', ', $wish) . '.' : '')
-    . ($extra !== '' ? " Wunsch: $extra" : '');
+    . ($extra !== '' ? " Wunsch: $extra" : '')
+    . foodPrefsPrompt($d, $GLOBALS['EMAIL'] ?? '');
 
   set_time_limit(150);
   $ch = curl_init('https://n8n.miami17.de/webhook/taktik-ai');

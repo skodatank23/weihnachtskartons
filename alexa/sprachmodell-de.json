@@ -340,6 +340,148 @@
      ]
     },
     {
+     "name": "PrefNoIntent",
+     "slots": [
+      {
+       "name": "essen",
+       "type": "ARTIKEL"
+      },
+      {
+       "name": "name",
+       "type": "PERSON"
+      }
+     ],
+     "samples": [
+      "ich esse kein {essen}",
+      "ich esse keine {essen}",
+      "ich esse keinen {essen}",
+      "ich esse {essen} nicht",
+      "ich mag kein {essen}",
+      "ich mag keine {essen}",
+      "ich mag keinen {essen}",
+      "ich mag {essen} nicht",
+      "ich hasse {essen}",
+      "ich vertrage kein {essen}",
+      "ich vertrage keine {essen}",
+      "ich vertrage keinen {essen}",
+      "ich vertrage {essen} nicht",
+      "ich bin allergisch gegen {essen}",
+      "ich darf kein {essen}",
+      "ich darf keine {essen}",
+      "ich darf keinen {essen}",
+      "ich will kein {essen}",
+      "ich will keine {essen}",
+      "ich will keinen {essen}",
+      "merk dir dass ich kein {essen} esse",
+      "merk dir dass ich keine {essen} esse",
+      "merk dir dass ich keinen {essen} esse",
+      "merk dir ich esse keinen {essen}",
+      "merk dir ich mag kein {essen}",
+      "merk dir ich mag keinen {essen}",
+      "{name} isst kein {essen}",
+      "{name} isst keine {essen}",
+      "{name} isst keinen {essen}",
+      "{name} isst {essen} nicht",
+      "{name} mag kein {essen}",
+      "{name} mag keine {essen}",
+      "{name} mag keinen {essen}",
+      "{name} mag {essen} nicht",
+      "{name} hasst {essen}",
+      "{name} verträgt kein {essen}",
+      "{name} verträgt keine {essen}",
+      "{name} verträgt keinen {essen}",
+      "{name} ist allergisch gegen {essen}",
+      "merk dir dass {name} keinen {essen} isst",
+      "merk dir dass {name} kein {essen} isst",
+      "merk dir dass {name} keine {essen} isst"
+     ]
+    },
+    {
+     "name": "PrefYesIntent",
+     "slots": [
+      {
+       "name": "essen",
+       "type": "ARTIKEL"
+      },
+      {
+       "name": "name",
+       "type": "PERSON"
+      }
+     ],
+     "samples": [
+      "ich mag {essen}",
+      "ich mag gern {essen}",
+      "ich mag gerne {essen}",
+      "ich esse gern {essen}",
+      "ich esse gerne {essen}",
+      "ich liebe {essen}",
+      "ich esse am liebsten {essen}",
+      "mein lieblingsessen ist {essen}",
+      "merk dir dass ich gern {essen} esse",
+      "merk dir ich mag {essen}",
+      "{name} mag {essen}",
+      "{name} mag gern {essen}",
+      "{name} mag gerne {essen}",
+      "{name} isst gern {essen}",
+      "{name} isst gerne {essen}",
+      "{name} liebt {essen}",
+      "{name} isst am liebsten {essen}",
+      "das lieblingsessen von {name} ist {essen}",
+      "merk dir dass {name} gern {essen} isst"
+     ]
+    },
+    {
+     "name": "PrefUndoIntent",
+     "slots": [
+      {
+       "name": "essen",
+       "type": "ARTIKEL"
+      },
+      {
+       "name": "name",
+       "type": "PERSON"
+      }
+     ],
+     "samples": [
+      "ich esse doch {essen}",
+      "ich esse wieder {essen}",
+      "ich mag doch {essen}",
+      "ich mag jetzt {essen}",
+      "ich esse jetzt {essen}",
+      "{name} isst doch {essen}",
+      "{name} isst wieder {essen}",
+      "{name} mag doch {essen}",
+      "{name} isst jetzt {essen}",
+      "streich {essen} von meiner liste",
+      "vergiss dass ich keinen {essen} esse",
+      "vergiss dass ich kein {essen} esse",
+      "vergiss dass ich keine {essen} esse"
+     ]
+    },
+    {
+     "name": "PrefListIntent",
+     "slots": [
+      {
+       "name": "name",
+       "type": "PERSON"
+      }
+     ],
+     "samples": [
+      "was mag ich nicht",
+      "was esse ich nicht",
+      "was mag ich",
+      "was esse ich gern",
+      "was weißt du über mich",
+      "was weisst du über mich",
+      "was weißt du was ich mag",
+      "was mag {name} nicht",
+      "was isst {name} nicht",
+      "was mag {name}",
+      "was isst {name} gern",
+      "was weißt du über {name}"
+     ]
+    },
+    {
      "name": "ForgetMeIntent",
      "slots": [],
      "samples": [
