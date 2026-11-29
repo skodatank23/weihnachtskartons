@@ -125,6 +125,10 @@ Fertig. Ab jetzt funktioniert es auf allen Echo-Geräten eures Kontos.
 - Kurze Antwort: „Ja, in der Vorratskammer.“ Bei mehreren Stück: „Ja, 2 Stück in der Vorratskammer und 1 im Kühlschrank.“
   Alexa sagt zusätzlich nur, wenn etwas schon offen ist oder in den nächsten 3 Tagen abläuft.
 - Fehlt der Artikel: „Nein. Soll ich Nudeln im Inventar auf die Einkaufsliste setzen?“ Antworte mit **ja** oder **nein**.
+- Oberbegriffe gehen auch: „Haben wir Nudeln?“ findet Spaghetti, Penne usw. („Ja, Spaghetti, 3 Stück in der Vorratskammer.“).
+  Ebenso Käse, Wurst, Fleisch, Fisch, Reis, Brot, Süßigkeiten, Knabberzeug, Getränke, Saft, Obst, Gemüse, Gewürze, Soßen, Kaffee, Tee, Putzmittel und mehr.
+  Die Liste steht in `server/alexa_lib.php` unter `ALEXA_OBERBEGRIFFE`. Neue Begriffe dort eintragen und danach
+  `tools/alexa_vorrat_saetze.py` ausführen, damit Alexa sie auch im Sprachmodell kennt.
 - Ist er gekauft, aber noch nicht verräumt, oder steht er schon auf der Liste, sagt Alexa auch das.
 
 **Was ist da?**

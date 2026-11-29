@@ -43,6 +43,16 @@ new = [
     {'name': 'StockListIntent', 'slots': [{'name': 'ort', 'type': 'ORT'}], 'samples': liste},
     {'name': 'AMAZON.YesIntent', 'samples': []},
 ]
+# Oberbegriffe aus server/alexa_lib.php (ALEXA_OBERBEGRIFFE) als Slot-Werte, damit Alexa „Süßigkeiten“, „Gemüse“ usw. sicher erkennt
+import re
+php = (F.parent.parent / 'server' / 'alexa_lib.php').read_text(encoding='utf-8')
+ober = [k for grp in re.findall(r"^  '([^']+)' =>", php, re.M) for k in grp.split('|')]
+art = next(t for t in lm['types'] if t['name'] == 'ARTIKEL')
+have = {v['name']['value'].lower() for v in art['values']}
+for k in ober:
+    if k not in have:
+        art['values'].append({'name': {'value': k[0].upper() + k[1:]}}); have.add(k)
+
 names = {i['name'] for i in new}
 lm['intents'] = [i for i in lm['intents'] if i['name'] not in names] + new
 lm['types'] = [t for t in lm['types'] if t['name'] != 'ORT'] + [ORT]

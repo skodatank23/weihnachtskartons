@@ -194,28 +194,81 @@ function alexaHinweis(array $e): string {
     $s .= ' ' . ($e['qty'] > 1 ? 'Die erste ' : 'Sie ') . alexaMhd($e['mhd']) . '.';
   return $s;
 }
+// Oberbegriffe: „Haben wir Nudeln?“ findet auch Spaghetti, „Käse“ auch Gouda usw.
+const ALEXA_OBERBEGRIFFE = [
+  'nudeln|nudel|pasta' => 'spaghetti spaghettini penne fusilli farfalle tagliatelle makkaroni maccaroni rigatoni linguine lasagne tortellini ravioli gnocchi spätzle bandnudeln eiernudeln hörnchen orecchiette conchiglie vermicelli suppennudeln sternchennudeln mie glasnudeln reisnudeln udon ramen cannelloni pappardelle',
+  'käse' => 'gouda emmentaler edamer mozzarella feta schafskäse parmesan grana pecorino camembert brie cheddar butterkäse bergkäse frischkäse hüttenkäse mascarpone ricotta halloumi raclette tilsiter gorgonzola schmelzkäse reibekäse',
+  'wurst|aufschnitt' => 'salami schinken kochschinken mortadella leberwurst teewurst bierschinken lyoner fleischwurst wiener würstchen bockwurst bratwurst chorizo cabanossi mettwurst',
+  'fleisch' => 'hackfleisch hack gehacktes hähnchen hühnchen hühnerbrust pute putenbrust schnitzel steak rind rindfleisch schwein schweinefleisch gulasch braten kotelett filet geschnetzeltes',
+  'fisch' => 'lachs thunfisch hering forelle kabeljau seelachs fischstäbchen garnelen krabben sardinen makrele matjes',
+  'reis' => 'basmati jasminreis langkornreis milchreis risotto vollkornreis parboiled wildreis',
+  'brot' => 'toast toastbrot vollkornbrot mischbrot roggenbrot baguette brötchen knäckebrot pumpernickel ciabatta fladenbrot wraps tortilla',
+  'süßigkeiten|süßes|naschzeug|schokolade' => 'schokolade kekse gummibärchen fruchtgummi bonbons riegel pralinen lakritz',
+  'knabberzeug|snacks|knabbereien' => 'chips flips salzstangen erdnüsse nüsse cracker popcorn brezeln',
+  'kekse|plätzchen' => 'butterkeks cookies waffeln zwieback löffelbiskuit',
+  'saft' => 'orangensaft apfelsaft multivitaminsaft traubensaft nektar',
+  'getränke' => 'wasser mineralwasser sprudel cola limonade limo fanta sprite saft schorle eistee bier wein energy',
+  'wasser' => 'mineralwasser sprudel sprudelwasser',
+  'limo|limonade|softdrinks' => 'cola fanta sprite limonade spezi mezzo',
+  'alkohol' => 'bier wein sekt rotwein weißwein prosecco schnaps wodka rum gin whisky likör',
+  'müsli|cerealien|frühstücksflocken|flocken' => 'cornflakes haferflocken müsli granola crunchy knuspermüsli porridge',
+  'joghurt' => 'naturjoghurt fruchtjoghurt skyr',
+  'sahne' => 'schlagsahne kochsahne schmand crème fraîche creme fraiche',
+  'gemüse' => 'tomaten gurke paprika karotten möhren zwiebeln kartoffeln brokkoli blumenkohl zucchini aubergine salat spinat erbsen bohnen mais kohl lauch porree sellerie champignons pilze kürbis radieschen knoblauch',
+  'obst' => 'äpfel apfel bananen birnen orangen mandarinen clementinen trauben erdbeeren himbeeren heidelbeeren kiwi ananas mango zitronen pfirsiche nektarinen pflaumen melone kirschen',
+  'tomaten' => 'passata passierte dosentomaten tomatenmark pizzatomaten cherrytomaten rispentomaten stückige',
+  'bohnen' => 'kidneybohnen weiße grüne',
+  'öl' => 'olivenöl rapsöl sonnenblumenöl speiseöl kokosöl sesamöl',
+  'essig' => 'balsamico weißweinessig apfelessig',
+  'mehl' => 'weizenmehl dinkelmehl roggenmehl vollkornmehl',
+  'zucker' => 'puderzucker rohrzucker vanillezucker gelierzucker würfelzucker',
+  'gewürze' => 'salz pfeffer paprikapulver curry oregano basilikum zimt muskat chili kreuzkümmel kurkuma',
+  'soße|sauce|soßen|saucen' => 'ketchup mayonnaise senf pesto sojasauce bbq tomatensoße dressing remoulade',
+  'kaffee' => 'espresso kaffeebohnen pads kapseln cappuccino',
+  'tee' => 'schwarztee grüntee kräutertee pfefferminztee früchtetee kamillentee rooibos',
+  'pommes|tiefkühlkartoffeln' => 'pommes kroketten rösti wedges',
+  'pizza' => 'flammkuchen tiefkühlpizza',
+  'putzmittel|reiniger' => 'spülmittel allzweckreiniger glasreiniger wc-reiniger scheuermilch entkalker',
+  'waschmittel' => 'vollwaschmittel colorwaschmittel weichspüler waschpulver',
+];
+// gefragter Begriff -> Unterbegriffe (leer, wenn es kein Oberbegriff ist)
+function alexaUnterbegriffe(string $q): array {
+  $k = alexaKey($q); $out = [];
+  foreach (ALEXA_OBERBEGRIFFE as $keys => $list)
+    foreach (explode('|', $keys) as $key) if (alexaKey($key) === $k) { $out = array_merge($out, explode(' ', $list)); break; }
+  return array_values(array_unique($out));
+}
+
 // „Haben wir Nudeln?“ → „Ja, in der Vorratskammer.“ / „Nein.“ (+ Rückfrage im Handler); $missing sammelt, was fehlt.
 // $nennen: bei mehreren gefragten Artikeln den Namen voranstellen („Milch: ja, im Kühlschrank.“)
 function alexaCheckOne(array $d, string $q, string $ort, array &$missing, bool $nennen = false): string {
   $name = alexaParse($q)[0]['name'] ?? $q;
   $pre = $nennen ? "$name: " : '';
   $ja = $nennen ? 'ja' : 'Ja'; $nein = $nennen ? 'nein' : 'Nein';
-  $match = fn($e) => alexaMatches($e['name'] . ' ' . $e['brand'], $q);
+  $unter = alexaUnterbegriffe($q);
+  $direct = fn($e) => alexaMatches($e['name'] . ' ' . $e['brand'], $q);
+  $match = function ($e) use ($direct, $unter) {
+    if ($direct($e)) return true;
+    foreach ($unter as $u) if (alexaMatches($e['name'], $u)) return true;
+    return false;
+  };
   $all = array_values(array_filter(alexaStock($d), $match));
   $hits = $ort === '' ? $all : array_values(array_filter(alexaStock($d, $ort), $match));
   if ($hits) {
     if (count($hits) === 1) {
       $e = $hits[0];
       $wo = $ort === '' ? alexaWo($e) : ($e['qty'] > 1 ? $e['qty'] . ' Stück ' : '') . alexaOrt($ort);
+      // über den Oberbegriff gefunden: sagen, was es genau ist („Ja, Spaghetti in der Vorratskammer.“)
+      if (!$direct($e)) $wo = $e['name'] . (ctype_digit($wo[0]) ? ', ' : ' ') . $wo;
       return "$pre$ja, $wo." . alexaHinweis($e);
     }
     // mehrere passende Produkte („H-Milch“ und „Hafermilch“): Namen nennen
     $parts = array_map(fn($e) => $e['name'] . ' ' . ($ort === '' ? alexaWo($e) : alexaOrt($ort)) . '.' . alexaHinweis($e), $hits);
     return "$pre$ja. " . implode(' ', $parts);
   }
-  if ($ort !== '' && $all) return "$pre$nein, nicht " . alexaOrt($ort) . ', aber ' . alexaWo($all[0]) . '.';
-  foreach ($d['pantry_inbox'] ?? [] as $x) if (alexaMatches($x['name'], $q))
-    return "$pre$ja, gekauft, aber noch nicht verräumt.";
+  if ($ort !== '' && $all) return "$pre$nein, nicht " . alexaOrt($ort) . ', aber ' . ($direct($all[0]) ? '' : $all[0]['name'] . ($all[0]['qty'] > 1 ? ', ' : ' ')) . alexaWo($all[0]) . '.';
+  foreach ($d['pantry_inbox'] ?? [] as $x) if ($match(['name' => $x['name'], 'brand' => '']))
+    return "$pre$ja, " . (alexaMatches($x['name'], $q) ? '' : $x['name'] . ', ') . 'gekauft, aber noch nicht verräumt.';
   foreach ($d['shopping'] ?? [] as $s) if (alexaKey($s['name']) === alexaKey($name))
     return "$pre$nein. Das steht aber schon auf der Einkaufsliste.";
   $missing[] = $name;
