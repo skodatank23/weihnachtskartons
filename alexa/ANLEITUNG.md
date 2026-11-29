@@ -10,6 +10,10 @@ So spricht man mit dem Skill:
 - „Alexa, frag Inventar, was auf der Liste steht.“
 - „Alexa, sag Inventar, nimm Brot von der Liste.“
 - „Alexa, öffne Inventar“ → „Milch und Butter“.
+- „Alexa, frag Inventar, ob wir noch Milch haben.“ → Menge, Platz, geöffnet, Haltbarkeit
+- „Alexa, frag Inventar, was im Kühlschrank ist.“ / „… was in der Vorratskammer ist.“ / „… was wir im Vorrat haben.“
+
+Alle Sätze stehen unten unter **Was Alexa versteht**.
 
 Der Skill bleibt privat im **Entwicklungsmodus**. Er läuft nur auf den Echo-Geräten eures Amazon-Kontos
 und ist für niemanden sonst auffindbar. Amazon muss ihn nicht freigeben.
@@ -103,6 +107,30 @@ Oben auf den Reiter **Test** klicken. Stelle das Feld **„Test is disabled for 
 Fertig. Ab jetzt funktioniert es auf allen Echo-Geräten eures Kontos.
 
 ---
+
+## Was Alexa versteht
+„Inventar“ muss immer vorne stehen. Ein Satz wie „Alexa, füge Milch im Inventar hinzu“ landet auf Amazons eigener Liste.
+
+**Auf die Einkaufsliste**
+- „Alexa, sag Inventar, Brot.“ · „… setz Milch und zwei Packungen Eier auf die Liste.“ · „… füge Milch hinzu.“ · „… wir brauchen Milch.“ · „… Milch ist alle.“
+
+**Von der Liste nehmen**
+- „Alexa, sag Inventar, nimm Brot von der Liste.“ · „… streich Brot.“ · „… lösch Brot.“ · „… Brot brauchen wir nicht mehr.“
+
+**Liste vorlesen**
+- „Alexa, frag Inventar, was auf der Liste steht.“ · „… was wir einkaufen müssen.“
+
+**Ist etwas im Vorrat?**
+- „Alexa, frag Inventar, ob wir noch Milch haben.“ · „… haben wir noch Nudeln?“ · „… wie viele Eier haben wir?“ · „… ist noch Butter im Kühlschrank?“
+- Alexa nennt Menge, Platz, ob schon etwas geöffnet ist und wie lange es noch haltbar ist.
+- Fehlt der Artikel, fragt Alexa: „Soll ich … auf die Einkaufsliste setzen?“ Antworte mit **ja** oder **nein**.
+- Ist er gekauft, aber noch nicht verräumt, oder steht er schon auf der Liste, sagt Alexa auch das.
+
+**Was ist da?**
+- „Alexa, frag Inventar, was wir im Vorrat haben.“ Alexa nennt dann alles, sortiert nach Vorratskammer, Kühlschrank und Gefriertruhe.
+- „Alexa, frag Inventar, was im Kühlschrank ist.“ · „… was in der Vorratskammer ist.“ · „… was in der Gefriertruhe ist.“
+
+![Vorrat fragen](bilder/14-vorrat-fragen.jpg)
 
 ## Gut zu wissen
 - Auf der Liste steht als Absender **Alexa**. Die anderen bekommen wie gewohnt eine Push-Nachricht.

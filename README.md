@@ -69,4 +69,5 @@ und einer `kartons-config.php` daneben.
 - **Alexa-Skill:** `https://inventar.miami17.de/alexa` (nginx → `api.php?r=/alexa` → `server/alexa_lib.php`). Prüft Amazons
   Zertifikat, Unterschrift (SHA-256), Zeitstempel und `alexa_skill_id` aus `inventar-config.php`. Sprachmodell: `alexa/sprachmodell-de.json`
   (aus dem Katalog erzeugt), Einrichtung: `alexa/ANLEITUNG.md`. Protokoll: `inventar-data/alexa.log`.
+  Vorrats-Fragen (StockCheckIntent, StockListIntent, Ja-Rückfrage) ergänzt `tools/alexa_vorrat_saetze.py` im Sprachmodell.
 - Originalfotos vor dem Freistellen: `/var/www/inventar-data/photos_original/`.

@@ -5,10 +5,12 @@
 //   „Alexa, sag Inventar, setz Milch und zwei Packungen Eier auf die Liste“
 //   „Alexa, frag Inventar, was auf der Liste steht“
 //   „Alexa, sag Inventar, nimm Brot von der Liste“
+//   „Alexa, frag Inventar, ob wir noch Milch haben“  /  „Alexa, frag Inventar, was im Kühlschrank ist“
 
-function alexaSay(string $text, bool $end = true, ?string $reprompt = null): void {
+function alexaSay(string $text, bool $end = true, ?string $reprompt = null, ?array $attrs = null): void {
   $r = ['version' => '1.0', 'response' => ['outputSpeech' => ['type' => 'PlainText', 'text' => $text], 'shouldEndSession' => $end]];
   if (!$end && $reprompt) $r['response']['reprompt'] = ['outputSpeech' => ['type' => 'PlainText', 'text' => $reprompt]];
+  if ($attrs) $r['sessionAttributes'] = $attrs;
   header('Content-Type: application/json; charset=utf-8');
   echo json_encode($r, JSON_UNESCAPED_UNICODE);
   exit;
@@ -101,6 +103,112 @@ function alexaJoin(array $names): string {
   return implode(', ', array_slice($names, 0, -1)) . ' und ' . end($names);
 }
 
+// ---------- Einkaufsliste ----------
+// fügt die Artikel hinzu, schickt die Push-Nachricht und gibt den Satz für Alexa zurück
+function alexaAdd(array $items): string {
+  $added = []; $said = [];
+  db(function (&$d, &$ch) use ($items, &$added, &$said) {
+    foreach ($items as $x) {
+      $before = count($d['shopping'] ?? []);
+      shopAdd($d, $x['name'], '', '', $x['cat']);
+      $i = null; foreach ($d['shopping'] as $k => $s) if (mb_strtolower($s['name']) === mb_strtolower($x['name'])) { $i = $k; break; }
+      if ($i !== null && $x['qty'] > 1) $d['shopping'][$i]['qty'] = $x['qty'];
+      if (count($d['shopping']) > $before) $added[] = $x['name'];
+      $said[] = ($x['qty'] > 1 ? $x['qty'] . ' mal ' : '') . $x['name'];
+    }
+    $ch = true;
+  });
+  if ($added) { try { notifyShop($added); } catch (Throwable $e) { error_log('Alexa Push: ' . $e->getMessage()); } }
+  return alexaJoin($said) . (count($said) > 1 ? ' stehen' : ' steht') . ' auf der Einkaufsliste.';
+}
+
+// ---------- Vorrat ----------
+const ALEXA_ORTE = ['Vorratskammer' => 'in der Vorratskammer', 'Kühlschrank' => 'im Kühlschrank', 'Gefriertruhe' => 'in der Gefriertruhe'];
+function alexaOrt(string $loc): string { return ALEXA_ORTE[$loc] ?? ($loc === '' ? 'ohne festen Platz' : 'bei ' . $loc); }
+// gesprochener Ort -> Lagerort der App; '' = ganzer Vorrat
+function alexaOrtSlot(string $s): string {
+  $k = alexaKey($s);
+  if ($k === '' || $k === 'vorrat') return '';
+  if (str_contains($k, 'gefrier') || str_contains($k, 'tiefk') || str_contains($k, 'truhe') || str_contains($k, 'eisfach')) return 'Gefriertruhe';
+  if (str_contains($k, 'kuhl')) return 'Kühlschrank';
+  if (str_contains($k, 'kammer') || str_contains($k, 'vorrat') || str_contains($k, 'regal')) return 'Vorratskammer';
+  return '';
+}
+// Vorrat nach Artikel zusammengefasst: [[name, qty, orte => [ort => qty], offen, mhd], ...]
+// $ort: null = alles, '' = nur Packungen ohne Lagerort, sonst nur dieser Lagerort
+function alexaStock(array $d, ?string $ort = null): array {
+  $prod = []; foreach ($d['pantry_products'] ?? [] as $p) $prod[$p['ean']] = $p;
+  $g = [];
+  foreach ($d['pantry_items'] ?? [] as $l) {
+    $loc = (string)($l['location'] ?? '');
+    if ($ort !== null && $loc !== $ort) continue;
+    $p = $prod[$l['ean']] ?? null; if (!$p) continue;
+    $name = trim((string)($p['name'] ?? '')) ?: 'Unbekannt';
+    $e = &$g[$l['ean']];
+    $e ??= ['name' => $name, 'brand' => (string)($p['brand'] ?? ''), 'qty' => 0, 'orte' => [], 'offen' => 0, 'mhd' => null];
+    $e['qty'] += (int)$l['qty'];
+    $e['orte'][$loc] = ($e['orte'][$loc] ?? 0) + (int)$l['qty'];
+    if (!empty($l['openedAt'])) $e['offen'] += (int)$l['qty'];
+    if (!empty($l['bestBefore']) && ($e['mhd'] === null || $l['bestBefore'] < $e['mhd'])) $e['mhd'] = $l['bestBefore'];
+    unset($e);
+  }
+  $g = array_values($g);
+  usort($g, fn($a, $b) => strcoll($a['name'], $b['name']));
+  return $g;
+}
+// passt ein Vorratsartikel zu dem, wonach gefragt wurde? („Milch“ findet „H-Milch“, „Eier“ findet „Freilandeier“)
+function alexaMatches(string $name, string $q): bool {
+  $q = alexaKey($q); if ($q === '') return false;
+  $words = array_map('alexaKey', preg_split('/[\s\-\/,]+/u', $name));
+  if (strlen($q) < 3) { foreach ($words as $w) if ($w !== '' && str_starts_with($w, $q)) return true; return false; }   // „Ei“ findet „Eier“
+  $stems = array_unique(array_filter([$q, preg_replace('/(en|er|n|e|s)$/', '', $q)], fn($s) => strlen($s) >= 3));
+  $whole = alexaKey($name);
+  foreach ($stems as $s) {
+    if (strlen($s) >= 4 && str_contains($whole, $s)) return true;
+    foreach ($words as $w) if ($w !== '' && str_starts_with($w, $s)) return true;
+  }
+  return false;
+}
+function alexaMhd(string $iso): string {
+  $t = strtotime($iso); $days = (int)floor(($t - strtotime('today')) / 86400);
+  $mon = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+  if ($days < 0) return 'ist seit ' . date('j', $t) . '. ' . $mon[(int)date('n', $t) - 1] . ' abgelaufen';
+  if ($days === 0) return 'läuft heute ab';
+  if ($days === 1) return 'läuft morgen ab';
+  return 'ist bis ' . date('j', $t) . '. ' . $mon[(int)date('n', $t) - 1] . ' haltbar';
+}
+function alexaMenge(int $n, string $name): string { return $n > 1 ? "$n mal $name" : $name; }
+
+// „Haben wir noch Milch?“ – Antwort für einen Artikel; $missing sammelt, was fehlt
+function alexaCheckOne(array $d, string $q, string $ort, array &$missing): string {
+  $hits = array_values(array_filter(alexaStock($d, $ort === '' ? null : $ort), fn($e) => alexaMatches($e['name'] . ' ' . $e['brand'], $q)));
+  $wo = $ort !== '' ? ' ' . alexaOrt($ort) : '';
+  if ($hits) {
+    $parts = [];
+    foreach ($hits as $e) {
+      $s = alexaMenge($e['qty'], $e['name']);
+      if ($ort === '') {
+        $orte = array_map(fn($l, $n) => (count($e['orte']) > 1 ? "$n " : '') . alexaOrt($l), array_keys($e['orte']), $e['orte']);
+        $s .= (count($orte) > 1 ? ': ' : ' ') . alexaJoin($orte);
+      } else $s .= $wo;
+      if ($e['offen']) $s .= $e['offen'] === $e['qty'] ? ($e['qty'] > 1 ? ', alle geöffnet' : ', schon geöffnet') : ", davon {$e['offen']} geöffnet";
+      if ($e['mhd']) $s .= '. ' . ($e['qty'] > 1 ? 'Die erste ' : 'Sie ') . alexaMhd($e['mhd']);
+      $parts[] = $s;
+    }
+    return 'Ja, ihr habt ' . implode('. Außerdem ', $parts) . '.';
+  }
+  // gekauft, aber noch nicht verräumt?
+  foreach ($d['pantry_inbox'] ?? [] as $x) if (alexaMatches($x['name'], $q))
+    return "{$x['name']} habt ihr gekauft, aber noch nicht verräumt.";
+  $name = alexaParse($q)[0]['name'] ?? $q;
+  if ($ort !== '' && array_filter(alexaStock($d), fn($e) => alexaMatches($e['name'] . ' ' . $e['brand'], $q)))
+    return "$name habt ihr nicht$wo, aber an einem anderen Platz im Vorrat.";
+  foreach ($d['shopping'] ?? [] as $s) if (alexaKey($s['name']) === alexaKey($name))
+    return "Nein, $name habt ihr nicht im Vorrat. Es steht aber schon auf der Einkaufsliste.";
+  $missing[] = $name;
+  return "Nein, $name habt ihr nicht" . ($wo ?: ' im Vorrat') . '.';
+}
+
 // ---------- Anfrage beantworten ----------
 function alexaHandle(string $raw, bool $verify = true): void {
   global $EMAIL, $DATA;
@@ -111,27 +219,59 @@ function alexaHandle(string $raw, bool $verify = true): void {
   $slot = trim((string)($req['request']['intent']['slots']['artikel']['value'] ?? ''));
   @file_put_contents($DATA . '/alexa.log', date('Y-m-d H:i:s') . " $type $intent $slot\n", FILE_APPEND);
 
-  if ($type === 'LaunchRequest') alexaSay('Was soll auf die Einkaufsliste?', false, 'Sag zum Beispiel: Milch und Brot.');
+  if ($type === 'LaunchRequest') alexaSay('Was soll auf die Liste, oder was möchtest du wissen?', false, 'Sag zum Beispiel: Milch und Brot. Oder frag: haben wir noch Nudeln?');
   if ($type === 'SessionEndedRequest') alexaSay('', true);
   if ($type !== 'IntentRequest') alexaSay('Das habe ich nicht verstanden.');
+
+  $attrs = $req['session']['attributes'] ?? [];
+  $ortSlot = trim((string)($req['request']['intent']['slots']['ort']['value'] ?? ''));
 
   if ($intent === 'AddItemsIntent') {
     $items = alexaParse($slot);
     if (!$items) alexaSay('Was soll auf die Liste?', false, 'Sag zum Beispiel: Milch und Brot.');
-    $added = []; $said = [];
-    db(function (&$d, &$ch) use ($items, &$added, &$said) {
-      foreach ($items as $x) {
-        $before = count($d['shopping'] ?? []);
-        shopAdd($d, $x['name'], '', '', $x['cat']);
-        $i = null; foreach ($d['shopping'] as $k => $s) if (mb_strtolower($s['name']) === mb_strtolower($x['name'])) { $i = $k; break; }
-        if ($i !== null && $x['qty'] > 1) $d['shopping'][$i]['qty'] = $x['qty'];
-        if (count($d['shopping']) > $before) $added[] = $x['name'];
-        $said[] = ($x['qty'] > 1 ? $x['qty'] . ' mal ' : '') . $x['name'];
-      }
-      $ch = true;
-    });
-    if ($added) { try { notifyShop($added); } catch (Throwable $e) { error_log('Alexa Push: ' . $e->getMessage()); } }
-    alexaSay(alexaJoin($said) . (count($said) > 1 ? ' stehen' : ' steht') . ' auf der Einkaufsliste.');
+    alexaSay(alexaAdd($items));
+  }
+  // Antwort auf „Soll ich … auf die Einkaufsliste setzen?“
+  if ($intent === 'AMAZON.YesIntent') {
+    $names = array_values(array_filter((array)($attrs['angebot'] ?? []), 'is_string'));
+    if (!$names) alexaSay('Was soll auf die Liste?', false, 'Sag zum Beispiel: Milch und Brot.');
+    $cat = alexaCatalog();
+    alexaSay(alexaAdd(array_map(fn($n) => ['name' => mb_substr($n, 0, 80), 'qty' => 1, 'cat' => $cat['catOf'][$n] ?? ''], array_slice($names, 0, 10))));
+  }
+  if ($intent === 'AMAZON.NoIntent' && !empty($attrs['angebot'])) alexaSay('Okay.');
+  if ($intent === 'StockCheckIntent') {
+    if ($slot === '') alexaSay('Wonach soll ich im Vorrat schauen?', false, 'Frag zum Beispiel: haben wir noch Milch?');
+    $d = dbRead(); $ort = alexaOrtSlot($ortSlot); $missing = []; $answers = [];
+    $parts = alexaParse($slot);
+    foreach (array_slice($parts ?: [['name' => $slot]], 0, 5) as $x) $answers[] = alexaCheckOne($d, $x['name'], $ort, $missing);
+    $text = implode(' ', $answers);
+    if ($missing) alexaSay($text . ' Soll ich ' . alexaJoin($missing) . ' auf die Einkaufsliste setzen?', false,
+      'Soll ich ' . alexaJoin($missing) . ' auf die Einkaufsliste setzen? Sag ja oder nein.', ['angebot' => $missing]);
+    alexaSay($text);
+  }
+  if ($intent === 'StockListIntent') {
+    $d = dbRead(); $ort = alexaOrtSlot($ortSlot);
+    $stock = alexaStock($d, $ort === '' ? null : $ort);
+    $inbox = count($d['pantry_inbox'] ?? []);
+    $extra = $inbox && $ort === '' ? ' ' . ($inbox === 1 ? 'Ein gekaufter Artikel ist' : "$inbox gekaufte Artikel sind") . ' noch nicht verräumt.' : '';
+    if (!$stock) alexaSay(($ort !== '' ? 'Es ist nichts ' . alexaOrt($ort) . '.' : 'Im Vorrat ist gerade nichts.') . $extra);
+    $say = fn(array $list) => alexaJoin(array_map(fn($e) => alexaMenge($e['qty'], $e['name']), $list));
+    if ($ort !== '') {
+      $n = count($stock);
+      alexaSay(ucfirst(alexaOrt($ort)) . ($n === 1 ? ' ist: ' : " sind $n Sachen: ") . $say(array_slice($stock, 0, 25)) . ($n > 25 ? ' und noch ' . ($n - 25) . ' weitere.' : '.'));
+    }
+    // ganzer Vorrat: nach Lagerort gegliedert
+    $byOrt = [];
+    foreach ($d['pantry_items'] ?? [] as $l) $byOrt[(string)($l['location'] ?? '')] = true;
+    $order = array_merge(array_keys(ALEXA_ORTE), array_diff(array_keys($byOrt), array_keys(ALEXA_ORTE)));
+    $sentences = []; $total = 0;
+    foreach ($order as $o) {
+      if (!isset($byOrt[$o])) continue;
+      $list = alexaStock($d, $o); if (!$list) continue;
+      $total += count($list);
+      $sentences[] = ucfirst(alexaOrt($o)) . ': ' . $say(array_slice($list, 0, 15)) . (count($list) > 15 ? ' und noch ' . (count($list) - 15) . ' weitere' : '') . '.';
+    }
+    alexaSay(implode(' ', $sentences) . $extra);
   }
   if ($intent === 'RemoveItemIntent') {
     $items = alexaParse($slot); $gone = [];
@@ -149,7 +289,7 @@ function alexaHandle(string $raw, bool $verify = true): void {
     $n = count($names);
     alexaSay(($n === 1 ? 'Auf der Liste steht: ' : "Auf der Liste stehen $n Sachen: ") . alexaJoin(array_slice($names, 0, 25)) . ($n > 25 ? ' und noch ' . ($n - 25) . ' weitere.' : '.'));
   }
-  if ($intent === 'AMAZON.HelpIntent') alexaSay('Sag zum Beispiel: setz Milch und Brot auf die Liste. Oder: was steht auf der Liste?', false, 'Was soll auf die Liste?');
+  if ($intent === 'AMAZON.HelpIntent') alexaSay('Sag zum Beispiel: setz Milch und Brot auf die Liste. Oder: was steht auf der Liste? Oder: haben wir noch Nudeln? Oder: was ist im Kühlschrank?', false, 'Was möchtest du wissen?');
   if (in_array($intent, ['AMAZON.StopIntent', 'AMAZON.CancelIntent', 'AMAZON.NoIntent'], true)) alexaSay('Bis später.');
   alexaSay('Das habe ich nicht verstanden. Sag zum Beispiel: setz Milch auf die Liste.', false, 'Was soll auf die Liste?');
 }
