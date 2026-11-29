@@ -66,4 +66,7 @@ und einer `kartons-config.php` daneben.
   beim Einlagern wird es wieder abgehakt.
 - **Verbrauchsprotokoll** (`pantry_log`, verbraucht/weggeworfen) für die Monatsbilanz unter `#/vorrat/bilanz`.
   „Gekocht!“ bei den Kochvorschlägen bucht die bestätigten Packungen aus (`/pantry/cooked`).
+- **Alexa-Skill:** `https://inventar.miami17.de/alexa` (nginx → `api.php?r=/alexa` → `server/alexa_lib.php`). Prüft Amazons
+  Zertifikat, Unterschrift (SHA-256), Zeitstempel und `alexa_skill_id` aus `inventar-config.php`. Sprachmodell: `alexa/sprachmodell-de.json`
+  (aus dem Katalog erzeugt), Einrichtung: `alexa/ANLEITUNG.md`. Protokoll: `inventar-data/alexa.log`.
 - Originalfotos vor dem Freistellen: `/var/www/inventar-data/photos_original/`.

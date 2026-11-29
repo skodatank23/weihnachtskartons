@@ -215,6 +215,9 @@ if ($r === '/redeem' && $m === 'POST') redeem(body());
 if ($r === '/logout' && $m === 'POST') logout();
 if ($r === '/ping') out(['ok' => true]);
 
+// Alexa-Skill: eigene Prüfung über Amazons Unterschrift statt Familien-Anmeldung (siehe alexa_lib.php)
+if ($r === '/alexa' && $m === 'POST') { require __DIR__ . '/alexa_lib.php'; alexaHandle(file_get_contents('php://input')); }
+
 $EMAIL = auth();
 dailyBackup();
 

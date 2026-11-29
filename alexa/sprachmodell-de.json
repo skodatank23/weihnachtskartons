@@ -1,0 +1,4927 @@
+{
+ "interactionModel": {
+  "languageModel": {
+   "invocationName": "inventar",
+   "intents": [
+    {
+     "name": "AddItemsIntent",
+     "slots": [
+      {
+       "name": "artikel",
+       "type": "ARTIKEL"
+      }
+     ],
+     "samples": [
+      "{artikel}",
+      "setz {artikel} auf die liste",
+      "setze {artikel} auf die liste",
+      "setz {artikel} auf die einkaufsliste",
+      "setze {artikel} auf die einkaufsliste",
+      "schreib {artikel} auf die liste",
+      "schreibe {artikel} auf die liste",
+      "{artikel} auf die liste",
+      "{artikel} auf die einkaufsliste",
+      "pack {artikel} auf die liste",
+      "füg {artikel} hinzu",
+      "füge {artikel} hinzu",
+      "ich brauche {artikel}",
+      "wir brauchen {artikel}",
+      "wir haben kein {artikel} mehr",
+      "wir haben keine {artikel} mehr",
+      "kauf {artikel}",
+      "kaufe {artikel}",
+      "noch {artikel}",
+      "dass wir {artikel} brauchen",
+      "{artikel} kaufen",
+      "{artikel} ist alle",
+      "{artikel} sind alle"
+     ]
+    },
+    {
+     "name": "RemoveItemIntent",
+     "slots": [
+      {
+       "name": "artikel",
+       "type": "ARTIKEL"
+      }
+     ],
+     "samples": [
+      "nimm {artikel} von der liste",
+      "streich {artikel}",
+      "streiche {artikel}",
+      "lösch {artikel}",
+      "lösche {artikel}",
+      "entferne {artikel}",
+      "{artikel} von der liste nehmen",
+      "{artikel} brauchen wir nicht mehr"
+     ]
+    },
+    {
+     "name": "ListIntent",
+     "slots": [],
+     "samples": [
+      "was steht auf der liste",
+      "was steht auf der einkaufsliste",
+      "lies die liste vor",
+      "lies mir die liste vor",
+      "was muss ich einkaufen",
+      "was müssen wir einkaufen",
+      "was brauchen wir",
+      "was fehlt"
+     ]
+    },
+    {
+     "name": "AMAZON.HelpIntent",
+     "samples": []
+    },
+    {
+     "name": "AMAZON.StopIntent",
+     "samples": []
+    },
+    {
+     "name": "AMAZON.CancelIntent",
+     "samples": []
+    },
+    {
+     "name": "AMAZON.NoIntent",
+     "samples": []
+    },
+    {
+     "name": "AMAZON.NavigateHomeIntent",
+     "samples": []
+    },
+    {
+     "name": "AMAZON.FallbackIntent",
+     "samples": []
+    }
+   ],
+   "types": [
+    {
+     "name": "ARTIKEL",
+     "values": [
+      {
+       "name": {
+        "value": "Äpfel"
+       }
+      },
+      {
+       "name": {
+        "value": "Bananen"
+       }
+      },
+      {
+       "name": {
+        "value": "Birnen"
+       }
+      },
+      {
+       "name": {
+        "value": "Orangen"
+       }
+      },
+      {
+       "name": {
+        "value": "Mandarinen"
+       }
+      },
+      {
+       "name": {
+        "value": "Zitronen"
+       }
+      },
+      {
+       "name": {
+        "value": "Limetten"
+       }
+      },
+      {
+       "name": {
+        "value": "Weintrauben"
+       }
+      },
+      {
+       "name": {
+        "value": "Erdbeeren"
+       }
+      },
+      {
+       "name": {
+        "value": "Heidelbeeren"
+       }
+      },
+      {
+       "name": {
+        "value": "Kiwis"
+       }
+      },
+      {
+       "name": {
+        "value": "Ananas"
+       }
+      },
+      {
+       "name": {
+        "value": "Avocado"
+       }
+      },
+      {
+       "name": {
+        "value": "Tomaten"
+       }
+      },
+      {
+       "name": {
+        "value": "Gurke"
+       }
+      },
+      {
+       "name": {
+        "value": "Paprika"
+       }
+      },
+      {
+       "name": {
+        "value": "Zucchini"
+       }
+      },
+      {
+       "name": {
+        "value": "Aubergine"
+       }
+      },
+      {
+       "name": {
+        "value": "Karotten"
+       }
+      },
+      {
+       "name": {
+        "value": "Kartoffeln"
+       }
+      },
+      {
+       "name": {
+        "value": "Süßkartoffeln"
+       }
+      },
+      {
+       "name": {
+        "value": "Zwiebeln"
+       }
+      },
+      {
+       "name": {
+        "value": "Rote Zwiebeln"
+       }
+      },
+      {
+       "name": {
+        "value": "Knoblauch"
+       }
+      },
+      {
+       "name": {
+        "value": "Ingwer"
+       }
+      },
+      {
+       "name": {
+        "value": "Lauch"
+       }
+      },
+      {
+       "name": {
+        "value": "Brokkoli"
+       }
+      },
+      {
+       "name": {
+        "value": "Blumenkohl"
+       }
+      },
+      {
+       "name": {
+        "value": "Kohlrabi"
+       }
+      },
+      {
+       "name": {
+        "value": "Spinat"
+       }
+      },
+      {
+       "name": {
+        "value": "Feldsalat"
+       }
+      },
+      {
+       "name": {
+        "value": "Eisbergsalat"
+       }
+      },
+      {
+       "name": {
+        "value": "Rucola"
+       }
+      },
+      {
+       "name": {
+        "value": "Champignons"
+       }
+      },
+      {
+       "name": {
+        "value": "Frühlingszwiebeln"
+       }
+      },
+      {
+       "name": {
+        "value": "Radieschen"
+       }
+      },
+      {
+       "name": {
+        "value": "Mais"
+       }
+      },
+      {
+       "name": {
+        "value": "Petersilie"
+       }
+      },
+      {
+       "name": {
+        "value": "Schnittlauch"
+       }
+      },
+      {
+       "name": {
+        "value": "Basilikum"
+       }
+      },
+      {
+       "name": {
+        "value": "Nektarinen"
+       }
+      },
+      {
+       "name": {
+        "value": "Pfirsiche"
+       }
+      },
+      {
+       "name": {
+        "value": "Pflaumen"
+       }
+      },
+      {
+       "name": {
+        "value": "Aprikosen"
+       }
+      },
+      {
+       "name": {
+        "value": "Kirschen"
+       }
+      },
+      {
+       "name": {
+        "value": "Himbeeren"
+       }
+      },
+      {
+       "name": {
+        "value": "Brombeeren"
+       }
+      },
+      {
+       "name": {
+        "value": "Johannisbeeren"
+       }
+      },
+      {
+       "name": {
+        "value": "Mango"
+       }
+      },
+      {
+       "name": {
+        "value": "Papaya"
+       }
+      },
+      {
+       "name": {
+        "value": "Melone"
+       }
+      },
+      {
+       "name": {
+        "value": "Wassermelone"
+       }
+      },
+      {
+       "name": {
+        "value": "Granatapfel"
+       }
+      },
+      {
+       "name": {
+        "value": "Grapefruit"
+       }
+      },
+      {
+       "name": {
+        "value": "Feigen"
+       }
+      },
+      {
+       "name": {
+        "value": "Datteln"
+       }
+      },
+      {
+       "name": {
+        "value": "Kokosnuss"
+       }
+      },
+      {
+       "name": {
+        "value": "Physalis"
+       }
+      },
+      {
+       "name": {
+        "value": "Maracuja"
+       }
+      },
+      {
+       "name": {
+        "value": "Rhabarber"
+       }
+      },
+      {
+       "name": {
+        "value": "Rosenkohl"
+       }
+      },
+      {
+       "name": {
+        "value": "Rotkohl"
+       }
+      },
+      {
+       "name": {
+        "value": "Weißkohl"
+       }
+      },
+      {
+       "name": {
+        "value": "Wirsing"
+       }
+      },
+      {
+       "name": {
+        "value": "Grünkohl"
+       }
+      },
+      {
+       "name": {
+        "value": "Sellerie"
+       }
+      },
+      {
+       "name": {
+        "value": "Staudensellerie"
+       }
+      },
+      {
+       "name": {
+        "value": "Fenchel"
+       }
+      },
+      {
+       "name": {
+        "value": "Spargel"
+       }
+      },
+      {
+       "name": {
+        "value": "Grüner Spargel"
+       }
+      },
+      {
+       "name": {
+        "value": "Rote Bete"
+       }
+      },
+      {
+       "name": {
+        "value": "Pastinaken"
+       }
+      },
+      {
+       "name": {
+        "value": "Kürbis"
+       }
+      },
+      {
+       "name": {
+        "value": "Butternutkürbis"
+       }
+      },
+      {
+       "name": {
+        "value": "Grüne Bohnen"
+       }
+      },
+      {
+       "name": {
+        "value": "Zuckerschoten"
+       }
+      },
+      {
+       "name": {
+        "value": "Mangold"
+       }
+      },
+      {
+       "name": {
+        "value": "Chinakohl"
+       }
+      },
+      {
+       "name": {
+        "value": "Römersalat"
+       }
+      },
+      {
+       "name": {
+        "value": "Kopfsalat"
+       }
+      },
+      {
+       "name": {
+        "value": "Chicorée"
+       }
+      },
+      {
+       "name": {
+        "value": "Kirschtomaten"
+       }
+      },
+      {
+       "name": {
+        "value": "Chili"
+       }
+      },
+      {
+       "name": {
+        "value": "Schalotten"
+       }
+      },
+      {
+       "name": {
+        "value": "Pilze"
+       }
+      },
+      {
+       "name": {
+        "value": "Austernpilze"
+       }
+      },
+      {
+       "name": {
+        "value": "Dill"
+       }
+      },
+      {
+       "name": {
+        "value": "Minze"
+       }
+      },
+      {
+       "name": {
+        "value": "Rosmarin"
+       }
+      },
+      {
+       "name": {
+        "value": "Thymian"
+       }
+      },
+      {
+       "name": {
+        "value": "Koriander"
+       }
+      },
+      {
+       "name": {
+        "value": "Kresse"
+       }
+      },
+      {
+       "name": {
+        "value": "Oliven"
+       }
+      },
+      {
+       "name": {
+        "value": "Salatmischung"
+       }
+      },
+      {
+       "name": {
+        "value": "Brot"
+       }
+      },
+      {
+       "name": {
+        "value": "Toastbrot"
+       }
+      },
+      {
+       "name": {
+        "value": "Vollkornbrot"
+       }
+      },
+      {
+       "name": {
+        "value": "Brötchen"
+       }
+      },
+      {
+       "name": {
+        "value": "Laugenbrezeln"
+       }
+      },
+      {
+       "name": {
+        "value": "Baguette"
+       }
+      },
+      {
+       "name": {
+        "value": "Knäckebrot"
+       }
+      },
+      {
+       "name": {
+        "value": "Croissants"
+       }
+      },
+      {
+       "name": {
+        "value": "Wraps"
+       }
+      },
+      {
+       "name": {
+        "value": "Zwieback"
+       }
+      },
+      {
+       "name": {
+        "value": "Roggenbrot"
+       }
+      },
+      {
+       "name": {
+        "value": "Dinkelbrot"
+       }
+      },
+      {
+       "name": {
+        "value": "Pumpernickel"
+       }
+      },
+      {
+       "name": {
+        "value": "Ciabatta"
+       }
+      },
+      {
+       "name": {
+        "value": "Fladenbrot"
+       }
+      },
+      {
+       "name": {
+        "value": "Pita"
+       }
+      },
+      {
+       "name": {
+        "value": "Bagels"
+       }
+      },
+      {
+       "name": {
+        "value": "Burgerbrötchen"
+       }
+      },
+      {
+       "name": {
+        "value": "Hot-Dog-Brötchen"
+       }
+      },
+      {
+       "name": {
+        "value": "Aufbackbrötchen"
+       }
+      },
+      {
+       "name": {
+        "value": "Laugenstangen"
+       }
+      },
+      {
+       "name": {
+        "value": "Berliner"
+       }
+      },
+      {
+       "name": {
+        "value": "Donuts"
+       }
+      },
+      {
+       "name": {
+        "value": "Muffins"
+       }
+      },
+      {
+       "name": {
+        "value": "Waffeln"
+       }
+      },
+      {
+       "name": {
+        "value": "Tortenboden"
+       }
+      },
+      {
+       "name": {
+        "value": "Milch"
+       }
+      },
+      {
+       "name": {
+        "value": "Käse"
+       }
+      },
+      {
+       "name": {
+        "value": "Hafermilch"
+       }
+      },
+      {
+       "name": {
+        "value": "Butter"
+       }
+      },
+      {
+       "name": {
+        "value": "Margarine"
+       }
+      },
+      {
+       "name": {
+        "value": "Sahne"
+       }
+      },
+      {
+       "name": {
+        "value": "Schmand"
+       }
+      },
+      {
+       "name": {
+        "value": "Saure Sahne"
+       }
+      },
+      {
+       "name": {
+        "value": "Crème fraîche"
+       }
+      },
+      {
+       "name": {
+        "value": "Joghurt"
+       }
+      },
+      {
+       "name": {
+        "value": "Naturjoghurt"
+       }
+      },
+      {
+       "name": {
+        "value": "Quark"
+       }
+      },
+      {
+       "name": {
+        "value": "Frischkäse"
+       }
+      },
+      {
+       "name": {
+        "value": "Mozzarella"
+       }
+      },
+      {
+       "name": {
+        "value": "Feta"
+       }
+      },
+      {
+       "name": {
+        "value": "Gouda"
+       }
+      },
+      {
+       "name": {
+        "value": "Emmentaler"
+       }
+      },
+      {
+       "name": {
+        "value": "Parmesan"
+       }
+      },
+      {
+       "name": {
+        "value": "Reibekäse"
+       }
+      },
+      {
+       "name": {
+        "value": "Käseaufschnitt"
+       }
+      },
+      {
+       "name": {
+        "value": "Eier"
+       }
+      },
+      {
+       "name": {
+        "value": "Pudding"
+       }
+      },
+      {
+       "name": {
+        "value": "Milchreis"
+       }
+      },
+      {
+       "name": {
+        "value": "Laktosefreie Milch"
+       }
+      },
+      {
+       "name": {
+        "value": "Buttermilch"
+       }
+      },
+      {
+       "name": {
+        "value": "Kefir"
+       }
+      },
+      {
+       "name": {
+        "value": "Sojamilch"
+       }
+      },
+      {
+       "name": {
+        "value": "Mandelmilch"
+       }
+      },
+      {
+       "name": {
+        "value": "Kondensmilch"
+       }
+      },
+      {
+       "name": {
+        "value": "Sprühsahne"
+       }
+      },
+      {
+       "name": {
+        "value": "Griechischer Joghurt"
+       }
+      },
+      {
+       "name": {
+        "value": "Skyr"
+       }
+      },
+      {
+       "name": {
+        "value": "Trinkjoghurt"
+       }
+      },
+      {
+       "name": {
+        "value": "Kräuterbutter"
+       }
+      },
+      {
+       "name": {
+        "value": "Mascarpone"
+       }
+      },
+      {
+       "name": {
+        "value": "Ricotta"
+       }
+      },
+      {
+       "name": {
+        "value": "Hüttenkäse"
+       }
+      },
+      {
+       "name": {
+        "value": "Camembert"
+       }
+      },
+      {
+       "name": {
+        "value": "Brie"
+       }
+      },
+      {
+       "name": {
+        "value": "Halloumi"
+       }
+      },
+      {
+       "name": {
+        "value": "Ziegenkäse"
+       }
+      },
+      {
+       "name": {
+        "value": "Blauschimmelkäse"
+       }
+      },
+      {
+       "name": {
+        "value": "Schmelzkäse"
+       }
+      },
+      {
+       "name": {
+        "value": "Pizzakäse"
+       }
+      },
+      {
+       "name": {
+        "value": "Raclettekäse"
+       }
+      },
+      {
+       "name": {
+        "value": "Wachteleier"
+       }
+      },
+      {
+       "name": {
+        "value": "Vanillesoße"
+       }
+      },
+      {
+       "name": {
+        "value": "Grießpudding"
+       }
+      },
+      {
+       "name": {
+        "value": "Fleisch"
+       }
+      },
+      {
+       "name": {
+        "value": "Wurst"
+       }
+      },
+      {
+       "name": {
+        "value": "Aufschnitt"
+       }
+      },
+      {
+       "name": {
+        "value": "Hackfleisch"
+       }
+      },
+      {
+       "name": {
+        "value": "Hähnchenbrust"
+       }
+      },
+      {
+       "name": {
+        "value": "Hähnchenschenkel"
+       }
+      },
+      {
+       "name": {
+        "value": "Putenbrust"
+       }
+      },
+      {
+       "name": {
+        "value": "Schnitzel"
+       }
+      },
+      {
+       "name": {
+        "value": "Bratwurst"
+       }
+      },
+      {
+       "name": {
+        "value": "Wiener Würstchen"
+       }
+      },
+      {
+       "name": {
+        "value": "Salami"
+       }
+      },
+      {
+       "name": {
+        "value": "Schinken"
+       }
+      },
+      {
+       "name": {
+        "value": "Kochschinken"
+       }
+      },
+      {
+       "name": {
+        "value": "Speck"
+       }
+      },
+      {
+       "name": {
+        "value": "Leberwurst"
+       }
+      },
+      {
+       "name": {
+        "value": "Lachs"
+       }
+      },
+      {
+       "name": {
+        "value": "Thunfisch"
+       }
+      },
+      {
+       "name": {
+        "value": "Fischstäbchen"
+       }
+      },
+      {
+       "name": {
+        "value": "Garnelen"
+       }
+      },
+      {
+       "name": {
+        "value": "Rindfleisch"
+       }
+      },
+      {
+       "name": {
+        "value": "Gulasch"
+       }
+      },
+      {
+       "name": {
+        "value": "Rinderrouladen"
+       }
+      },
+      {
+       "name": {
+        "value": "Steak"
+       }
+      },
+      {
+       "name": {
+        "value": "Schweinebauch"
+       }
+      },
+      {
+       "name": {
+        "value": "Schweinefilet"
+       }
+      },
+      {
+       "name": {
+        "value": "Koteletts"
+       }
+      },
+      {
+       "name": {
+        "value": "Nackensteaks"
+       }
+      },
+      {
+       "name": {
+        "value": "Spareribs"
+       }
+      },
+      {
+       "name": {
+        "value": "Hähnchen"
+       }
+      },
+      {
+       "name": {
+        "value": "Chicken Wings"
+       }
+      },
+      {
+       "name": {
+        "value": "Hähnchengeschnetzeltes"
+       }
+      },
+      {
+       "name": {
+        "value": "Lammkoteletts"
+       }
+      },
+      {
+       "name": {
+        "value": "Leberkäse"
+       }
+      },
+      {
+       "name": {
+        "value": "Frikadellen"
+       }
+      },
+      {
+       "name": {
+        "value": "Mett"
+       }
+      },
+      {
+       "name": {
+        "value": "Cabanossi"
+       }
+      },
+      {
+       "name": {
+        "value": "Mortadella"
+       }
+      },
+      {
+       "name": {
+        "value": "Chorizo"
+       }
+      },
+      {
+       "name": {
+        "value": "Weißwürste"
+       }
+      },
+      {
+       "name": {
+        "value": "Nürnberger Würstchen"
+       }
+      },
+      {
+       "name": {
+        "value": "Geflügelwurst"
+       }
+      },
+      {
+       "name": {
+        "value": "Forelle"
+       }
+      },
+      {
+       "name": {
+        "value": "Kabeljau"
+       }
+      },
+      {
+       "name": {
+        "value": "Seelachs"
+       }
+      },
+      {
+       "name": {
+        "value": "Räucherlachs"
+       }
+      },
+      {
+       "name": {
+        "value": "Hering"
+       }
+      },
+      {
+       "name": {
+        "value": "Makrele"
+       }
+      },
+      {
+       "name": {
+        "value": "Sardinen"
+       }
+      },
+      {
+       "name": {
+        "value": "Matjes"
+       }
+      },
+      {
+       "name": {
+        "value": "Muscheln"
+       }
+      },
+      {
+       "name": {
+        "value": "Calamari"
+       }
+      },
+      {
+       "name": {
+        "value": "Surimi"
+       }
+      },
+      {
+       "name": {
+        "value": "Tofu"
+       }
+      },
+      {
+       "name": {
+        "value": "Vegane Würstchen"
+       }
+      },
+      {
+       "name": {
+        "value": "Veggie-Burger"
+       }
+      },
+      {
+       "name": {
+        "value": "Spaghetti"
+       }
+      },
+      {
+       "name": {
+        "value": "Penne"
+       }
+      },
+      {
+       "name": {
+        "value": "Fusilli"
+       }
+      },
+      {
+       "name": {
+        "value": "Lasagneplatten"
+       }
+      },
+      {
+       "name": {
+        "value": "Spätzle"
+       }
+      },
+      {
+       "name": {
+        "value": "Reis"
+       }
+      },
+      {
+       "name": {
+        "value": "Basmatireis"
+       }
+      },
+      {
+       "name": {
+        "value": "Couscous"
+       }
+      },
+      {
+       "name": {
+        "value": "Linsen"
+       }
+      },
+      {
+       "name": {
+        "value": "Kichererbsen"
+       }
+      },
+      {
+       "name": {
+        "value": "Kidneybohnen"
+       }
+      },
+      {
+       "name": {
+        "value": "Passierte Tomaten"
+       }
+      },
+      {
+       "name": {
+        "value": "Gehackte Tomaten"
+       }
+      },
+      {
+       "name": {
+        "value": "Tomatenmark"
+       }
+      },
+      {
+       "name": {
+        "value": "Kokosmilch"
+       }
+      },
+      {
+       "name": {
+        "value": "Brühe"
+       }
+      },
+      {
+       "name": {
+        "value": "Ravioli"
+       }
+      },
+      {
+       "name": {
+        "value": "Tagliatelle"
+       }
+      },
+      {
+       "name": {
+        "value": "Makkaroni"
+       }
+      },
+      {
+       "name": {
+        "value": "Farfalle"
+       }
+      },
+      {
+       "name": {
+        "value": "Tortellini"
+       }
+      },
+      {
+       "name": {
+        "value": "Gnocchi"
+       }
+      },
+      {
+       "name": {
+        "value": "Glasnudeln"
+       }
+      },
+      {
+       "name": {
+        "value": "Mie-Nudeln"
+       }
+      },
+      {
+       "name": {
+        "value": "Risottoreis"
+       }
+      },
+      {
+       "name": {
+        "value": "Bulgur"
+       }
+      },
+      {
+       "name": {
+        "value": "Quinoa"
+       }
+      },
+      {
+       "name": {
+        "value": "Polenta"
+       }
+      },
+      {
+       "name": {
+        "value": "Weiße Bohnen"
+       }
+      },
+      {
+       "name": {
+        "value": "Sauerkraut"
+       }
+      },
+      {
+       "name": {
+        "value": "Gewürzgurken"
+       }
+      },
+      {
+       "name": {
+        "value": "Apfelmus"
+       }
+      },
+      {
+       "name": {
+        "value": "Tomatensoße"
+       }
+      },
+      {
+       "name": {
+        "value": "Pesto"
+       }
+      },
+      {
+       "name": {
+        "value": "Eintopf"
+       }
+      },
+      {
+       "name": {
+        "value": "Tütensuppe"
+       }
+      },
+      {
+       "name": {
+        "value": "Instant-Nudeln"
+       }
+      },
+      {
+       "name": {
+        "value": "Kartoffelpüree"
+       }
+      },
+      {
+       "name": {
+        "value": "Kartoffelknödel"
+       }
+      },
+      {
+       "name": {
+        "value": "Semmelknödel"
+       }
+      },
+      {
+       "name": {
+        "value": "Kapern"
+       }
+      },
+      {
+       "name": {
+        "value": "Getrocknete Tomaten"
+       }
+      },
+      {
+       "name": {
+        "value": "Jalapeños"
+       }
+      },
+      {
+       "name": {
+        "value": "Mehl"
+       }
+      },
+      {
+       "name": {
+        "value": "Zucker"
+       }
+      },
+      {
+       "name": {
+        "value": "Puderzucker"
+       }
+      },
+      {
+       "name": {
+        "value": "Backpulver"
+       }
+      },
+      {
+       "name": {
+        "value": "Hefe"
+       }
+      },
+      {
+       "name": {
+        "value": "Vanillezucker"
+       }
+      },
+      {
+       "name": {
+        "value": "Speisestärke"
+       }
+      },
+      {
+       "name": {
+        "value": "Salz"
+       }
+      },
+      {
+       "name": {
+        "value": "Pfeffer"
+       }
+      },
+      {
+       "name": {
+        "value": "Paprikapulver"
+       }
+      },
+      {
+       "name": {
+        "value": "Curry"
+       }
+      },
+      {
+       "name": {
+        "value": "Oregano"
+       }
+      },
+      {
+       "name": {
+        "value": "Zimt"
+       }
+      },
+      {
+       "name": {
+        "value": "Öl"
+       }
+      },
+      {
+       "name": {
+        "value": "Olivenöl"
+       }
+      },
+      {
+       "name": {
+        "value": "Essig"
+       }
+      },
+      {
+       "name": {
+        "value": "Senf"
+       }
+      },
+      {
+       "name": {
+        "value": "Ketchup"
+       }
+      },
+      {
+       "name": {
+        "value": "Mayonnaise"
+       }
+      },
+      {
+       "name": {
+        "value": "Sojasoße"
+       }
+      },
+      {
+       "name": {
+        "value": "Honig"
+       }
+      },
+      {
+       "name": {
+        "value": "Dinkelmehl"
+       }
+      },
+      {
+       "name": {
+        "value": "Brauner Zucker"
+       }
+      },
+      {
+       "name": {
+        "value": "Gelierzucker"
+       }
+      },
+      {
+       "name": {
+        "value": "Trockenhefe"
+       }
+      },
+      {
+       "name": {
+        "value": "Schokotropfen"
+       }
+      },
+      {
+       "name": {
+        "value": "Kakaopulver"
+       }
+      },
+      {
+       "name": {
+        "value": "Mandeln"
+       }
+      },
+      {
+       "name": {
+        "value": "Haselnüsse"
+       }
+      },
+      {
+       "name": {
+        "value": "Walnüsse"
+       }
+      },
+      {
+       "name": {
+        "value": "Gemahlene Mandeln"
+       }
+      },
+      {
+       "name": {
+        "value": "Kokosraspeln"
+       }
+      },
+      {
+       "name": {
+        "value": "Rosinen"
+       }
+      },
+      {
+       "name": {
+        "value": "Streusel"
+       }
+      },
+      {
+       "name": {
+        "value": "Puddingpulver"
+       }
+      },
+      {
+       "name": {
+        "value": "Gelatine"
+       }
+      },
+      {
+       "name": {
+        "value": "Muskatnuss"
+       }
+      },
+      {
+       "name": {
+        "value": "Kreuzkümmel"
+       }
+      },
+      {
+       "name": {
+        "value": "Chiliflocken"
+       }
+      },
+      {
+       "name": {
+        "value": "Lorbeerblätter"
+       }
+      },
+      {
+       "name": {
+        "value": "Kräuter der Provence"
+       }
+      },
+      {
+       "name": {
+        "value": "Rapsöl"
+       }
+      },
+      {
+       "name": {
+        "value": "Balsamico"
+       }
+      },
+      {
+       "name": {
+        "value": "Remoulade"
+       }
+      },
+      {
+       "name": {
+        "value": "Grillsoße"
+       }
+      },
+      {
+       "name": {
+        "value": "Meerrettich"
+       }
+      },
+      {
+       "name": {
+        "value": "Ahornsirup"
+       }
+      },
+      {
+       "name": {
+        "value": "Sambal Oelek"
+       }
+      },
+      {
+       "name": {
+        "value": "Salatdressing"
+       }
+      },
+      {
+       "name": {
+        "value": "Müsli"
+       }
+      },
+      {
+       "name": {
+        "value": "Haferflocken"
+       }
+      },
+      {
+       "name": {
+        "value": "Cornflakes"
+       }
+      },
+      {
+       "name": {
+        "value": "Marmelade"
+       }
+      },
+      {
+       "name": {
+        "value": "Nutella"
+       }
+      },
+      {
+       "name": {
+        "value": "Erdnussbutter"
+       }
+      },
+      {
+       "name": {
+        "value": "Kaffee"
+       }
+      },
+      {
+       "name": {
+        "value": "Kaffeebohnen"
+       }
+      },
+      {
+       "name": {
+        "value": "Tee"
+       }
+      },
+      {
+       "name": {
+        "value": "Kakao"
+       }
+      },
+      {
+       "name": {
+        "value": "Granola"
+       }
+      },
+      {
+       "name": {
+        "value": "Schoko-Müsli"
+       }
+      },
+      {
+       "name": {
+        "value": "Instantkaffee"
+       }
+      },
+      {
+       "name": {
+        "value": "Kaffeepads"
+       }
+      },
+      {
+       "name": {
+        "value": "Kaffeekapseln"
+       }
+      },
+      {
+       "name": {
+        "value": "Espresso"
+       }
+      },
+      {
+       "name": {
+        "value": "Kräutertee"
+       }
+      },
+      {
+       "name": {
+        "value": "Grüner Tee"
+       }
+      },
+      {
+       "name": {
+        "value": "Früchtetee"
+       }
+      },
+      {
+       "name": {
+        "value": "Kaffeesahne"
+       }
+      },
+      {
+       "name": {
+        "value": "Schokolade"
+       }
+      },
+      {
+       "name": {
+        "value": "Kekse"
+       }
+      },
+      {
+       "name": {
+        "value": "Gummibärchen"
+       }
+      },
+      {
+       "name": {
+        "value": "Chips"
+       }
+      },
+      {
+       "name": {
+        "value": "Salzstangen"
+       }
+      },
+      {
+       "name": {
+        "value": "Nüsse"
+       }
+      },
+      {
+       "name": {
+        "value": "Popcorn"
+       }
+      },
+      {
+       "name": {
+        "value": "Eis"
+       }
+      },
+      {
+       "name": {
+        "value": "Kuchen"
+       }
+      },
+      {
+       "name": {
+        "value": "Pralinen"
+       }
+      },
+      {
+       "name": {
+        "value": "Schokoriegel"
+       }
+      },
+      {
+       "name": {
+        "value": "Weiße Schokolade"
+       }
+      },
+      {
+       "name": {
+        "value": "Vollmilchschokolade"
+       }
+      },
+      {
+       "name": {
+        "value": "Lakritz"
+       }
+      },
+      {
+       "name": {
+        "value": "Bonbons"
+       }
+      },
+      {
+       "name": {
+        "value": "Kaugummi"
+       }
+      },
+      {
+       "name": {
+        "value": "Marshmallows"
+       }
+      },
+      {
+       "name": {
+        "value": "Lebkuchen"
+       }
+      },
+      {
+       "name": {
+        "value": "Spekulatius"
+       }
+      },
+      {
+       "name": {
+        "value": "Butterkekse"
+       }
+      },
+      {
+       "name": {
+        "value": "Reiswaffeln"
+       }
+      },
+      {
+       "name": {
+        "value": "Müsliriegel"
+       }
+      },
+      {
+       "name": {
+        "value": "Erdnüsse"
+       }
+      },
+      {
+       "name": {
+        "value": "Cracker"
+       }
+      },
+      {
+       "name": {
+        "value": "Tortillachips"
+       }
+      },
+      {
+       "name": {
+        "value": "Erdnussflips"
+       }
+      },
+      {
+       "name": {
+        "value": "Studentenfutter"
+       }
+      },
+      {
+       "name": {
+        "value": "Trockenobst"
+       }
+      },
+      {
+       "name": {
+        "value": "Fruchtgummi"
+       }
+      },
+      {
+       "name": {
+        "value": "Schokoküsse"
+       }
+      },
+      {
+       "name": {
+        "value": "Torte"
+       }
+      },
+      {
+       "name": {
+        "value": "Eis am Stiel"
+       }
+      },
+      {
+       "name": {
+        "value": "Eiscreme"
+       }
+      },
+      {
+       "name": {
+        "value": "Wasser"
+       }
+      },
+      {
+       "name": {
+        "value": "Sprudel"
+       }
+      },
+      {
+       "name": {
+        "value": "Apfelsaft"
+       }
+      },
+      {
+       "name": {
+        "value": "Orangensaft"
+       }
+      },
+      {
+       "name": {
+        "value": "Apfelschorle"
+       }
+      },
+      {
+       "name": {
+        "value": "Cola"
+       }
+      },
+      {
+       "name": {
+        "value": "Limonade"
+       }
+      },
+      {
+       "name": {
+        "value": "Bier"
+       }
+      },
+      {
+       "name": {
+        "value": "Wein"
+       }
+      },
+      {
+       "name": {
+        "value": "Sekt"
+       }
+      },
+      {
+       "name": {
+        "value": "Energydrink"
+       }
+      },
+      {
+       "name": {
+        "value": "Eistee"
+       }
+      },
+      {
+       "name": {
+        "value": "Tonic Water"
+       }
+      },
+      {
+       "name": {
+        "value": "Multivitaminsaft"
+       }
+      },
+      {
+       "name": {
+        "value": "Traubensaft"
+       }
+      },
+      {
+       "name": {
+        "value": "Kirschsaft"
+       }
+      },
+      {
+       "name": {
+        "value": "Smoothie"
+       }
+      },
+      {
+       "name": {
+        "value": "Sportgetränk"
+       }
+      },
+      {
+       "name": {
+        "value": "Radler"
+       }
+      },
+      {
+       "name": {
+        "value": "Alkoholfreies Bier"
+       }
+      },
+      {
+       "name": {
+        "value": "Weißbier"
+       }
+      },
+      {
+       "name": {
+        "value": "Weißwein"
+       }
+      },
+      {
+       "name": {
+        "value": "Rosé"
+       }
+      },
+      {
+       "name": {
+        "value": "Whisky"
+       }
+      },
+      {
+       "name": {
+        "value": "Wodka"
+       }
+      },
+      {
+       "name": {
+        "value": "Rum"
+       }
+      },
+      {
+       "name": {
+        "value": "Gin"
+       }
+      },
+      {
+       "name": {
+        "value": "Likör"
+       }
+      },
+      {
+       "name": {
+        "value": "Glühwein"
+       }
+      },
+      {
+       "name": {
+        "value": "Sirup"
+       }
+      },
+      {
+       "name": {
+        "value": "Getränkedosen"
+       }
+      },
+      {
+       "name": {
+        "value": "Pizza"
+       }
+      },
+      {
+       "name": {
+        "value": "Pommes"
+       }
+      },
+      {
+       "name": {
+        "value": "TK-Gemüse"
+       }
+      },
+      {
+       "name": {
+        "value": "TK-Spinat"
+       }
+      },
+      {
+       "name": {
+        "value": "Erbsen"
+       }
+      },
+      {
+       "name": {
+        "value": "Kroketten"
+       }
+      },
+      {
+       "name": {
+        "value": "Fischfilet"
+       }
+      },
+      {
+       "name": {
+        "value": "Eiswürfel"
+       }
+      },
+      {
+       "name": {
+        "value": "TK-Beeren"
+       }
+      },
+      {
+       "name": {
+        "value": "Lasagne"
+       }
+      },
+      {
+       "name": {
+        "value": "Blätterteig"
+       }
+      },
+      {
+       "name": {
+        "value": "Pizzateig"
+       }
+      },
+      {
+       "name": {
+        "value": "Frühlingsrollen"
+       }
+      },
+      {
+       "name": {
+        "value": "Chicken Nuggets"
+       }
+      },
+      {
+       "name": {
+        "value": "Kartoffelpuffer"
+       }
+      },
+      {
+       "name": {
+        "value": "Kartoffelecken"
+       }
+      },
+      {
+       "name": {
+        "value": "Schlemmerfilet"
+       }
+      },
+      {
+       "name": {
+        "value": "TK-Kräuter"
+       }
+      },
+      {
+       "name": {
+        "value": "Spülmittel"
+       }
+      },
+      {
+       "name": {
+        "value": "Spülmaschinentabs"
+       }
+      },
+      {
+       "name": {
+        "value": "Waschmittel"
+       }
+      },
+      {
+       "name": {
+        "value": "Weichspüler"
+       }
+      },
+      {
+       "name": {
+        "value": "Küchenrolle"
+       }
+      },
+      {
+       "name": {
+        "value": "Toilettenpapier"
+       }
+      },
+      {
+       "name": {
+        "value": "Taschentücher"
+       }
+      },
+      {
+       "name": {
+        "value": "Müllbeutel"
+       }
+      },
+      {
+       "name": {
+        "value": "Alufolie"
+       }
+      },
+      {
+       "name": {
+        "value": "Frischhaltefolie"
+       }
+      },
+      {
+       "name": {
+        "value": "Backpapier"
+       }
+      },
+      {
+       "name": {
+        "value": "Gefrierbeutel"
+       }
+      },
+      {
+       "name": {
+        "value": "Schwämme"
+       }
+      },
+      {
+       "name": {
+        "value": "Batterien"
+       }
+      },
+      {
+       "name": {
+        "value": "Kerzen"
+       }
+      },
+      {
+       "name": {
+        "value": "Allzweckreiniger"
+       }
+      },
+      {
+       "name": {
+        "value": "Glasreiniger"
+       }
+      },
+      {
+       "name": {
+        "value": "WC-Reiniger"
+       }
+      },
+      {
+       "name": {
+        "value": "Entkalker"
+       }
+      },
+      {
+       "name": {
+        "value": "Klarspüler"
+       }
+      },
+      {
+       "name": {
+        "value": "Spülmaschinensalz"
+       }
+      },
+      {
+       "name": {
+        "value": "Putzlappen"
+       }
+      },
+      {
+       "name": {
+        "value": "Servietten"
+       }
+      },
+      {
+       "name": {
+        "value": "Pappteller"
+       }
+      },
+      {
+       "name": {
+        "value": "Feuerzeug"
+       }
+      },
+      {
+       "name": {
+        "value": "Streichhölzer"
+       }
+      },
+      {
+       "name": {
+        "value": "Teelichter"
+       }
+      },
+      {
+       "name": {
+        "value": "Glühbirne"
+       }
+      },
+      {
+       "name": {
+        "value": "Klebeband"
+       }
+      },
+      {
+       "name": {
+        "value": "Kaffeefilter"
+       }
+      },
+      {
+       "name": {
+        "value": "Handseife"
+       }
+      },
+      {
+       "name": {
+        "value": "Staubsaugerbeutel"
+       }
+      },
+      {
+       "name": {
+        "value": "Grillkohle"
+       }
+      },
+      {
+       "name": {
+        "value": "Wäscheklammern"
+       }
+      },
+      {
+       "name": {
+        "value": "Gummihandschuhe"
+       }
+      },
+      {
+       "name": {
+        "value": "Zahnpasta"
+       }
+      },
+      {
+       "name": {
+        "value": "Zahnbürste"
+       }
+      },
+      {
+       "name": {
+        "value": "Duschgel"
+       }
+      },
+      {
+       "name": {
+        "value": "Shampoo"
+       }
+      },
+      {
+       "name": {
+        "value": "Spülung"
+       }
+      },
+      {
+       "name": {
+        "value": "Deo"
+       }
+      },
+      {
+       "name": {
+        "value": "Seife"
+       }
+      },
+      {
+       "name": {
+        "value": "Handcreme"
+       }
+      },
+      {
+       "name": {
+        "value": "Sonnencreme"
+       }
+      },
+      {
+       "name": {
+        "value": "Rasierer"
+       }
+      },
+      {
+       "name": {
+        "value": "Wattepads"
+       }
+      },
+      {
+       "name": {
+        "value": "Pflaster"
+       }
+      },
+      {
+       "name": {
+        "value": "Zahnseide"
+       }
+      },
+      {
+       "name": {
+        "value": "Mundspülung"
+       }
+      },
+      {
+       "name": {
+        "value": "Bodylotion"
+       }
+      },
+      {
+       "name": {
+        "value": "Gesichtscreme"
+       }
+      },
+      {
+       "name": {
+        "value": "Lippenpflege"
+       }
+      },
+      {
+       "name": {
+        "value": "Wattestäbchen"
+       }
+      },
+      {
+       "name": {
+        "value": "Rasierschaum"
+       }
+      },
+      {
+       "name": {
+        "value": "Damenbinden"
+       }
+      },
+      {
+       "name": {
+        "value": "Tampons"
+       }
+      },
+      {
+       "name": {
+        "value": "Haargel"
+       }
+      },
+      {
+       "name": {
+        "value": "Haarspray"
+       }
+      },
+      {
+       "name": {
+        "value": "Feuchttücher"
+       }
+      },
+      {
+       "name": {
+        "value": "Desinfektionsmittel"
+       }
+      },
+      {
+       "name": {
+        "value": "Vitamine"
+       }
+      },
+      {
+       "name": {
+        "value": "Schmerztabletten"
+       }
+      },
+      {
+       "name": {
+        "value": "Hustenbonbons"
+       }
+      },
+      {
+       "name": {
+        "value": "Aufsteckbürsten"
+       }
+      },
+      {
+       "name": {
+        "value": "Nagelfeile"
+       }
+      },
+      {
+       "name": {
+        "value": "Windeln"
+       }
+      },
+      {
+       "name": {
+        "value": "Babybrei"
+       }
+      },
+      {
+       "name": {
+        "value": "Babymilch"
+       }
+      },
+      {
+       "name": {
+        "value": "Babytücher"
+       }
+      },
+      {
+       "name": {
+        "value": "Schnuller"
+       }
+      },
+      {
+       "name": {
+        "value": "Katzenfutter"
+       }
+      },
+      {
+       "name": {
+        "value": "Hundefutter"
+       }
+      },
+      {
+       "name": {
+        "value": "Katzenstreu"
+       }
+      },
+      {
+       "name": {
+        "value": "Hundeleckerli"
+       }
+      },
+      {
+       "name": {
+        "value": "Vogelfutter"
+       }
+      },
+      {
+       "name": {
+        "value": "Kauknochen"
+       }
+      },
+      {
+       "name": {
+        "value": "Red Bull"
+       }
+      },
+      {
+       "name": {
+        "value": "RedBull"
+       }
+      },
+      {
+       "name": {
+        "value": "Monster"
+       }
+      },
+      {
+       "name": {
+        "value": "Monster Energy"
+       }
+      },
+      {
+       "name": {
+        "value": "Rockstar"
+       }
+      },
+      {
+       "name": {
+        "value": "Energy"
+       }
+      },
+      {
+       "name": {
+        "value": "Energy Drink"
+       }
+      },
+      {
+       "name": {
+        "value": "Effect"
+       }
+      },
+      {
+       "name": {
+        "value": "Coca-Cola"
+       }
+      },
+      {
+       "name": {
+        "value": "Coca Cola"
+       }
+      },
+      {
+       "name": {
+        "value": "Coke"
+       }
+      },
+      {
+       "name": {
+        "value": "Cola Zero"
+       }
+      },
+      {
+       "name": {
+        "value": "Coke Zero"
+       }
+      },
+      {
+       "name": {
+        "value": "Pepsi"
+       }
+      },
+      {
+       "name": {
+        "value": "Spezi"
+       }
+      },
+      {
+       "name": {
+        "value": "Mezzo Mix"
+       }
+      },
+      {
+       "name": {
+        "value": "Fritz-Kola"
+       }
+      },
+      {
+       "name": {
+        "value": "Afri Cola"
+       }
+      },
+      {
+       "name": {
+        "value": "Fanta"
+       }
+      },
+      {
+       "name": {
+        "value": "Sprite"
+       }
+      },
+      {
+       "name": {
+        "value": "7up"
+       }
+      },
+      {
+       "name": {
+        "value": "Bionade"
+       }
+      },
+      {
+       "name": {
+        "value": "Club-Mate"
+       }
+      },
+      {
+       "name": {
+        "value": "Mate"
+       }
+      },
+      {
+       "name": {
+        "value": "Brause"
+       }
+      },
+      {
+       "name": {
+        "value": "Zitronenlimonade"
+       }
+      },
+      {
+       "name": {
+        "value": "O-Saft"
+       }
+      },
+      {
+       "name": {
+        "value": "Valensina"
+       }
+      },
+      {
+       "name": {
+        "value": "Hohes C"
+       }
+      },
+      {
+       "name": {
+        "value": "Capri-Sun"
+       }
+      },
+      {
+       "name": {
+        "value": "Capri Sonne"
+       }
+      },
+      {
+       "name": {
+        "value": "Saft"
+       }
+      },
+      {
+       "name": {
+        "value": "Granini"
+       }
+      },
+      {
+       "name": {
+        "value": "ACE-Saft"
+       }
+      },
+      {
+       "name": {
+        "value": "Multivitamin"
+       }
+      },
+      {
+       "name": {
+        "value": "Lipton"
+       }
+      },
+      {
+       "name": {
+        "value": "Fuze Tea"
+       }
+      },
+      {
+       "name": {
+        "value": "Pfanner"
+       }
+      },
+      {
+       "name": {
+        "value": "Ice Tea"
+       }
+      },
+      {
+       "name": {
+        "value": "Gatorade"
+       }
+      },
+      {
+       "name": {
+        "value": "Powerade"
+       }
+      },
+      {
+       "name": {
+        "value": "Isostar"
+       }
+      },
+      {
+       "name": {
+        "value": "Schweppes"
+       }
+      },
+      {
+       "name": {
+        "value": "Bitter Lemon"
+       }
+      },
+      {
+       "name": {
+        "value": "Ginger Ale"
+       }
+      },
+      {
+       "name": {
+        "value": "Stilles Wasser"
+       }
+      },
+      {
+       "name": {
+        "value": "Volvic"
+       }
+      },
+      {
+       "name": {
+        "value": "Evian"
+       }
+      },
+      {
+       "name": {
+        "value": "Vittel"
+       }
+      },
+      {
+       "name": {
+        "value": "Mineralwasser"
+       }
+      },
+      {
+       "name": {
+        "value": "Sprudelwasser"
+       }
+      },
+      {
+       "name": {
+        "value": "Gerolsteiner"
+       }
+      },
+      {
+       "name": {
+        "value": "Adelholzener"
+       }
+      },
+      {
+       "name": {
+        "value": "Selters"
+       }
+      },
+      {
+       "name": {
+        "value": "Medium"
+       }
+      },
+      {
+       "name": {
+        "value": "Apfelsaftschorle"
+       }
+      },
+      {
+       "name": {
+        "value": "Schorle"
+       }
+      },
+      {
+       "name": {
+        "value": "Pils"
+       }
+      },
+      {
+       "name": {
+        "value": "Krombacher"
+       }
+      },
+      {
+       "name": {
+        "value": "Beck’s"
+       }
+      },
+      {
+       "name": {
+        "value": "Becks"
+       }
+      },
+      {
+       "name": {
+        "value": "Bitburger"
+       }
+      },
+      {
+       "name": {
+        "value": "Warsteiner"
+       }
+      },
+      {
+       "name": {
+        "value": "Heineken"
+       }
+      },
+      {
+       "name": {
+        "value": "Veltins"
+       }
+      },
+      {
+       "name": {
+        "value": "Radeberger"
+       }
+      },
+      {
+       "name": {
+        "value": "Helles"
+       }
+      },
+      {
+       "name": {
+        "value": "Export"
+       }
+      },
+      {
+       "name": {
+        "value": "Hefeweizen"
+       }
+      },
+      {
+       "name": {
+        "value": "Weizen"
+       }
+      },
+      {
+       "name": {
+        "value": "Erdinger"
+       }
+      },
+      {
+       "name": {
+        "value": "Paulaner"
+       }
+      },
+      {
+       "name": {
+        "value": "Franziskaner"
+       }
+      },
+      {
+       "name": {
+        "value": "Rotwein"
+       }
+      },
+      {
+       "name": {
+        "value": "Prosecco"
+       }
+      },
+      {
+       "name": {
+        "value": "Champagner"
+       }
+      },
+      {
+       "name": {
+        "value": "Rotkäppchen"
+       }
+      },
+      {
+       "name": {
+        "value": "Crémant"
+       }
+      },
+      {
+       "name": {
+        "value": "Jägermeister"
+       }
+      },
+      {
+       "name": {
+        "value": "Aperol"
+       }
+      },
+      {
+       "name": {
+        "value": "Baileys"
+       }
+      },
+      {
+       "name": {
+        "value": "Amaretto"
+       }
+      },
+      {
+       "name": {
+        "value": "Schnaps"
+       }
+      },
+      {
+       "name": {
+        "value": "Korn"
+       }
+      },
+      {
+       "name": {
+        "value": "Bacardi"
+       }
+      },
+      {
+       "name": {
+        "value": "Captain Morgan"
+       }
+      },
+      {
+       "name": {
+        "value": "Absolut"
+       }
+      },
+      {
+       "name": {
+        "value": "Smirnoff"
+       }
+      },
+      {
+       "name": {
+        "value": "Vodka"
+       }
+      },
+      {
+       "name": {
+        "value": "Jack Daniels"
+       }
+      },
+      {
+       "name": {
+        "value": "Johnnie Walker"
+       }
+      },
+      {
+       "name": {
+        "value": "Whiskey"
+       }
+      },
+      {
+       "name": {
+        "value": "Milka"
+       }
+      },
+      {
+       "name": {
+        "value": "Ritter Sport"
+       }
+      },
+      {
+       "name": {
+        "value": "Lindt"
+       }
+      },
+      {
+       "name": {
+        "value": "Kinder Schokolade"
+       }
+      },
+      {
+       "name": {
+        "value": "Zartbitterschokolade"
+       }
+      },
+      {
+       "name": {
+        "value": "Snickers"
+       }
+      },
+      {
+       "name": {
+        "value": "Mars"
+       }
+      },
+      {
+       "name": {
+        "value": "Twix"
+       }
+      },
+      {
+       "name": {
+        "value": "KitKat"
+       }
+      },
+      {
+       "name": {
+        "value": "Bounty"
+       }
+      },
+      {
+       "name": {
+        "value": "Duplo"
+       }
+      },
+      {
+       "name": {
+        "value": "Kinder Riegel"
+       }
+      },
+      {
+       "name": {
+        "value": "Kinderriegel"
+       }
+      },
+      {
+       "name": {
+        "value": "Hanuta"
+       }
+      },
+      {
+       "name": {
+        "value": "Knoppers"
+       }
+      },
+      {
+       "name": {
+        "value": "Pick Up"
+       }
+      },
+      {
+       "name": {
+        "value": "Milky Way"
+       }
+      },
+      {
+       "name": {
+        "value": "Balisto"
+       }
+      },
+      {
+       "name": {
+        "value": "Ferrero Rocher"
+       }
+      },
+      {
+       "name": {
+        "value": "Merci"
+       }
+      },
+      {
+       "name": {
+        "value": "Raffaello"
+       }
+      },
+      {
+       "name": {
+        "value": "Mon Chéri"
+       }
+      },
+      {
+       "name": {
+        "value": "Toffifee"
+       }
+      },
+      {
+       "name": {
+        "value": "Haribo"
+       }
+      },
+      {
+       "name": {
+        "value": "Goldbären"
+       }
+      },
+      {
+       "name": {
+        "value": "Gummibären"
+       }
+      },
+      {
+       "name": {
+        "value": "Fruchtgummis"
+       }
+      },
+      {
+       "name": {
+        "value": "Katjes"
+       }
+      },
+      {
+       "name": {
+        "value": "Weingummi"
+       }
+      },
+      {
+       "name": {
+        "value": "Mentos"
+       }
+      },
+      {
+       "name": {
+        "value": "Tic Tac"
+       }
+      },
+      {
+       "name": {
+        "value": "Werther’s"
+       }
+      },
+      {
+       "name": {
+        "value": "Werthers"
+       }
+      },
+      {
+       "name": {
+        "value": "Lutscher"
+       }
+      },
+      {
+       "name": {
+        "value": "Pringles"
+       }
+      },
+      {
+       "name": {
+        "value": "Funny-Frisch"
+       }
+      },
+      {
+       "name": {
+        "value": "Lay’s"
+       }
+      },
+      {
+       "name": {
+        "value": "Lays"
+       }
+      },
+      {
+       "name": {
+        "value": "Kartoffelchips"
+       }
+      },
+      {
+       "name": {
+        "value": "Crunchips"
+       }
+      },
+      {
+       "name": {
+        "value": "Nachos"
+       }
+      },
+      {
+       "name": {
+        "value": "Doritos"
+       }
+      },
+      {
+       "name": {
+        "value": "Leibniz"
+       }
+      },
+      {
+       "name": {
+        "value": "Leibniz Kekse"
+       }
+      },
+      {
+       "name": {
+        "value": "Oreo"
+       }
+      },
+      {
+       "name": {
+        "value": "Prinzenrolle"
+       }
+      },
+      {
+       "name": {
+        "value": "Plätzchen"
+       }
+      },
+      {
+       "name": {
+        "value": "Cookies"
+       }
+      },
+      {
+       "name": {
+        "value": "Milchschnitte"
+       }
+      },
+      {
+       "name": {
+        "value": "Kinder Pingui"
+       }
+      },
+      {
+       "name": {
+        "value": "Rührkuchen"
+       }
+      },
+      {
+       "name": {
+        "value": "Marmorkuchen"
+       }
+      },
+      {
+       "name": {
+        "value": "Magnum"
+       }
+      },
+      {
+       "name": {
+        "value": "Langnese"
+       }
+      },
+      {
+       "name": {
+        "value": "Calippo"
+       }
+      },
+      {
+       "name": {
+        "value": "Wassereis"
+       }
+      },
+      {
+       "name": {
+        "value": "Ben & Jerry’s"
+       }
+      },
+      {
+       "name": {
+        "value": "Ben & Jerrys"
+       }
+      },
+      {
+       "name": {
+        "value": "Häagen-Dazs"
+       }
+      },
+      {
+       "name": {
+        "value": "Speiseeis"
+       }
+      },
+      {
+       "name": {
+        "value": "Eispackung"
+       }
+      },
+      {
+       "name": {
+        "value": "Nussnougatcreme"
+       }
+      },
+      {
+       "name": {
+        "value": "Nuss-Nougat-Creme"
+       }
+      },
+      {
+       "name": {
+        "value": "Schokocreme"
+       }
+      },
+      {
+       "name": {
+        "value": "Nusspli"
+       }
+      },
+      {
+       "name": {
+        "value": "Philadelphia"
+       }
+      },
+      {
+       "name": {
+        "value": "Bresso"
+       }
+      },
+      {
+       "name": {
+        "value": "Exquisa"
+       }
+      },
+      {
+       "name": {
+        "value": "Almighurt"
+       }
+      },
+      {
+       "name": {
+        "value": "Activia"
+       }
+      },
+      {
+       "name": {
+        "value": "Ehrmann"
+       }
+      },
+      {
+       "name": {
+        "value": "Fruchtjoghurt"
+       }
+      },
+      {
+       "name": {
+        "value": "Jogurt"
+       }
+      },
+      {
+       "name": {
+        "value": "Yoghurt"
+       }
+      },
+      {
+       "name": {
+        "value": "Actimel"
+       }
+      },
+      {
+       "name": {
+        "value": "Yakult"
+       }
+      },
+      {
+       "name": {
+        "value": "Vollmilch"
+       }
+      },
+      {
+       "name": {
+        "value": "H-Milch"
+       }
+      },
+      {
+       "name": {
+        "value": "Frischmilch"
+       }
+      },
+      {
+       "name": {
+        "value": "Müllermilch"
+       }
+      },
+      {
+       "name": {
+        "value": "Weihenstephan"
+       }
+      },
+      {
+       "name": {
+        "value": "Bärenmarke"
+       }
+      },
+      {
+       "name": {
+        "value": "Dosenmilch"
+       }
+      },
+      {
+       "name": {
+        "value": "Glücksklee"
+       }
+      },
+      {
+       "name": {
+        "value": "Kerrygold"
+       }
+      },
+      {
+       "name": {
+        "value": "Landliebe Butter"
+       }
+      },
+      {
+       "name": {
+        "value": "Süßrahmbutter"
+       }
+      },
+      {
+       "name": {
+        "value": "Rama"
+       }
+      },
+      {
+       "name": {
+        "value": "Lätta"
+       }
+      },
+      {
+       "name": {
+        "value": "Becel"
+       }
+      },
+      {
+       "name": {
+        "value": "Schlagsahne"
+       }
+      },
+      {
+       "name": {
+        "value": "Kochsahne"
+       }
+      },
+      {
+       "name": {
+        "value": "Leerdammer"
+       }
+      },
+      {
+       "name": {
+        "value": "Bergkäse"
+       }
+      },
+      {
+       "name": {
+        "value": "Hartkäse"
+       }
+      },
+      {
+       "name": {
+        "value": "Käsescheiben"
+       }
+      },
+      {
+       "name": {
+        "value": "Scheibenkäse"
+       }
+      },
+      {
+       "name": {
+        "value": "Barilla"
+       }
+      },
+      {
+       "name": {
+        "value": "Miracoli"
+       }
+      },
+      {
+       "name": {
+        "value": "Mirácoli"
+       }
+      },
+      {
+       "name": {
+        "value": "Nudeln"
+       }
+      },
+      {
+       "name": {
+        "value": "Pasta"
+       }
+      },
+      {
+       "name": {
+        "value": "5 Minuten Terrine"
+       }
+      },
+      {
+       "name": {
+        "value": "Yum Yum"
+       }
+      },
+      {
+       "name": {
+        "value": "Ramen"
+       }
+      },
+      {
+       "name": {
+        "value": "Fertignudeln"
+       }
+      },
+      {
+       "name": {
+        "value": "Uncle Ben’s"
+       }
+      },
+      {
+       "name": {
+        "value": "Uncle Bens"
+       }
+      },
+      {
+       "name": {
+        "value": "Langkornreis"
+       }
+      },
+      {
+       "name": {
+        "value": "Kochbeutelreis"
+       }
+      },
+      {
+       "name": {
+        "value": "Maggi"
+       }
+      },
+      {
+       "name": {
+        "value": "Knorr"
+       }
+      },
+      {
+       "name": {
+        "value": "Gemüsebrühe"
+       }
+      },
+      {
+       "name": {
+        "value": "Hühnerbrühe"
+       }
+      },
+      {
+       "name": {
+        "value": "Rinderbrühe"
+       }
+      },
+      {
+       "name": {
+        "value": "Brühwürfel"
+       }
+      },
+      {
+       "name": {
+        "value": "Heinz"
+       }
+      },
+      {
+       "name": {
+        "value": "Tomatenketchup"
+       }
+      },
+      {
+       "name": {
+        "value": "Curry-Ketchup"
+       }
+      },
+      {
+       "name": {
+        "value": "Thomy"
+       }
+      },
+      {
+       "name": {
+        "value": "Mayo"
+       }
+      },
+      {
+       "name": {
+        "value": "Mondamin"
+       }
+      },
+      {
+       "name": {
+        "value": "Maisstärke"
+       }
+      },
+      {
+       "name": {
+        "value": "Dr. Oetker"
+       }
+      },
+      {
+       "name": {
+        "value": "Paradiescreme"
+       }
+      },
+      {
+       "name": {
+        "value": "Kaba"
+       }
+      },
+      {
+       "name": {
+        "value": "Nesquik"
+       }
+      },
+      {
+       "name": {
+        "value": "Trinkschokolade"
+       }
+      },
+      {
+       "name": {
+        "value": "Kakaogetränk"
+       }
+      },
+      {
+       "name": {
+        "value": "Kellogg’s"
+       }
+      },
+      {
+       "name": {
+        "value": "Kelloggs"
+       }
+      },
+      {
+       "name": {
+        "value": "Frosties"
+       }
+      },
+      {
+       "name": {
+        "value": "Smacks"
+       }
+      },
+      {
+       "name": {
+        "value": "Choco Krispies"
+       }
+      },
+      {
+       "name": {
+        "value": "Nesquik Cerealien"
+       }
+      },
+      {
+       "name": {
+        "value": "Cini Minis"
+       }
+      },
+      {
+       "name": {
+        "value": "Cerealien"
+       }
+      },
+      {
+       "name": {
+        "value": "Tchibo"
+       }
+      },
+      {
+       "name": {
+        "value": "Jacobs"
+       }
+      },
+      {
+       "name": {
+        "value": "Dallmayr"
+       }
+      },
+      {
+       "name": {
+        "value": "Lavazza"
+       }
+      },
+      {
+       "name": {
+        "value": "Eduscho"
+       }
+      },
+      {
+       "name": {
+        "value": "Kaffeepulver"
+       }
+      },
+      {
+       "name": {
+        "value": "Filterkaffee"
+       }
+      },
+      {
+       "name": {
+        "value": "Nescafé"
+       }
+      },
+      {
+       "name": {
+        "value": "Nescafe"
+       }
+      },
+      {
+       "name": {
+        "value": "Löslicher Kaffee"
+       }
+      },
+      {
+       "name": {
+        "value": "Cappuccino-Pulver"
+       }
+      },
+      {
+       "name": {
+        "value": "Senseo"
+       }
+      },
+      {
+       "name": {
+        "value": "Senseo Pads"
+       }
+      },
+      {
+       "name": {
+        "value": "Nespresso"
+       }
+      },
+      {
+       "name": {
+        "value": "Dolce Gusto"
+       }
+      },
+      {
+       "name": {
+        "value": "Tassimo"
+       }
+      },
+      {
+       "name": {
+        "value": "Kapseln"
+       }
+      },
+      {
+       "name": {
+        "value": "Teekanne"
+       }
+      },
+      {
+       "name": {
+        "value": "Meßmer"
+       }
+      },
+      {
+       "name": {
+        "value": "Messmer"
+       }
+      },
+      {
+       "name": {
+        "value": "Schwarztee"
+       }
+      },
+      {
+       "name": {
+        "value": "Teebeutel"
+       }
+      },
+      {
+       "name": {
+        "value": "Pfefferminztee"
+       }
+      },
+      {
+       "name": {
+        "value": "Kamillentee"
+       }
+      },
+      {
+       "name": {
+        "value": "Fencheltee"
+       }
+      },
+      {
+       "name": {
+        "value": "Golden Toast"
+       }
+      },
+      {
+       "name": {
+        "value": "Harry Brot"
+       }
+      },
+      {
+       "name": {
+        "value": "Toast"
+       }
+      },
+      {
+       "name": {
+        "value": "Sandwichtoast"
+       }
+      },
+      {
+       "name": {
+        "value": "Semmeln"
+       }
+      },
+      {
+       "name": {
+        "value": "Schrippen"
+       }
+      },
+      {
+       "name": {
+        "value": "Wecken"
+       }
+      },
+      {
+       "name": {
+        "value": "Weckle"
+       }
+      },
+      {
+       "name": {
+        "value": "Brötchen zum Aufbacken"
+       }
+      },
+      {
+       "name": {
+        "value": "Brezel"
+       }
+      },
+      {
+       "name": {
+        "value": "Brezeln"
+       }
+      },
+      {
+       "name": {
+        "value": "Breze"
+       }
+      },
+      {
+       "name": {
+        "value": "Möhren"
+       }
+      },
+      {
+       "name": {
+        "value": "Möhre"
+       }
+      },
+      {
+       "name": {
+        "value": "Mohrrüben"
+       }
+      },
+      {
+       "name": {
+        "value": "Rüebli"
+       }
+      },
+      {
+       "name": {
+        "value": "Erdäpfel"
+       }
+      },
+      {
+       "name": {
+        "value": "Grumbeere"
+       }
+      },
+      {
+       "name": {
+        "value": "Champions"
+       }
+      },
+      {
+       "name": {
+        "value": "Egerlinge"
+       }
+      },
+      {
+       "name": {
+        "value": "Lauchzwiebeln"
+       }
+      },
+      {
+       "name": {
+        "value": "Salatgurke"
+       }
+      },
+      {
+       "name": {
+        "value": "Gurken"
+       }
+      },
+      {
+       "name": {
+        "value": "Hack"
+       }
+      },
+      {
+       "name": {
+        "value": "Gehacktes"
+       }
+      },
+      {
+       "name": {
+        "value": "Rinderhack"
+       }
+      },
+      {
+       "name": {
+        "value": "Gemischtes Hack"
+       }
+      },
+      {
+       "name": {
+        "value": "Würstchen"
+       }
+      },
+      {
+       "name": {
+        "value": "Wiener"
+       }
+      },
+      {
+       "name": {
+        "value": "Frankfurter"
+       }
+      },
+      {
+       "name": {
+        "value": "Bockwurst"
+       }
+      },
+      {
+       "name": {
+        "value": "Fleischwurst"
+       }
+      },
+      {
+       "name": {
+        "value": "Lyoner"
+       }
+      },
+      {
+       "name": {
+        "value": "Wiesenhof"
+       }
+      },
+      {
+       "name": {
+        "value": "Hühnchen"
+       }
+      },
+      {
+       "name": {
+        "value": "Hühnerbrust"
+       }
+      },
+      {
+       "name": {
+        "value": "Iglo"
+       }
+      },
+      {
+       "name": {
+        "value": "Käpt’n Iglo"
+       }
+      },
+      {
+       "name": {
+        "value": "Käptn Iglo"
+       }
+      },
+      {
+       "name": {
+        "value": "McCain"
+       }
+      },
+      {
+       "name": {
+        "value": "Pommes Frites"
+       }
+      },
+      {
+       "name": {
+        "value": "Fritten"
+       }
+      },
+      {
+       "name": {
+        "value": "Wagner"
+       }
+      },
+      {
+       "name": {
+        "value": "Ristorante"
+       }
+      },
+      {
+       "name": {
+        "value": "Tiefkühlpizza"
+       }
+      },
+      {
+       "name": {
+        "value": "TK-Pizza"
+       }
+      },
+      {
+       "name": {
+        "value": "Kühne"
+       }
+      },
+      {
+       "name": {
+        "value": "Essiggurken"
+       }
+      },
+      {
+       "name": {
+        "value": "Cornichons"
+       }
+      },
+      {
+       "name": {
+        "value": "Hengstenberg"
+       }
+      },
+      {
+       "name": {
+        "value": "Bonduelle"
+       }
+      },
+      {
+       "name": {
+        "value": "Dosenmais"
+       }
+      },
+      {
+       "name": {
+        "value": "Pril"
+       }
+      },
+      {
+       "name": {
+        "value": "Fairy"
+       }
+      },
+      {
+       "name": {
+        "value": "Spüli"
+       }
+      },
+      {
+       "name": {
+        "value": "Finish"
+       }
+      },
+      {
+       "name": {
+        "value": "Somat"
+       }
+      },
+      {
+       "name": {
+        "value": "Tabs"
+       }
+      },
+      {
+       "name": {
+        "value": "Geschirrspültabs"
+       }
+      },
+      {
+       "name": {
+        "value": "Persil"
+       }
+      },
+      {
+       "name": {
+        "value": "Ariel"
+       }
+      },
+      {
+       "name": {
+        "value": "Weißer Riese"
+       }
+      },
+      {
+       "name": {
+        "value": "Waschpulver"
+       }
+      },
+      {
+       "name": {
+        "value": "Colorwaschmittel"
+       }
+      },
+      {
+       "name": {
+        "value": "Vollwaschmittel"
+       }
+      },
+      {
+       "name": {
+        "value": "Lenor"
+       }
+      },
+      {
+       "name": {
+        "value": "Kuschelweich"
+       }
+      },
+      {
+       "name": {
+        "value": "Vernel"
+       }
+      },
+      {
+       "name": {
+        "value": "Tempo"
+       }
+      },
+      {
+       "name": {
+        "value": "Tempos"
+       }
+      },
+      {
+       "name": {
+        "value": "Kleenex"
+       }
+      },
+      {
+       "name": {
+        "value": "Papiertaschentücher"
+       }
+      },
+      {
+       "name": {
+        "value": "Zewa"
+       }
+      },
+      {
+       "name": {
+        "value": "Küchenpapier"
+       }
+      },
+      {
+       "name": {
+        "value": "Haushaltsrolle"
+       }
+      },
+      {
+       "name": {
+        "value": "Küchentücher"
+       }
+      },
+      {
+       "name": {
+        "value": "Klopapier"
+       }
+      },
+      {
+       "name": {
+        "value": "Klorolle"
+       }
+      },
+      {
+       "name": {
+        "value": "Hakle"
+       }
+      },
+      {
+       "name": {
+        "value": "WC-Papier"
+       }
+      },
+      {
+       "name": {
+        "value": "Frosch"
+       }
+      },
+      {
+       "name": {
+        "value": "Meister Proper"
+       }
+      },
+      {
+       "name": {
+        "value": "Ajax"
+       }
+      },
+      {
+       "name": {
+        "value": "Badreiniger"
+       }
+      },
+      {
+       "name": {
+        "value": "Putzmittel"
+       }
+      },
+      {
+       "name": {
+        "value": "Sidolin"
+       }
+      },
+      {
+       "name": {
+        "value": "Fensterreiniger"
+       }
+      },
+      {
+       "name": {
+        "value": "Domestos"
+       }
+      },
+      {
+       "name": {
+        "value": "WC-Ente"
+       }
+      },
+      {
+       "name": {
+        "value": "Toilettenreiniger"
+       }
+      },
+      {
+       "name": {
+        "value": "Klostein"
+       }
+      },
+      {
+       "name": {
+        "value": "WC-Steine"
+       }
+      },
+      {
+       "name": {
+        "value": "Calgon"
+       }
+      },
+      {
+       "name": {
+        "value": "Durgol"
+       }
+      },
+      {
+       "name": {
+        "value": "Kalkentferner"
+       }
+      },
+      {
+       "name": {
+        "value": "Swiffer"
+       }
+      },
+      {
+       "name": {
+        "value": "Mikrofasertücher"
+       }
+      },
+      {
+       "name": {
+        "value": "Spültücher"
+       }
+      },
+      {
+       "name": {
+        "value": "Lappen"
+       }
+      },
+      {
+       "name": {
+        "value": "Duracell"
+       }
+      },
+      {
+       "name": {
+        "value": "Varta"
+       }
+      },
+      {
+       "name": {
+        "value": "AA-Batterien"
+       }
+      },
+      {
+       "name": {
+        "value": "AAA-Batterien"
+       }
+      },
+      {
+       "name": {
+        "value": "Tesa"
+       }
+      },
+      {
+       "name": {
+        "value": "Tesafilm"
+       }
+      },
+      {
+       "name": {
+        "value": "Paketband"
+       }
+      },
+      {
+       "name": {
+        "value": "Melitta"
+       }
+      },
+      {
+       "name": {
+        "value": "Filtertüten"
+       }
+      },
+      {
+       "name": {
+        "value": "Müllsäcke"
+       }
+      },
+      {
+       "name": {
+        "value": "Mülltüten"
+       }
+      },
+      {
+       "name": {
+        "value": "Gelbe Säcke"
+       }
+      },
+      {
+       "name": {
+        "value": "Backofenpapier"
+       }
+      },
+      {
+       "name": {
+        "value": "Alu"
+       }
+      },
+      {
+       "name": {
+        "value": "Aluminiumfolie"
+       }
+      },
+      {
+       "name": {
+        "value": "Colgate"
+       }
+      },
+      {
+       "name": {
+        "value": "Elmex"
+       }
+      },
+      {
+       "name": {
+        "value": "Signal"
+       }
+      },
+      {
+       "name": {
+        "value": "Blend-a-med"
+       }
+      },
+      {
+       "name": {
+        "value": "Aronal"
+       }
+      },
+      {
+       "name": {
+        "value": "Zahncreme"
+       }
+      },
+      {
+       "name": {
+        "value": "Odol"
+       }
+      },
+      {
+       "name": {
+        "value": "Listerine"
+       }
+      },
+      {
+       "name": {
+        "value": "Nivea"
+       }
+      },
+      {
+       "name": {
+        "value": "Körperlotion"
+       }
+      },
+      {
+       "name": {
+        "value": "Labello"
+       }
+      },
+      {
+       "name": {
+        "value": "Lippenbalsam"
+       }
+      },
+      {
+       "name": {
+        "value": "Dove"
+       }
+      },
+      {
+       "name": {
+        "value": "Duschdas"
+       }
+      },
+      {
+       "name": {
+        "value": "Duschbad"
+       }
+      },
+      {
+       "name": {
+        "value": "Axe Duschgel"
+       }
+      },
+      {
+       "name": {
+        "value": "Head & Shoulders"
+       }
+      },
+      {
+       "name": {
+        "value": "Schauma"
+       }
+      },
+      {
+       "name": {
+        "value": "Pantene"
+       }
+      },
+      {
+       "name": {
+        "value": "Garnier"
+       }
+      },
+      {
+       "name": {
+        "value": "Haarshampoo"
+       }
+      },
+      {
+       "name": {
+        "value": "Rexona"
+       }
+      },
+      {
+       "name": {
+        "value": "Axe"
+       }
+      },
+      {
+       "name": {
+        "value": "Deodorant"
+       }
+      },
+      {
+       "name": {
+        "value": "Deoroller"
+       }
+      },
+      {
+       "name": {
+        "value": "Gillette"
+       }
+      },
+      {
+       "name": {
+        "value": "Wilkinson"
+       }
+      },
+      {
+       "name": {
+        "value": "Rasierklingen"
+       }
+      },
+      {
+       "name": {
+        "value": "Always"
+       }
+      },
+      {
+       "name": {
+        "value": "Slipeinlagen"
+       }
+      },
+      {
+       "name": {
+        "value": "o.b."
+       }
+      },
+      {
+       "name": {
+        "value": "ob"
+       }
+      },
+      {
+       "name": {
+        "value": "Q-Tips"
+       }
+      },
+      {
+       "name": {
+        "value": "Ohrenstäbchen"
+       }
+      },
+      {
+       "name": {
+        "value": "Watte"
+       }
+      },
+      {
+       "name": {
+        "value": "Abschminkpads"
+       }
+      },
+      {
+       "name": {
+        "value": "Pampers"
+       }
+      },
+      {
+       "name": {
+        "value": "Babywindeln"
+       }
+      },
+      {
+       "name": {
+        "value": "Hipp"
+       }
+      },
+      {
+       "name": {
+        "value": "Alete"
+       }
+      },
+      {
+       "name": {
+        "value": "Babygläschen"
+       }
+      },
+      {
+       "name": {
+        "value": "Aptamil"
+       }
+      },
+      {
+       "name": {
+        "value": "Milupa"
+       }
+      },
+      {
+       "name": {
+        "value": "Pre-Milch"
+       }
+      },
+      {
+       "name": {
+        "value": "Whiskas"
+       }
+      },
+      {
+       "name": {
+        "value": "Felix"
+       }
+      },
+      {
+       "name": {
+        "value": "Sheba"
+       }
+      },
+      {
+       "name": {
+        "value": "Kitekat"
+       }
+      },
+      {
+       "name": {
+        "value": "Pedigree"
+       }
+      },
+      {
+       "name": {
+        "value": "Chappi"
+       }
+      },
+      {
+       "name": {
+        "value": "Frolic"
+       }
+      },
+      {
+       "name": {
+        "value": "Feuchtes Toilettenpapier"
+       }
+      },
+      {
+       "name": {
+        "value": "Ibuprofen"
+       }
+      },
+      {
+       "name": {
+        "value": "Paracetamol"
+       }
+      },
+      {
+       "name": {
+        "value": "Aspirin"
+       }
+      },
+      {
+       "name": {
+        "value": "Tabletten"
+       }
+      },
+      {
+       "name": {
+        "value": "Rügenwalder"
+       }
+      },
+      {
+       "name": {
+        "value": "Veggie-Würstchen"
+       }
+      },
+      {
+       "name": {
+        "value": "Räuchertofu"
+       }
+      },
+      {
+       "name": {
+        "value": "Seitan"
+       }
+      },
+      {
+       "name": {
+        "value": "Holzkohle"
+       }
+      },
+      {
+       "name": {
+        "value": "Grillbriketts"
+       }
+      },
+      {
+       "name": {
+        "value": "Teelicht"
+       }
+      },
+      {
+       "name": {
+        "value": "Crushed Ice"
+       }
+      },
+      {
+       "name": {
+        "value": "Gemüsepfanne"
+       }
+      },
+      {
+       "name": {
+        "value": "Iglo Gemüse"
+       }
+      },
+      {
+       "name": {
+        "value": "Fertiglasagne"
+       }
+      },
+      {
+       "name": {
+        "value": "Nudelsoße"
+       }
+      },
+      {
+       "name": {
+        "value": "Pastasoße"
+       }
+      },
+      {
+       "name": {
+        "value": "Bolognese"
+       }
+      },
+      {
+       "name": {
+        "value": "Pesto Rosso"
+       }
+      },
+      {
+       "name": {
+        "value": "Pesto Genovese"
+       }
+      },
+      {
+       "name": {
+        "value": "Apfelkompott"
+       }
+      },
+      {
+       "name": {
+        "value": "Langnese Honig"
+       }
+      },
+      {
+       "name": {
+        "value": "Waldhonig"
+       }
+      },
+      {
+       "name": {
+        "value": "Blütenhonig"
+       }
+      },
+      {
+       "name": {
+        "value": "Konfitüre"
+       }
+      },
+      {
+       "name": {
+        "value": "Erdbeermarmelade"
+       }
+      },
+      {
+       "name": {
+        "value": "Gelee"
+       }
+      },
+      {
+       "name": {
+        "value": "Bonne Maman"
+       }
+      },
+      {
+       "name": {
+        "value": "Zentis"
+       }
+      },
+      {
+       "name": {
+        "value": "Kölln"
+       }
+      },
+      {
+       "name": {
+        "value": "Porridge"
+       }
+      },
+      {
+       "name": {
+        "value": "Haferbrei"
+       }
+      },
+      {
+       "name": {
+        "value": "Seitenbacher"
+       }
+      },
+      {
+       "name": {
+        "value": "Knuspermüsli"
+       }
+      },
+      {
+       "name": {
+        "value": "Weizenmehl"
+       }
+      },
+      {
+       "name": {
+        "value": "Aurora"
+       }
+      },
+      {
+       "name": {
+        "value": "Kristallzucker"
+       }
+      },
+      {
+       "name": {
+        "value": "Südzucker"
+       }
+      },
+      {
+       "name": {
+        "value": "Speisesalz"
+       }
+      },
+      {
+       "name": {
+        "value": "Meersalz"
+       }
+      },
+      {
+       "name": {
+        "value": "Jodsalz"
+       }
+      },
+      {
+       "name": {
+        "value": "Bertolli"
+       }
+      },
+      {
+       "name": {
+        "value": "Sonnenblumenöl"
+       }
+      },
+      {
+       "name": {
+        "value": "Speiseöl"
+       }
+      },
+      {
+       "name": {
+        "value": "Bratöl"
+       }
+      },
+      {
+       "name": {
+        "value": "Löwensenf"
+       }
+      },
+      {
+       "name": {
+        "value": "Händlmaier"
+       }
+      },
+      {
+       "name": {
+        "value": "Mittelscharfer Senf"
+       }
+      },
+      {
+       "name": {
+        "value": "Kühne Essig"
+       }
+      },
+      {
+       "name": {
+        "value": "Branntweinessig"
+       }
+      },
+      {
+       "name": {
+        "value": "Kräuteressig"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ }
+}
