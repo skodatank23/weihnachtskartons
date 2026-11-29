@@ -119,7 +119,7 @@ function alexaAdd(array $items): string {
     $ch = true;
   });
   if ($added) { try { notifyShop($added); } catch (Throwable $e) { error_log('Alexa Push: ' . $e->getMessage()); } }
-  return alexaJoin($said) . (count($said) > 1 ? ' stehen' : ' steht') . ' auf der Einkaufsliste.';
+  return 'Okay, ich habe ' . alexaJoin($said) . ' auf die Einkaufsliste gesetzt.';
 }
 
 // ---------- Vorrat ----------
@@ -179,34 +179,47 @@ function alexaMhd(string $iso): string {
 }
 function alexaMenge(int $n, string $name): string { return $n > 1 ? "$n mal $name" : $name; }
 
-// „Haben wir noch Milch?“ – Antwort für einen Artikel; $missing sammelt, was fehlt
-function alexaCheckOne(array $d, string $q, string $ort, array &$missing): string {
-  $hits = array_values(array_filter(alexaStock($d, $ort === '' ? null : $ort), fn($e) => alexaMatches($e['name'] . ' ' . $e['brand'], $q)));
-  $wo = $ort !== '' ? ' ' . alexaOrt($ort) : '';
-  if ($hits) {
-    $parts = [];
-    foreach ($hits as $e) {
-      $s = alexaMenge($e['qty'], $e['name']);
-      if ($ort === '') {
-        $orte = array_map(fn($l, $n) => (count($e['orte']) > 1 ? "$n " : '') . alexaOrt($l), array_keys($e['orte']), $e['orte']);
-        $s .= (count($orte) > 1 ? ': ' : ' ') . alexaJoin($orte);
-      } else $s .= $wo;
-      if ($e['offen']) $s .= $e['offen'] === $e['qty'] ? ($e['qty'] > 1 ? ', alle geöffnet' : ', schon geöffnet') : ", davon {$e['offen']} geöffnet";
-      if ($e['mhd']) $s .= '. ' . ($e['qty'] > 1 ? 'Die erste ' : 'Sie ') . alexaMhd($e['mhd']);
-      $parts[] = $s;
-    }
-    return 'Ja, ihr habt ' . implode('. Außerdem ', $parts) . '.';
-  }
-  // gekauft, aber noch nicht verräumt?
-  foreach ($d['pantry_inbox'] ?? [] as $x) if (alexaMatches($x['name'], $q))
-    return "{$x['name']} habt ihr gekauft, aber noch nicht verräumt.";
+// Wo liegt es? „in der Vorratskammer“ / „2 Stück in der Vorratskammer und 1 im Kühlschrank“
+function alexaWo(array $e): string {
+  $multi = count($e['orte']) > 1;
+  $parts = [];
+  foreach ($e['orte'] as $l => $n) $parts[] = ($multi ? ($n > 1 ? "$n Stück " : '1 ') : '') . alexaOrt($l);
+  return (!$multi && $e['qty'] > 1 ? $e['qty'] . ' Stück ' : '') . alexaJoin($parts);
+}
+// Zusatz nur, wenn er wichtig ist: geöffnet oder läuft in den nächsten 3 Tagen ab
+function alexaHinweis(array $e): string {
+  $s = '';
+  if ($e['offen']) $s .= $e['qty'] === 1 ? ' Sie ist schon offen.' : ($e['offen'] === $e['qty'] ? ' Alle sind schon offen.' : ($e['offen'] === 1 ? ' Eine ist schon offen.' : " {$e['offen']} sind schon offen."));
+  if ($e['mhd'] && strtotime($e['mhd']) <= strtotime('+3 days', strtotime('today')))
+    $s .= ' ' . ($e['qty'] > 1 ? 'Die erste ' : 'Sie ') . alexaMhd($e['mhd']) . '.';
+  return $s;
+}
+// „Haben wir Nudeln?“ → „Ja, in der Vorratskammer.“ / „Nein.“ (+ Rückfrage im Handler); $missing sammelt, was fehlt.
+// $nennen: bei mehreren gefragten Artikeln den Namen voranstellen („Milch: ja, im Kühlschrank.“)
+function alexaCheckOne(array $d, string $q, string $ort, array &$missing, bool $nennen = false): string {
   $name = alexaParse($q)[0]['name'] ?? $q;
-  if ($ort !== '' && array_filter(alexaStock($d), fn($e) => alexaMatches($e['name'] . ' ' . $e['brand'], $q)))
-    return "$name habt ihr nicht$wo, aber an einem anderen Platz im Vorrat.";
+  $pre = $nennen ? "$name: " : '';
+  $ja = $nennen ? 'ja' : 'Ja'; $nein = $nennen ? 'nein' : 'Nein';
+  $match = fn($e) => alexaMatches($e['name'] . ' ' . $e['brand'], $q);
+  $all = array_values(array_filter(alexaStock($d), $match));
+  $hits = $ort === '' ? $all : array_values(array_filter(alexaStock($d, $ort), $match));
+  if ($hits) {
+    if (count($hits) === 1) {
+      $e = $hits[0];
+      $wo = $ort === '' ? alexaWo($e) : ($e['qty'] > 1 ? $e['qty'] . ' Stück ' : '') . alexaOrt($ort);
+      return "$pre$ja, $wo." . alexaHinweis($e);
+    }
+    // mehrere passende Produkte („H-Milch“ und „Hafermilch“): Namen nennen
+    $parts = array_map(fn($e) => $e['name'] . ' ' . ($ort === '' ? alexaWo($e) : alexaOrt($ort)) . '.' . alexaHinweis($e), $hits);
+    return "$pre$ja. " . implode(' ', $parts);
+  }
+  if ($ort !== '' && $all) return "$pre$nein, nicht " . alexaOrt($ort) . ', aber ' . alexaWo($all[0]) . '.';
+  foreach ($d['pantry_inbox'] ?? [] as $x) if (alexaMatches($x['name'], $q))
+    return "$pre$ja, gekauft, aber noch nicht verräumt.";
   foreach ($d['shopping'] ?? [] as $s) if (alexaKey($s['name']) === alexaKey($name))
-    return "Nein, $name habt ihr nicht im Vorrat. Es steht aber schon auf der Einkaufsliste.";
+    return "$pre$nein. Das steht aber schon auf der Einkaufsliste.";
   $missing[] = $name;
-  return "Nein, $name habt ihr nicht" . ($wo ?: ' im Vorrat') . '.';
+  return "$pre$nein" . ($ort !== '' ? ', nicht ' . alexaOrt($ort) : '') . '.';
 }
 
 // ---------- Anfrage beantworten ----------
@@ -243,9 +256,10 @@ function alexaHandle(string $raw, bool $verify = true): void {
     if ($slot === '') alexaSay('Wonach soll ich im Vorrat schauen?', false, 'Frag zum Beispiel: haben wir noch Milch?');
     $d = dbRead(); $ort = alexaOrtSlot($ortSlot); $missing = []; $answers = [];
     $parts = alexaParse($slot);
-    foreach (array_slice($parts ?: [['name' => $slot]], 0, 5) as $x) $answers[] = alexaCheckOne($d, $x['name'], $ort, $missing);
+    $parts = array_slice($parts ?: [['name' => $slot]], 0, 5);
+    foreach ($parts as $x) $answers[] = alexaCheckOne($d, $x['name'], $ort, $missing, count($parts) > 1);
     $text = implode(' ', $answers);
-    if ($missing) alexaSay($text . ' Soll ich ' . alexaJoin($missing) . ' auf die Einkaufsliste setzen?', false,
+    if ($missing) alexaSay($text . ' Soll ich ' . alexaJoin($missing) . ' im Inventar auf die Einkaufsliste setzen?', false,
       'Soll ich ' . alexaJoin($missing) . ' auf die Einkaufsliste setzen? Sag ja oder nein.', ['angebot' => $missing]);
     alexaSay($text);
   }

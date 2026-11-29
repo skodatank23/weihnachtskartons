@@ -121,9 +121,10 @@ Fertig. Ab jetzt funktioniert es auf allen Echo-Geräten eures Kontos.
 - „Alexa, frag Inventar, was auf der Liste steht.“ · „… was wir einkaufen müssen.“
 
 **Ist etwas im Vorrat?**
-- „Alexa, frag Inventar, ob wir noch Milch haben.“ · „… haben wir noch Nudeln?“ · „… wie viele Eier haben wir?“ · „… ist noch Butter im Kühlschrank?“
-- Alexa nennt Menge, Platz, ob schon etwas geöffnet ist und wie lange es noch haltbar ist.
-- Fehlt der Artikel, fragt Alexa: „Soll ich … auf die Einkaufsliste setzen?“ Antworte mit **ja** oder **nein**.
+- „Alexa, frag Inventar, haben wir Nudeln?“ · „… ob wir noch Milch haben.“ · „… wie viele Eier haben wir?“ · „… ist noch Butter im Kühlschrank?“
+- Kurze Antwort: „Ja, in der Vorratskammer.“ Bei mehreren Stück: „Ja, 2 Stück in der Vorratskammer und 1 im Kühlschrank.“
+  Alexa sagt zusätzlich nur, wenn etwas schon offen ist oder in den nächsten 3 Tagen abläuft.
+- Fehlt der Artikel: „Nein. Soll ich Nudeln im Inventar auf die Einkaufsliste setzen?“ Antworte mit **ja** oder **nein**.
 - Ist er gekauft, aber noch nicht verräumt, oder steht er schon auf der Liste, sagt Alexa auch das.
 
 **Was ist da?**
