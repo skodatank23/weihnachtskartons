@@ -38,10 +38,31 @@ liste = [
     'was im vorrat ist', 'was noch im vorrat ist', 'was im {ort} ist', 'was noch im {ort} ist', 'was in der {ort} ist', 'was noch in der {ort} ist',
     'was in der {ort} vorhanden ist', 'was noch in der {ort} vorhanden ist', 'was im {ort} vorhanden ist', 'was noch im {ort} vorhanden ist',
 ]
+kochen = [
+    'ich weiß nicht was ich essen soll', 'ich weiß nicht was ich kochen soll', 'ich weiss nicht was ich essen soll', 'ich weiss nicht was ich kochen soll',
+    'wir wissen nicht was wir essen sollen', 'wir wissen nicht was wir kochen sollen', 'was soll ich essen', 'was soll ich kochen', 'was sollen wir essen',
+    'was sollen wir kochen', 'was soll ich heute kochen', 'was soll ich heute essen', 'was kann ich kochen', 'was können wir kochen', 'was kann ich essen',
+    'was können wir essen', 'was koche ich heute', 'was kochen wir heute', 'was essen wir heute', 'was gibt es heute zu essen', 'was gibt es zu essen',
+    'was gibts zu essen', 'was gibt es zum essen', 'was gibt es zum mittagessen', 'was gibt es zum abendessen', 'was gibt es zum frühstück',
+    'was essen wir zu mittag', 'was essen wir zu abend', 'was machen wir zum essen', 'was machen wir zum abendessen', 'was machen wir zum mittagessen',
+    'was mache ich zum essen', 'was koche ich', 'was esse ich', 'hast du eine idee was ich kochen kann', 'hast du eine idee was wir essen können',
+    'hast du eine idee zum essen', 'hast du eine idee fürs essen', 'hast du einen kochvorschlag', 'hast du einen essensvorschlag',
+    'schlag mir was zum essen vor', 'schlag mir ein essen vor', 'schlag mir ein gericht vor', 'schlag was zum kochen vor', 'gib mir einen kochvorschlag',
+    'gib mir eine idee zum kochen', 'gib mir eine essensidee', 'essensvorschlag', 'kochvorschlag', 'kochidee', 'essensidee', 'rezeptidee',
+    'ich habe hunger', 'ich hab hunger', 'wir haben hunger', 'mir fällt nichts zum kochen ein', 'mir fällt nichts zum essen ein',
+    'was kann man aus dem vorrat kochen', 'was kann ich aus dem vorrat kochen', 'was kann ich mit dem vorrat kochen',
+]
+mehr = [
+    'noch eine idee', 'noch eine', 'noch ein vorschlag', 'noch einen vorschlag', 'eine andere idee', 'andere idee', 'was anderes', 'etwas anderes',
+    'was noch', 'nächste idee', 'nächster vorschlag', 'weiter', 'gib mir noch eine idee', 'hast du noch eine idee', 'hast du noch was', 'lieber was anderes',
+    'das mag ich nicht', 'darauf habe ich keine lust', 'keine lust', 'was gibt es noch',
+]
 new = [
     {'name': 'StockCheckIntent', 'slots': [{'name': 'artikel', 'type': 'ARTIKEL'}, {'name': 'ort', 'type': 'ORT'}], 'samples': check},
     {'name': 'StockListIntent', 'slots': [{'name': 'ort', 'type': 'ORT'}], 'samples': liste},
     {'name': 'AMAZON.YesIntent', 'samples': []},
+    {'name': 'CookIntent', 'slots': [], 'samples': kochen},
+    {'name': 'MoreIdeaIntent', 'slots': [], 'samples': mehr},
 ]
 # Oberbegriffe aus server/alexa_lib.php (ALEXA_OBERBEGRIFFE) als Slot-Werte, damit Alexa „Süßigkeiten“, „Gemüse“ usw. sicher erkennt
 import re

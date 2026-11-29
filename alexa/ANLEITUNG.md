@@ -138,6 +138,14 @@ Fertig. Ab jetzt funktioniert es auf allen Echo-Geräten eures Kontos.
 
 ![Vorrat fragen](bilder/14-vorrat-fragen.jpg)
 
+**Was essen wir?**
+- „Alexa, frag Inventar, ich weiß nicht, was ich essen soll.“ · „… was soll ich kochen?“ · „… was gibt es heute zu essen?“ · „… ich habe Hunger.“
+- Alexa schaut auf die Uhrzeit (Frühstück, Mittagessen, Snack zum Kaffee, Abendessen, Spätsnack) und in den ganzen Vorrat,
+  bevorzugt bald Ablaufendes und Geöffnetes und schlägt ein Gericht vor („Es ist 18 Uhr 10, Zeit fürs Abendessen. Mein Vorschlag: …“).
+- Fehlt etwas: „Dafür braucht ihr noch Parmesan. Soll ich das auf die Einkaufsliste setzen?“ – **ja** setzt es auf die Liste, **nein** bringt die nächste Idee.
+- „Noch eine Idee“ oder „was anderes“ bringt den nächsten Vorschlag (bis zu drei). Ausführliche Rezepte gibt es in der App unter „Was kann ich kochen?“.
+- Gemeinsame Grenze mit der App: 20 Vorschläge pro Stunde.
+
 ## Gut zu wissen
 - Auf der Liste steht als Absender **Alexa**. Die anderen bekommen wie gewohnt eine Push-Nachricht.
 - Mengen funktionieren auch: „zwei Packungen Eier“, „drei Tempo“ → 2× Eier, 3× Tempo.

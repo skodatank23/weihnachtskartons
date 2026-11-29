@@ -329,6 +329,106 @@ function alexaCheckOne(array $d, string $q, string $ort, array &$missing, bool $
   return "$pre$nein" . ($ort !== '' ? ', nicht ' . alexaOrt($ort) : '') . '.';
 }
 
+// ---------- „Ich weiß nicht, was ich essen soll“: Vorschlag nach Uhrzeit und Vorrat ----------
+function alexaMahlzeit(int $h, int $m): string {
+  $t = $h * 60 + $m;
+  if ($t >= 300 && $t < 630) return 'fürs Frühstück';
+  if ($t >= 630 && $t < 870) return 'fürs Mittagessen';
+  if ($t >= 870 && $t < 1020) return 'für einen Snack zum Kaffee';
+  if ($t >= 1020 && $t < 1290) return 'fürs Abendessen';
+  return 'für einen kleinen Spätsnack';
+}
+// Bestand als Liste für die KI; bald Ablaufendes und Geöffnetes markiert
+function alexaBestand(array $d, array &$bald): array {
+  $prod = []; foreach ($d['pantry_products'] ?? [] as $p) $prod[$p['ean']] = $p;
+  $today = strtotime('today'); $lines = [];
+  foreach ($d['pantry_items'] ?? [] as $l) {
+    $p = $prod[$l['ean']] ?? null; if (!$p) continue;
+    $n = trim(($p['brand'] ?? '') !== '' && stripos($p['name'], $p['brand']) === false ? $p['brand'] . ' ' . $p['name'] : $p['name']);
+    $x = "- $n, {$l['qty']}×" . (($l['location'] ?? '') !== '' ? ", {$l['location']}" : '');
+    $soon = false;
+    if (!empty($l['bestBefore'])) { $days = (int)floor((strtotime($l['bestBefore']) - $today) / 86400); $x .= $days < 0 ? ', abgelaufen' : ", MHD in $days Tagen"; $soon = $days <= 3; }
+    if (!empty($l['openedAt'])) { $x .= ', geöffnet'; $soon = true; }
+    if ($soon) { $x .= ' – BALD VERBRAUCHEN'; $bald[$p['name']] = true; }
+    $lines[] = $x;
+  }
+  return $lines;
+}
+function alexaGericht(array $g): string {
+  $s = $g['titel'] . (($g['dauer'] ?? 0) > 0 ? ', in etwa ' . $g['dauer'] . ' Minuten fertig.' : '.');
+  if (($g['warum'] ?? '') !== '') $s .= ' ' . $g['warum'];
+  return $s;
+}
+// Ein Gericht ansagen und – falls etwas fehlt – anbieten, es auf die Liste zu setzen
+function alexaGerichtSagen(string $intro, array $g, array $rest): void {
+  $text = $intro . alexaGericht($g);
+  $attrs = ['ideen' => $rest, 'frage' => 'idee'];
+  if ($g['fehlt']) {
+    $attrs['angebot'] = $g['fehlt']; $attrs['frage'] = 'liste';
+    $text .= ' Dafür braucht ihr noch ' . alexaJoin($g['fehlt']) . '. Soll ich das auf die Einkaufsliste setzen?';
+    $re = 'Soll ich ' . alexaJoin($g['fehlt']) . ' auf die Einkaufsliste setzen? Oder sag: noch eine Idee.';
+  } else {
+    $text .= ' Dafür habt ihr alles da.' . ($rest ? ' Möchtest du noch eine Idee?' : '');
+    $re = $rest ? 'Sag: noch eine Idee. Oder: stopp.' : null;
+  }
+  if (!$rest && !$g['fehlt']) alexaSay($text);
+  alexaSay($text, false, $re ?? 'Sag ja oder nein.', $attrs);
+}
+function alexaKochen(): void {
+  global $CFG, $DATA;
+  $now = new DateTimeImmutable('now', new DateTimeZone('Europe/Berlin'));
+  $h = (int)$now->format('G'); $mi = (int)$now->format('i');
+  $mahl = alexaMahlzeit($h, $mi);
+  $uhr = "Es ist $h Uhr" . ($mi ? " $mi" : '') . ', ';
+  $d = dbRead(); $bald = [];
+  $lines = alexaBestand($d, $bald);
+  if (!$lines) alexaSay($uhr . 'aber im Vorrat ist noch nichts eingelagert. Lagere erst ein paar Sachen in der App ein, dann kann ich dir etwas vorschlagen.');
+  $fallback = function () use ($uhr, $mahl, $bald) {
+    $b = array_slice(array_keys($bald), 0, 3);
+    alexaSay($uhr . "Zeit $mahl. Ich komme gerade nicht an die Rezeptideen."
+      . ($b ? ' Bald verbrauchen solltet ihr ' . alexaJoin($b) . '.' : '') . ' Schau sonst in der App unter: Was kann ich kochen.');
+  };
+  $key = ($f = $CFG['n8n_key_file'] ?? '') ? trim((string)@file_get_contents($f)) : '';
+  if ($key === '') $fallback();
+  // gemeinsame Grenze mit der App: 20 Vorschläge pro Stunde
+  $ok = withFile($DATA . '/kochen_log.json', function (&$log, &$ch) {
+    $log = array_values(array_filter($log, fn($t) => $t > time() - 3600));
+    if (count($log) >= 20) return false;
+    $log[] = time(); $ch = true; return true;
+  }, []);
+  if (!$ok) alexaSay($uhr . 'aber für diese Stunde habe ich schon genug Ideen geliefert. Frag mich später noch einmal.');
+
+  $system = 'Du bist ein Hobbykoch und schlägst einer Familie in Deutschland per Sprachassistent vor, was sie jetzt essen kann. '
+    . "Es ist gerade $h:" . sprintf('%02d', $mi) . " Uhr, also passt etwas $mahl. Schlage 3 verschiedene, alltagstaugliche Gerichte vor, "
+    . 'die zur Tageszeit passen und möglichst viel aus dem Bestand nutzen; Zutaten mit „BALD VERBRAUCHEN“ bevorzugt. '
+    . 'Salz, Pfeffer, Öl, Zucker, Mehl und Wasser gelten als vorhanden. Was sonst fehlt, unter "fehlt" (höchstens 2 Dinge, kurze Namen wie „Parmesan“). '
+    . 'Antworte NUR mit kompaktem JSON ohne Markdown: {"gerichte":[{"titel":"kurzer Name","dauer_min":20,"warum":"ein kurzer Satz mit höchstens 15 Wörtern, z. B. welche bald ablaufende Zutat verbraucht wird","fehlt":["..."]}]}. '
+    . 'Titel und Sätze müssen sich gut vorlesen lassen: keine Abkürzungen, keine Klammern, keine Sonderzeichen. Sprich die Familie mit „ihr“ an, nie mit „Sie“.';
+  $user = "Unser Vorrat:\n" . implode("\n", array_slice($lines, 0, 120));
+  $ch = curl_init('https://n8n.miami17.de/webhook/taktik-ai');
+  curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_TIMEOUT => 6, CURLOPT_CONNECTTIMEOUT => 2,   // Alexa wartet nur etwa 8 Sekunden
+    CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'X-Taktik-Key: ' . $key],
+    CURLOPT_POSTFIELDS => json_encode(['type' => 'training', 'max_tokens' => 500, 'system' => $system,
+      'messages' => [['role' => 'user', 'content' => $user]]], JSON_UNESCAPED_UNICODE),
+  ]);
+  $raw = curl_exec($ch); $code = curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+  $res = is_string($raw) ? json_decode($raw, true) : null;
+  if (!is_array($res) || $code >= 400) { @file_put_contents($DATA . '/alexa.log', date('Y-m-d H:i:s') . " Kochen: KI nicht erreichbar ($code)\n", FILE_APPEND); $fallback(); }
+  $text = ''; foreach ($res['content'] ?? [] as $c) if (($c['type'] ?? '') === 'text') $text .= $c['text'];
+  $i = strpos($text, '{'); $j = strrpos($text, '}');
+  $data = ($i !== false && $j > $i) ? json_decode(substr($text, $i, $j - $i + 1), true) : null;
+  $clean = fn($s, $n) => mb_substr(trim(preg_replace('/[\[\]{}()*#_<>"]/u', '', (string)$s)), 0, $n);
+  $ideen = [];
+  foreach (is_array($data['gerichte'] ?? null) ? $data['gerichte'] : [] as $g) {
+    if (!is_array($g) || empty($g['titel'])) continue;
+    $ideen[] = ['titel' => $clean($g['titel'], 80), 'dauer' => max(0, min(240, (int)($g['dauer_min'] ?? 0))), 'warum' => $clean($g['warum'] ?? '', 160),
+      'fehlt' => array_values(array_slice(array_filter(array_map(fn($x) => is_scalar($x) ? $clean($x, 40) : '', (array)($g['fehlt'] ?? [])), 'strlen'), 0, 2))];
+  }
+  if (!$ideen) $fallback();
+  alexaGerichtSagen($uhr . "Zeit $mahl. Mein Vorschlag: ", $ideen[0], array_slice($ideen, 1, 2));
+}
+
 // ---------- Anfrage beantworten ----------
 function alexaHandle(string $raw, bool $verify = true): void {
   global $EMAIL, $DATA;
@@ -350,6 +450,21 @@ function alexaHandle(string $raw, bool $verify = true): void {
     $items = alexaParse($slot);
     if (!$items) alexaSay('Was soll auf die Liste?', false, 'Sag zum Beispiel: Milch und Brot.');
     alexaSay(alexaAdd($items));
+  }
+  if ($intent === 'CookIntent') alexaKochen();
+  // „Möchtest du noch eine Idee?“ – ja = nächste Idee, nein = fertig
+  if (($attrs['frage'] ?? '') === 'idee') {
+    if ($intent === 'AMAZON.YesIntent') $intent = 'MoreIdeaIntent';
+    elseif ($intent === 'AMAZON.NoIntent') alexaSay('Okay, guten Appetit!');
+  }
+  // „noch eine Idee“ (oder „nein“ auf die Einkaufslisten-Frage, wenn noch Ideen da sind)
+  if ($intent === 'MoreIdeaIntent' || ($intent === 'AMAZON.NoIntent' && !empty($attrs['ideen']))) {
+    $rest = array_values(array_filter((array)($attrs['ideen'] ?? []), 'is_array'));
+    if (!$rest) alexaSay($intent === 'AMAZON.NoIntent' ? 'Okay.' : 'Mehr Ideen habe ich gerade nicht. Schau sonst in der App unter: Was kann ich kochen.');
+    $g = $rest[0];
+    $g = ['titel' => (string)($g['titel'] ?? ''), 'dauer' => (int)($g['dauer'] ?? 0), 'warum' => (string)($g['warum'] ?? ''),
+      'fehlt' => array_values(array_filter((array)($g['fehlt'] ?? []), 'is_string'))];
+    alexaGerichtSagen(($intent === 'AMAZON.NoIntent' ? 'Okay. ' : '') . 'Oder: ', $g, array_slice($rest, 1));
   }
   // Antwort auf „Soll ich … auf die Einkaufsliste setzen?“
   if ($intent === 'AMAZON.YesIntent') {
