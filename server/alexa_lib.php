@@ -73,8 +73,9 @@ function alexaCatalog(): array {
   $items = []; foreach ($kat as $cat => $names) foreach ($names as $n) $items[] = [mb_strtolower($n), $n, $cat];
   $aliases = []; $lower = []; foreach ($kat as $cat => $names) foreach ($names as $n) $lower[mb_strtolower($n)] = $n;
   foreach ($ali as $a => $target) if (isset($lower[mb_strtolower($target)]) && strlen(alexaKey($a)) >= 3)
-    $aliases[] = [alexaWords($a), strlen(alexaKey($a)), $lower[mb_strtolower($target)]];
-  return $c = ['byKey' => $byKey, 'catOf' => $catOf, 'items' => $items, 'aliases' => $aliases, 'lower' => $lower, 'ali' => $ali];
+    { $w = alexaWords($a); if ($w) $aliases[$w[0]][] = [$w, strlen(alexaKey($a)), $lower[mb_strtolower($target)]]; }   // nach erstem Wort
+  $aliKey = []; foreach ($ali as $a => $t) if (isset($lower[mb_strtolower($t)]) && !isset($aliKey[alexaKey($a)])) $aliKey[alexaKey($a)] = $lower[mb_strtolower($t)];
+  return $c = ['byKey' => $byKey, 'catOf' => $catOf, 'items' => $items, 'aliases' => $aliases, 'lower' => $lower, 'aliKey' => $aliKey];
 }
 function alexaWords(string $s): array {
   $s = strtr(mb_strtolower($s), ['ä' => 'a', 'ö' => 'o', 'ü' => 'u', 'ß' => 'ss', 'é' => 'e', 'è' => 'e', 'á' => 'a', 'à' => 'a']);
@@ -83,15 +84,20 @@ function alexaWords(string $s): array {
 // Katalogartikel zu einem Namen, wie catalogItem() in docs/einkauf.js: genauer Treffer, Markenname/Synonym, sonst der längste Treffer
 // (Katalogname im Namen: „Vollmilch“ -> Milch; Markenname als ganzes Wort: „Haribo Colorado“ -> Gummibärchen). Rückgabe [Name, Kategorie] oder null.
 function alexaCatalogItem(string $name): ?array {
+  static $memo = [];
+  if (array_key_exists($name, $memo)) return $memo[$name];
+  return $memo[$name] = alexaCatalogItemUncached($name);
+}
+function alexaCatalogItemUncached(string $name): ?array {
   $c = alexaCatalog(); $n = mb_strtolower(trim($name));
   if (isset($c['lower'][$n])) { $x = $c['lower'][$n]; return [$x, $c['catOf'][$x] ?? '']; }
-  foreach ($c['ali'] as $a => $t) if (alexaKey($a) === alexaKey($name) && isset($c['lower'][mb_strtolower($t)])) { $x = $c['lower'][mb_strtolower($t)]; return [$x, $c['catOf'][$x] ?? '']; }
+  $nk = alexaKey($name);
+  if (isset($c['aliKey'][$nk])) { $x = $c['aliKey'][$nk]; return [$x, $c['catOf'][$x] ?? '']; }
   $best = null; $len = 0;
   foreach ($c['items'] as [$k, $x, $cat]) if (mb_strlen($k) >= 4 && mb_strlen($k) > $len && str_contains($n, $k)) { $best = [$x, $cat]; $len = mb_strlen($k); }
   $ws = alexaWords($name);
-  foreach ($c['aliases'] as [$aw, $alen, $x]) if ($alen >= $len) {
-    for ($i = 0; $i + count($aw) <= count($ws); $i++) if (array_slice($ws, $i, count($aw)) === $aw) { $best = [$x, $c['catOf'][$x] ?? '']; $len = $alen; break; }
-  }
+  foreach ($ws as $i => $w) foreach ($c['aliases'][$w] ?? [] as [$aw, $alen, $x])
+    if ($alen >= $len && array_slice($ws, $i, count($aw)) === $aw) { $best = [$x, $c['catOf'][$x] ?? '']; $len = $alen; }
   return $best;
 }
 function alexaKey(string $s): string {
