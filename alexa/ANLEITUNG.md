@@ -1,55 +1,113 @@
-# Alexa-Skill „Inventar“ einrichten (einmalig, ca. 15 Minuten)
+# Alexa-Skill „Inventar“ – bebilderte Anleitung
 
-Danach geht zum Beispiel:
+> **Stand 29.11.2026: Der Skill ist fertig eingerichtet und läuft.**
+> Skill-ID `amzn1.ask.skill.b290d9ce-8cf4-4f0f-b1b8-607acaed883b`, auf dem Server eingetragen.
+> Diese Anleitung brauchst du nur, falls der Skill einmal neu angelegt werden muss
+> (z. B. mit einem anderen Amazon-Konto). Die roten Rahmen zeigen, wo du klicken musst.
+
+So spricht man mit dem Skill:
 - „Alexa, sag Inventar, setz Milch und zwei Packungen Eier auf die Liste.“
 - „Alexa, frag Inventar, was auf der Liste steht.“
 - „Alexa, sag Inventar, nimm Brot von der Liste.“
 - „Alexa, öffne Inventar“ → „Milch und Butter“.
 
-Der Skill bleibt privat im **Entwicklungsmodus**: Er läuft nur auf den Echo-Geräten eures Amazon-Kontos,
-niemand sonst kann ihn finden. Eine Freigabe durch Amazon ist nicht nötig.
+Der Skill bleibt privat im **Entwicklungsmodus**. Er läuft nur auf den Echo-Geräten eures Amazon-Kontos
+und ist für niemanden sonst auffindbar. Amazon muss ihn nicht freigeben.
 
-> Die Entwicklerseite von Amazon ist größtenteils englisch. Die Begriffe stehen unten so, wie du sie dort siehst.
+---
 
-## 1. Anmelden
-1. Öffne **https://developer.amazon.com/alexa/console/ask**
-2. Melde dich mit **demselben Amazon-Konto** an, mit dem euer Echo eingerichtet ist.
-   (Beim ersten Mal fragt Amazon nach ein paar Angaben für das Entwicklerkonto; kostenlos.)
+## 1. Anmelden und „Skill erstellen“
+Öffne **https://developer.amazon.com/alexa/console/ask**. Melde dich mit **demselben Amazon-Konto** an, mit dem euer Echo eingerichtet ist.
+Klicke dann auf **Skill erstellen**.
 
-## 2. Skill anlegen
-1. **Create Skill**
-2. **Skill name:** `Inventar` · **Primary locale:** `German (DE)` → **Next**
-3. **Experience:** *Other* · **Model:** `Custom` · **Hosting services:** `Provision your own` → **Next**
-4. **Templates:** `Start from Scratch` → **Next** → **Create Skill** (dauert kurz)
+![Skill erstellen](bilder/01-skill-erstellen.jpg)
 
-## 3. Sprachmodell einfügen
+## 2. Name und Sprache
+1. **Skill name:** `Inventar`
+2. **Primary locale:** `German`
+3. **Next**
+
+![Name und Sprache](bilder/02-name-sprache.jpg)
+
+## 3. Art und Modell
+1. **Choose a type of experience:** `Other`
+2. **Choose a model:** `Custom`
+
+![Art und Modell](bilder/03-art-modell.jpg)
+
+## 4. Hosting
+Scrolle etwas nach unten.
+1. **Hosting services:** `Provision your own`, denn der Skill läuft auf eurem eigenen Server.
+2. **Next**
+
+![Hosting](bilder/04-hosting.jpg)
+
+## 5. Vorlage
+1. **Start from Scratch**
+2. **Next**
+
+![Vorlage](bilder/05-vorlage.jpg)
+
+## 6. Prüfen und anlegen
+Die Übersicht sollte zeigen: *Inventar · German · Other · Custom · Provision your own*.
+Klicke auf **Create Skill**. Das Anlegen dauert einige Sekunden.
+Ein Hinweisfenster „Build skills faster…“ kannst du einfach mit **Close** schließen.
+
+![Prüfen](bilder/06-pruefen.jpg)
+
+## 7. Sprachmodell einfügen
 1. Links: **Interaction Model** → **JSON Editor**
-2. Die Datei `alexa\sprachmodell-de.json` (aus diesem Ordner) in das Feld ziehen
-   – oder öffnen, alles markieren, kopieren und den Inhalt im Editor komplett ersetzen.
-3. Oben **Save** und danach **Build skill** (dauert 1–2 Minuten).
-   - Meldet Amazon, dass ein Aufrufname aus einem Wort nicht erlaubt ist: links unter **Invocations → Skill Invocation Name**
-     `unser inventar` eintragen. Dann sagst du „Alexa, sag unser Inventar, …“.
+2. Ziehe die Datei `alexa\sprachmodell-de.json` aus diesem Ordner in das Feld **„Drag and drop a .json file“**.
 
-## 4. Adresse eures Servers eintragen
-1. Links: **Endpoint** → **HTTPS** auswählen
+![JSON-Editor](bilder/07-json-editor.jpg)
+
+## 8. Speichern
+1. Klicke oben auf **Save**.
+2. Unten rechts erscheint **„Skill Saved Successfully“**.
+
+![Gespeichert](bilder/08-gespeichert.jpg)
+
+## 9. Skill bauen
+Klicke oben rechts auf **Build skill** und im Fenster auf **Build**.
+Nach etwa einer Minute erscheint unten rechts **„Build was successful for skill Inventar“**.
+
+![Bauen](bilder/09-bauen.jpg)
+
+## 10. Skill-ID ablesen
+Links: **Endpoint**. Oben steht **Your Skill ID** (beginnt mit `amzn1.ask.skill.`).
+Klicke auf **Copy to Clipboard** und schick mir die ID. Ich trage sie auf dem Server ein.
+Erst danach nimmt der Server Anfragen von genau diesem Skill an. Die ID ist kein Geheimnis.
+
+![Skill-ID](bilder/10-skill-id.jpg)
+
+## 11. Adresse des Servers eintragen
+Auf derselben Seite etwas nach unten scrollen.
+1. **HTTPS** auswählen
 2. **Default Region:** `https://inventar.miami17.de/alexa`
-3. Darunter beim Zertifikat: **„My development endpoint has a certificate from a trusted certificate authority“**
-4. Oben **Save**
+3. Darunter: **„My development endpoint has a certificate from a trusted certificate authority“**
+4. Oben rechts **Save**
 
-## 5. Skill-ID an mich schicken
-Oben links unter dem Skill-Namen bzw. auf der Seite **Endpoint** steht die **Skill ID**, sie beginnt mit `amzn1.ask.skill.`
-Kopiere sie und schick sie mir. Ich trage sie auf dem Server ein – erst dann nimmt er Anfragen von genau diesem Skill an.
-(Die Skill-ID ist kein Geheimnis, sie darf in den Chat.)
+![Endpunkt](bilder/11-endpunkt.jpg)
 
-## 6. Einschalten
-1. Oben auf den Reiter **Test**
-2. Den Schalter **„Skill testing is enabled in:“** auf **Development** stellen
-3. Ausprobieren: ins Feld tippen oder sprechen: `sag inventar setz milch auf die liste`
+## 12. Testen einschalten
+Oben auf den Reiter **Test** klicken. Stelle das Feld **„Test is disabled for this skill“** von *Off* auf **Development**.
 
-Danach funktioniert es auf allen Echo-Geräten eures Kontos.
+![Test einschalten](bilder/12-test-einschalten.jpg)
+
+## 13. Ausprobieren
+1. Tippe links in das Feld zum Beispiel: `frag inventar was auf der liste steht`
+2. Alexa antwortet mit dem Inhalt eurer Einkaufsliste, z. B. „Die Einkaufsliste ist leer.“
+
+![Test-Ergebnis](bilder/13-test-ergebnis.jpg)
+
+Fertig. Ab jetzt funktioniert es auf allen Echo-Geräten eures Kontos.
+
+---
 
 ## Gut zu wissen
-- Auf der Liste steht als Absender **Alexa**; die anderen bekommen wie gewohnt eine Push-Nachricht.
-- Mengen: „zwei Packungen Eier“, „drei Tempo“ → 2× Eier, 3× Tempo.
-- Unbekannte Dinge („Grillanzünder“) landen ebenfalls auf der Liste.
-- Protokoll auf dem Server: `/var/www/inventar-data/alexa.log` (nur Befehl und Artikel, keine Sprachaufnahmen).
+- Auf der Liste steht als Absender **Alexa**. Die anderen bekommen wie gewohnt eine Push-Nachricht.
+- Mengen funktionieren auch: „zwei Packungen Eier“, „drei Tempo“ → 2× Eier, 3× Tempo.
+- Unbekannte Dinge wie „Grillanzünder“ landen ebenfalls auf der Liste.
+- Versteht Alexa „Inventar“ nicht als Aufrufname: links unter **Invocations → Skill Invocation Name**
+  `unser inventar` eintragen, speichern und neu bauen. Dann sagst du „Alexa, sag unser Inventar, …“.
+- Protokoll auf dem Server: `/var/www/inventar-data/alexa.log`. Es enthält nur Befehl und Artikel, keine Sprachaufnahmen.
