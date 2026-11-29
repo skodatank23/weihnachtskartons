@@ -443,8 +443,18 @@ function alexaIchBin(string $personId, string $name): void {
   foreach (array_keys(users()) as $email) { $lk = alexaKey(explode('@', $email)[0]); if ($lk === $k || ($k !== '' && str_starts_with($lk, $k))) { $hit = $email; break; } }
   if (!$hit) alexaSay('Ich finde niemanden mit dem Namen ' . $name . ' in der App. Angemeldet sind '
     . alexaJoin(array_map('alexaAnzeigename', array_keys(users()))) . '.');
-  withFile($DATA . '/alexa_personen.json', function (&$p, &$ch) use ($personId, $hit) { $p[$personId] = ['email' => $hit, 'seit' => date('c')]; $ch = true; }, []);
-  alexaSay('Hallo ' . alexaAnzeigename($hit) . '! Ab jetzt erkenne ich dich an deiner Stimme. Was du auf die Liste setzt, steht dann unter deinem Namen.');
+  // Gesperrt: eine Stimme gehört genau einer Person, und eine Person hat genau eine Stimme.
+  // Umbiegen per Sprache geht nicht; lösen nur mit der eigenen Stimme („vergiss wer ich bin“) oder in der App.
+  $res = withFile($DATA . '/alexa_personen.json', function (&$p, &$ch) use ($personId, $hit) {
+    if (isset($p[$personId])) return $p[$personId]['email'] === $hit ? 'schon' : 'andere:' . $p[$personId]['email'];
+    foreach ($p as $id => $x) if ($x['email'] === $hit) return 'vergeben';
+    $p[$personId] = ['email' => $hit, 'seit' => date('c')]; $ch = true; return 'ok';
+  }, []);
+  $n = alexaAnzeigename($hit);
+  if ($res === 'schon') alexaSay("Ich weiß schon, dass du $n bist.");
+  if (str_starts_with($res, 'andere:')) alexaSay('Deine Stimme gehört schon zu ' . alexaAnzeigename(substr($res, 7)) . '. Wenn das falsch ist, sag zuerst: vergiss wer ich bin.');
+  if ($res === 'vergeben') alexaSay("$n ist schon mit einer anderen Stimme verknüpft. Ändern geht nur in der Inventar-App unter Einstellungen.");
+  alexaSay("Hallo $n! Ab jetzt erkenne ich dich an deiner Stimme. Was du auf die Liste setzt, steht dann unter deinem Namen.");
 }
 
 // ---------- Essensvorlieben: „Ich esse keinen Fisch“, „Annett mag Nudeln“ ----------

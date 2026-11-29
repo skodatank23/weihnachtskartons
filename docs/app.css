@@ -424,3 +424,10 @@ input[type="date"]:focus-visible { outline: 2px solid var(--color-focus); outlin
 .food-add input { grid-column: 1 / -1; min-width: 0; }
 @media (min-width: 560px) { .food-add { grid-template-columns: 1fr auto auto; } .food-add input { grid-column: auto; } }
 @media (max-width: 420px) { .food-row { grid-template-columns: 1fr; gap: var(--space-2xs); } }
+
+/* Alexa erkennt (Einstellungen) */
+.voice-list { list-style: none; margin: var(--space-sm) 0 0; padding: 0; display: grid; }
+.voice-row { display: grid; grid-template-columns: 6.5rem 1fr auto; align-items: center; gap: var(--space-xs); min-height: var(--control-h); border-top: var(--rule-hair) solid var(--color-rule); }
+.voice-row:first-child { border-top: 0; }
+.voice-name { font-weight: 600; }
+.voice-state { font-size: var(--text-sm); color: var(--color-muted); }

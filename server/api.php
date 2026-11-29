@@ -343,6 +343,24 @@ function foodPrefsPrompt(array $d, string $wer = ''): string {
     . "\nSchlage keine Gerichte mit Zutaten vor, die jemand nicht isst – auch nicht als Beilage oder Soße. "
     . 'Lieblingssachen gern einplanen.' . ($wer !== '' ? ' Die Wünsche der Person, die gerade fragt, sind am wichtigsten.' : '');
 }
+// Alexa-Stimmen: wer an der Stimme erkannt wird (Kennungen bleiben auf dem Server), Lösen nur hier in der App
+if (($parts[0] ?? '') === 'alexa-voices') {
+  $file = $DATA . '/alexa_personen.json';
+  if ($m === 'GET' && count($parts) === 1) {
+    $p = readFileJson($file, []); $r = [];
+    foreach (array_keys(users()) as $e) {
+      $seit = null; foreach ($p as $x) if (($x['email'] ?? '') === $e) $seit = $x['seit'] ?? null;
+      $r[] = ['email' => $e, 'name' => foodName($e), 'seit' => $seit];
+    }
+    out($r);
+  }
+  if ($m === 'DELETE' && count($parts) === 2) {
+    $e = (string)$parts[1];
+    withFile($file, function (&$p, &$ch) use ($e) { foreach ($p as $id => $x) if (($x['email'] ?? '') === $e) { unset($p[$id]); $ch = true; } }, []);
+    out(['ok' => true]);
+  }
+  fail('Nicht gefunden.', 404);
+}
 if (($parts[0] ?? '') === 'food-prefs') {
   if ($m === 'GET' && count($parts) === 1) out(array_values(foodPrefsAll(dbRead())));
   // PUT /food-prefs/<email> {mag:[], magNicht:[]} – ganze Listen ersetzen (die Familie darf auch für Kinder eintragen)

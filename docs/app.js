@@ -180,6 +180,27 @@ async function setupFoodPrefs(el) {
   });
 }
 
+// ---------- Alexa erkennt: welche Person mit einer Stimme verknüpft ist, Lösen ----------
+async function setupVoices(el) {
+  let list;
+  try { list = await Store.api('/alexa-voices'); }
+  catch (err) { el.innerHTML = `<li class="sub">Konnte nicht geladen werden: ${esc(err.message)}</li>`; return; }
+  const render = () => {
+    el.innerHTML = list.map(v => `<li class="voice-row"><span class="voice-name">${esc(v.name)}</span>
+      <span class="voice-state">${v.seit ? `Verknüpft seit ${esc(new Date(v.seit).toLocaleDateString('de-DE'))}` : 'Noch nicht verknüpft'}</span>
+      ${v.seit ? `<button class="btn btn-quiet" type="button" data-email="${esc(v.email)}">Lösen</button>` : '<span></span>'}</li>`).join('');
+  };
+  render();
+  el.addEventListener('click', async e => {
+    const b = e.target.closest('button[data-email]'); if (!b) return;
+    const v = list.find(x => x.email === b.dataset.email);
+    if (!confirm(`Die Stimme von ${v.name} lösen? Danach muss ${v.name} am Echo einmal „Alexa, sag Inventar, ich bin ${v.name}“ sagen.`)) return;
+    b.disabled = true;
+    try { await Store.api('/alexa-voices/' + encodeURIComponent(v.email), { method: 'DELETE' }); v.seit = null; render(); toast(`Stimme von ${v.name} gelöst`); }
+    catch (err) { b.disabled = false; toast(err.message, true); }
+  });
+}
+
 // ---------- Benachrichtigungen (MHD-Erinnerung, Einkaufsliste) ----------
 const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 // Benachrichtigungen auf diesem Handy einschalten (fragt einmal um Erlaubnis)
@@ -271,6 +292,9 @@ async function viewSettings() {
       <h2 class="section-title">Was wir essen</h2>
       <p>Die Kochvorschläge in der App und bei Alexa lassen weg, was jemand nicht isst, und planen Lieblingssachen gern ein. Bei Alexa geht auch: „Alexa, sag Inventar, ich esse keinen Fisch.“</p>
       <div id="food-prefs" class="food-prefs" aria-live="polite"><p class="sub">Wird geladen …</p></div>
+      <h2 class="section-title">Alexa erkennt</h2>
+      <p>Wer sich am Echo mit „Alexa, sag Inventar, ich bin …“ gemeldet hat, wird an der Stimme erkannt. Eine Stimme gehört fest zu einer Person; umstellen lässt sich das nur hier.</p>
+      <ul id="alexa-voices" class="voice-list" aria-live="polite"><li class="sub">Wird geladen …</li></ul>
       <h2 class="section-title">Sicherungsdatei</h2>
       <p>Alles liegt online in eurer Familien-Datenbank. Zur Sicherheit kannst du trotzdem ab und zu eine Datei mit allen Kartons und Fotos speichern, z. B. auf dem PC.</p>
       <p class="sub">${last ? `Letzte Sicherung auf diesem Gerät: ${new Date(last).toLocaleString('de-DE')}` : 'Auf diesem Gerät noch keine Sicherung gemacht.'}</p>
@@ -282,6 +306,7 @@ async function viewSettings() {
   app.querySelector('#logout').addEventListener('click', async () => { await Store.signOut(); location.hash = '#/anmelden'; });
   setupPush();
   setupFoodPrefs(app.querySelector('#food-prefs'));
+  setupVoices(app.querySelector('#alexa-voices'));
   app.querySelector('#theme-choice').addEventListener('change', e => {
     if (e.target.name !== 'theme') return;
     e.target.value === 'auto' ? localStorage.removeItem('theme') : localStorage.setItem('theme', e.target.value);
