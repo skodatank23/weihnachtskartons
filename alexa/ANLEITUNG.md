@@ -126,6 +126,7 @@ Fertig. Ab jetzt funktioniert es auf allen Echo-Geräten eures Kontos.
   Alexa sagt zusätzlich nur, wenn etwas schon offen ist oder in den nächsten 3 Tagen abläuft.
 - Fehlt der Artikel: „Nein. Soll ich Nudeln im Inventar auf die Einkaufsliste setzen?“ Antworte mit **ja** oder **nein**.
 - Oberbegriffe gehen auch: „Haben wir Nudeln?“ findet Spaghetti, Penne usw. („Ja, Spaghetti, 3 Stück in der Vorratskammer.“).
+  Marken werden über den Katalog eingeordnet: „Haben wir Süßigkeiten?“ findet „Haribo Colorado“ (Gummibärchen) und „Milka“ (Schokolade).
   Ebenso Käse, Wurst, Fleisch, Fisch, Reis, Brot, Süßigkeiten, Knabberzeug, Getränke, Saft, Obst, Gemüse, Gewürze, Soßen, Kaffee, Tee, Putzmittel und mehr.
   Die Liste steht in `server/alexa_lib.php` unter `ALEXA_OBERBEGRIFFE`. Neue Begriffe dort eintragen und danach
   `tools/alexa_vorrat_saetze.py` ausführen, damit Alexa sie auch im Sprachmodell kennt.

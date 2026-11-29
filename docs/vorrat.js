@@ -99,7 +99,7 @@ const catalogImg = name => {
   const c = typeof catalogItem === 'function' ? catalogItem(name) : null;
   return c && typeof SHOP_BILDER !== 'undefined' && SHOP_BILDER.has(shopKey(c.name)) ? `<img ${photoAttr('katalog/' + shopKey(c.name))} alt="">` : '';
 };
-const productImg = p => p.photo ? `<img ${photoAttr(p.photo)} alt="">` : p.imageUrl ? `<img src="${esc(p.imageUrl)}" alt="" referrerpolicy="no-referrer">` : catalogImg(p.name || '');
+const productImg = p => p.photo ? `<img ${photoAttr(p.photo)} alt="">` : p.imageUrl ? `<img src="${esc(p.imageUrl)}" alt="" referrerpolicy="no-referrer">` : catalogImg([p.brand, p.name].filter(Boolean).join(' '));
 const productLine = p => [p.brand, p.quantity].filter(Boolean).map(esc).join(', ');
 const locationChoices = (name, current) => `<fieldset class="segmented"><legend class="visually-hidden">Ort</legend>
   ${Store.LOCATIONS.map(l => `<label><input type="radio" name="${name}" value="${esc(l)}"${l === current ? ' checked' : ''}><span>${esc(l)}</span></label>`).join('')}</fieldset>`;

@@ -10,12 +10,21 @@ const SHOP_BY_NAME = new Map(SHOP_ITEMS.map(x => [x.name.toLowerCase(), x]));
 const compact = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9]/g, '');
 const SHOP_ALIAS = new Map();     // bei gleicher Schreibweise ohne Leerzeichen gewinnt die erste („Red Bull“ vor „RedBull“)
 for (const [a, t] of Object.entries(SHOP_ALIASE)) if (!SHOP_ALIAS.has(compact(a))) SHOP_ALIAS.set(compact(a), { name: a, target: SHOP_BY_NAME.get(t.toLowerCase()) });
-// Katalogartikel zu einem Namen: genauer Treffer, Markenname/Synonym, sonst der längste Katalogname, der im Namen steckt („Vollmilch“ -> Milch)
+// Markennamen/Synonyme als Wortfolgen („red bull“ -> ['red', 'bull']), für die Suche in längeren Namen
+const wordsOf = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss').split(/[^a-z0-9]+/).filter(Boolean);
+const SHOP_ALIAS_WORDS = Object.entries(SHOP_ALIASE).map(([a, t]) => ({ words: wordsOf(a), len: compact(a).length, target: SHOP_BY_NAME.get(t.toLowerCase()) }))
+  .filter(x => x.target && x.len >= 3);
+const hasWords = (ws, part) => ws.some((_, i) => part.every((p, j) => ws[i + j] === p));
+// Katalogartikel zu einem Namen: genauer Treffer, Markenname/Synonym, sonst der längste Treffer im Namen:
+// ein Katalogname, der darin steckt („Vollmilch“ -> Milch), oder ein Markenname als ganzes Wort („Haribo Colorado“ -> Gummibärchen)
 function catalogItem(name) {
   const n = String(name).toLowerCase();
   const exact = SHOP_BY_NAME.get(n); if (exact) return exact;
   const al = SHOP_ALIAS.get(compact(name)); if (al) return al.target;
-  let best = null; for (const x of SHOP_ITEMS) { const k = x.name.toLowerCase(); if (k.length >= 4 && n.includes(k) && (!best || k.length > best.name.length)) best = x; }
+  let best = null, bestLen = 0;
+  for (const x of SHOP_ITEMS) { const k = x.name.toLowerCase(); if (k.length >= 4 && n.includes(k) && k.length > bestLen) { best = x; bestLen = k.length; } }
+  const ws = wordsOf(name);
+  for (const a of SHOP_ALIAS_WORDS) if (a.len >= bestLen && hasWords(ws, a.words)) { best = a.target; bestLen = a.len; }
   return best;
 }
 const catOf = name => catalogItem(name)?.cat || '';

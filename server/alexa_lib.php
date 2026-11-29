@@ -70,7 +70,29 @@ function alexaCatalog(): array {
   foreach ($kat as $cat => $names) foreach ($names as $n) { $byKey[alexaKey($n)] = $n; $catOf[$n] = $cat; }
   foreach ($ali as $a => $target) if (!isset($byKey[alexaKey($a)])) $byKey[alexaKey($a)] = $a;
   foreach ($ali as $a => $target) $catOf[$a] = $catOf[$target] ?? '';
-  return $c = ['byKey' => $byKey, 'catOf' => $catOf];
+  $items = []; foreach ($kat as $cat => $names) foreach ($names as $n) $items[] = [mb_strtolower($n), $n, $cat];
+  $aliases = []; $lower = []; foreach ($kat as $cat => $names) foreach ($names as $n) $lower[mb_strtolower($n)] = $n;
+  foreach ($ali as $a => $target) if (isset($lower[mb_strtolower($target)]) && strlen(alexaKey($a)) >= 3)
+    $aliases[] = [alexaWords($a), strlen(alexaKey($a)), $lower[mb_strtolower($target)]];
+  return $c = ['byKey' => $byKey, 'catOf' => $catOf, 'items' => $items, 'aliases' => $aliases, 'lower' => $lower, 'ali' => $ali];
+}
+function alexaWords(string $s): array {
+  $s = strtr(mb_strtolower($s), ['ä' => 'a', 'ö' => 'o', 'ü' => 'u', 'ß' => 'ss', 'é' => 'e', 'è' => 'e', 'á' => 'a', 'à' => 'a']);
+  return array_values(array_filter(preg_split('/[^a-z0-9]+/', $s), 'strlen'));
+}
+// Katalogartikel zu einem Namen, wie catalogItem() in docs/einkauf.js: genauer Treffer, Markenname/Synonym, sonst der längste Treffer
+// (Katalogname im Namen: „Vollmilch“ -> Milch; Markenname als ganzes Wort: „Haribo Colorado“ -> Gummibärchen). Rückgabe [Name, Kategorie] oder null.
+function alexaCatalogItem(string $name): ?array {
+  $c = alexaCatalog(); $n = mb_strtolower(trim($name));
+  if (isset($c['lower'][$n])) { $x = $c['lower'][$n]; return [$x, $c['catOf'][$x] ?? '']; }
+  foreach ($c['ali'] as $a => $t) if (alexaKey($a) === alexaKey($name) && isset($c['lower'][mb_strtolower($t)])) { $x = $c['lower'][mb_strtolower($t)]; return [$x, $c['catOf'][$x] ?? '']; }
+  $best = null; $len = 0;
+  foreach ($c['items'] as [$k, $x, $cat]) if (mb_strlen($k) >= 4 && mb_strlen($k) > $len && str_contains($n, $k)) { $best = [$x, $cat]; $len = mb_strlen($k); }
+  $ws = alexaWords($name);
+  foreach ($c['aliases'] as [$aw, $alen, $x]) if ($alen >= $len) {
+    for ($i = 0; $i + count($aw) <= count($ws); $i++) if (array_slice($ws, $i, count($aw)) === $aw) { $best = [$x, $c['catOf'][$x] ?? '']; $len = $alen; break; }
+  }
+  return $best;
 }
 function alexaKey(string $s): string {
   $s = mb_strtolower($s); $s = strtr($s, ['ä' => 'a', 'ö' => 'o', 'ü' => 'u', 'ß' => 'ss']);
@@ -94,7 +116,7 @@ function alexaParse(string $text): array {
     $part = trim($part); if ($part === '') continue;
     $known = $cat['byKey'][alexaKey($part)] ?? null;
     $name = $known ?? mb_convert_case($part, MB_CASE_TITLE);
-    $out[] = ['name' => mb_substr($name, 0, 80), 'qty' => max(1, min(99, $qty)), 'cat' => $cat['catOf'][$name] ?? ''];
+    $out[] = ['name' => mb_substr($name, 0, 80), 'qty' => max(1, min(99, $qty)), 'cat' => $cat['catOf'][$name] ?? (alexaCatalogItem($name)[1] ?? '')];
   }
   return $out;
 }
@@ -157,8 +179,15 @@ function alexaStock(array $d, ?string $ort = null): array {
   return $g;
 }
 // passt ein Vorratsartikel zu dem, wonach gefragt wurde? („Milch“ findet „H-Milch“, „Eier“ findet „Freilandeier“)
-function alexaMatches(string $name, string $q): bool {
+// $wortanfang: nur Treffer am Wortanfang zählen („H-Milch“ ja, „Alpenmilch“ nein)
+function alexaMatches(string $name, string $q, bool $wortanfang = false): bool {
   $q = alexaKey($q); if ($q === '') return false;
+  if ($wortanfang) {
+    $words = array_map('alexaKey', preg_split('/[\s\-\/,]+/u', $name));
+    foreach (array_filter([$q, preg_replace('/(en|er|n|e|s)$/', '', $q)], fn($s) => strlen($s) >= 2) as $s)
+      foreach ($words as $w) if ($w !== '' && str_starts_with($w, $s)) return true;
+    return false;
+  }
   $words = array_map('alexaKey', preg_split('/[\s\-\/,]+/u', $name));
   if (strlen($q) < 3) { foreach ($words as $w) if ($w !== '' && str_starts_with($w, $q)) return true; return false; }   // „Ei“ findet „Eier“
   $stems = array_unique(array_filter([$q, preg_replace('/(en|er|n|e|s)$/', '', $q)], fn($s) => strlen($s) >= 3));
@@ -203,7 +232,7 @@ const ALEXA_OBERBEGRIFFE = [
   'fisch' => 'lachs thunfisch hering forelle kabeljau seelachs fischstäbchen garnelen krabben sardinen makrele matjes',
   'reis' => 'basmati jasminreis langkornreis milchreis risotto vollkornreis parboiled wildreis',
   'brot' => 'toast toastbrot vollkornbrot mischbrot roggenbrot baguette brötchen knäckebrot pumpernickel ciabatta fladenbrot wraps tortilla',
-  'süßigkeiten|süßes|naschzeug|schokolade' => 'schokolade kekse gummibärchen fruchtgummi bonbons riegel pralinen lakritz',
+  'süßigkeiten|süßes|naschzeug' => 'schokolade kekse gummibärchen fruchtgummi bonbons riegel pralinen lakritz',
   'knabberzeug|snacks|knabbereien' => 'chips flips salzstangen erdnüsse nüsse cracker popcorn brezeln',
   'kekse|plätzchen' => 'butterkeks cookies waffeln zwieback löffelbiskuit',
   'saft' => 'orangensaft apfelsaft multivitaminsaft traubensaft nektar',
@@ -231,6 +260,12 @@ const ALEXA_OBERBEGRIFFE = [
   'putzmittel|reiniger' => 'spülmittel allzweckreiniger glasreiniger wc-reiniger scheuermilch entkalker',
   'waschmittel' => 'vollwaschmittel colorwaschmittel weichspüler waschpulver',
 ];
+// Oberbegriffe, die eine ganze Katalog-Kategorie umfassen
+const ALEXA_OBER_KAT = [
+  'süßigkeiten' => 'Süßes & Knabbern', 'süßes' => 'Süßes & Knabbern', 'naschzeug' => 'Süßes & Knabbern', 'knabberzeug' => 'Süßes & Knabbern',
+  'snacks' => 'Süßes & Knabbern', 'knabbereien' => 'Süßes & Knabbern', 'getränke' => 'Getränke', 'drogerie' => 'Drogerie', 'haushalt' => 'Haushalt',
+  'tiefkühl' => 'Tiefkühl', 'tiefkühlsachen' => 'Tiefkühl', 'frühstück' => 'Frühstück', 'backzutaten' => 'Backen & Gewürze',
+];
 // gefragter Begriff -> Unterbegriffe (leer, wenn es kein Oberbegriff ist)
 function alexaUnterbegriffe(string $q): array {
   $k = alexaKey($q); $out = [];
@@ -246,10 +281,23 @@ function alexaCheckOne(array $d, string $q, string $ort, array &$missing, bool $
   $pre = $nennen ? "$name: " : '';
   $ja = $nennen ? 'ja' : 'Ja'; $nein = $nennen ? 'nein' : 'Nein';
   $unter = alexaUnterbegriffe($q);
-  $direct = fn($e) => alexaMatches($e['name'] . ' ' . $e['brand'], $q);
-  $match = function ($e) use ($direct, $unter) {
+  // Treffer im Namen; steckt der Begriff nur mitten in einem Wort („Alpenmilch“), zählt er nur,
+  // wenn der Katalog nichts anderes sagt (Milka Alpenmilch ist Schokolade, keine Milch)
+  $direct = function ($e) use ($q) {
+    $full = $e['name'] . ' ' . $e['brand'];
+    if (!alexaMatches($full, $q)) return false;
+    if (alexaMatches($full, $q, true)) return true;
+    $kat = alexaCatalogItem(trim($e['brand'] . ' ' . $e['name']))[0] ?? '';
+    return $kat === '' || alexaMatches($kat, $q);
+  };
+  // auch über den Katalog: „Haribo Colorado“ ist Gummibärchen, also Süßigkeiten
+  $match = function ($e) use ($direct, $unter, $q) {
     if ($direct($e)) return true;
-    foreach ($unter as $u) if (alexaMatches($e['name'], $u)) return true;
+    $kat = alexaCatalogItem(trim($e['brand'] . ' ' . $e['name']))[0] ?? (alexaCatalogItem($e['name'])[0] ?? '');
+    if ($kat !== '' && alexaMatches($kat, $q)) return true;
+    $okat = ALEXA_OBER_KAT[mb_strtolower(trim($q))] ?? null;
+    if ($okat && $kat !== '' && (alexaCatalog()['catOf'][$kat] ?? '') === $okat) return true;
+    foreach ($unter as $u) if (alexaMatches($e['name'], $u) || ($kat !== '' && alexaMatches($kat, $u))) return true;
     return false;
   };
   $all = array_values(array_filter(alexaStock($d), $match));
@@ -263,7 +311,7 @@ function alexaCheckOne(array $d, string $q, string $ort, array &$missing, bool $
       return "$pre$ja, $wo." . alexaHinweis($e);
     }
     // mehrere passende Produkte („H-Milch“ und „Hafermilch“): Namen nennen
-    $parts = array_map(fn($e) => $e['name'] . ' ' . ($ort === '' ? alexaWo($e) : alexaOrt($ort)) . '.' . alexaHinweis($e), $hits);
+    $parts = array_map(function ($e) use ($ort) { $w = $ort === '' ? alexaWo($e) : alexaOrt($ort); return $e['name'] . (ctype_digit($w[0]) ? ', ' : ' ') . $w . '.' . alexaHinweis($e); }, $hits);
     return "$pre$ja. " . implode(' ', $parts);
   }
   if ($ort !== '' && $all) return "$pre$nein, nicht " . alexaOrt($ort) . ', aber ' . ($direct($all[0]) ? '' : $all[0]['name'] . ($all[0]['qty'] > 1 ? ', ' : ' ')) . alexaWo($all[0]) . '.';
