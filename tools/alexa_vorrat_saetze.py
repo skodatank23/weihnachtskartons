@@ -63,7 +63,18 @@ new = [
     {'name': 'AMAZON.YesIntent', 'samples': []},
     {'name': 'CookIntent', 'slots': [], 'samples': kochen},
     {'name': 'MoreIdeaIntent', 'slots': [], 'samples': mehr},
+    {'name': 'IAmIntent', 'slots': [{'name': 'name', 'type': 'PERSON'}], 'samples': [
+        'ich bin {name}', 'hier ist {name}', 'hier spricht {name}', 'mein name ist {name}', 'ich heiße {name}', 'ich heisse {name}',
+        'das ist {name}', 'ich bin die {name}', 'ich bin der {name}', 'merk dir dass ich {name} bin', 'merke dir ich bin {name}', '{name} hier']},
+    {'name': 'WhoAmIIntent', 'slots': [], 'samples': ['wer bin ich', 'weißt du wer ich bin', 'weisst du wer ich bin', 'kennst du mich', 'erkennst du mich', 'wer spricht']},
+    {'name': 'ForgetMeIntent', 'slots': [], 'samples': ['vergiss wer ich bin', 'vergiss mich', 'vergiss meine stimme', 'lösch meine stimme']},
 ]
+# Namen der Familie mit Schreibvarianten, wie Alexa sie verstehen könnte
+PERSON = {'name': 'PERSON', 'values': [
+    {'id': 'frank', 'name': {'value': 'Frank', 'synonyms': ['Papa', 'Franky', 'Franki']}},
+    {'id': 'annett', 'name': {'value': 'Annett', 'synonyms': ['Anett', 'Annette', 'Anette', 'Mama', 'Annet']}},
+    {'id': 'lillien', 'name': {'value': 'Lillien', 'synonyms': ['Lilien', 'Lillian', 'Lilian', 'Lili', 'Lilli', 'Lilly', 'Lily']}},
+]}
 # Oberbegriffe aus server/alexa_lib.php (ALEXA_OBERBEGRIFFE) als Slot-Werte, damit Alexa „Süßigkeiten“, „Gemüse“ usw. sicher erkennt
 import re
 php = (F.parent.parent / 'server' / 'alexa_lib.php').read_text(encoding='utf-8')
@@ -76,7 +87,7 @@ for k in ober:
 
 names = {i['name'] for i in new}
 lm['intents'] = [i for i in lm['intents'] if i['name'] not in names] + new
-lm['types'] = [t for t in lm['types'] if t['name'] != 'ORT'] + [ORT]
+lm['types'] = [t for t in lm['types'] if t['name'] not in ('ORT', 'PERSON')] + [ORT, PERSON]
 
 # Überschneidungen mit der Einkaufsliste vermeiden: kein Satz darf in zwei Intents vorkommen
 seen = {}

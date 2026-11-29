@@ -429,17 +429,49 @@ function alexaKochen(): void {
   alexaGerichtSagen($uhr . "Zeit $mahl. Mein Vorschlag: ", $ideen[0], array_slice($ideen, 1, 2));
 }
 
+// ---------- Wer spricht? (Alexa-Stimmprofile) ----------
+// Mit Stimmprofil schickt Alexa eine feste Kennung pro Person (personId), aber keinen Namen.
+// „Ich bin Annett“ verknüpft sie einmalig mit der Anmeldung annett@… der App (Datei alexa_personen.json).
+function alexaPersonen(): array { global $DATA; return readFileJson($DATA . '/alexa_personen.json', []); }
+function alexaAnzeigename(string $email): string { return mb_convert_case(explode('@', $email)[0], MB_CASE_TITLE); }
+function alexaIchBin(string $personId, string $name): void {
+  global $DATA;
+  if ($personId === '') alexaSay('Ich erkenne deine Stimme noch nicht. Richte in der Alexa-App unter Mehr, Einstellungen, Ihr Profil ein Stimmprofil ein. Danach sag mir noch einmal, wer du bist.');
+  if (trim($name) === '') alexaSay('Wie heißt du?', false, 'Sag zum Beispiel: ich bin Annett.');
+  $k = alexaKey($name); $hit = null;
+  foreach (array_keys(users()) as $email) { $lk = alexaKey(explode('@', $email)[0]); if ($lk === $k || ($k !== '' && str_starts_with($lk, $k))) { $hit = $email; break; } }
+  if (!$hit) alexaSay('Ich finde niemanden mit dem Namen ' . $name . ' in der App. Angemeldet sind '
+    . alexaJoin(array_map('alexaAnzeigename', array_keys(users()))) . '.');
+  withFile($DATA . '/alexa_personen.json', function (&$p, &$ch) use ($personId, $hit) { $p[$personId] = ['email' => $hit, 'seit' => date('c')]; $ch = true; }, []);
+  alexaSay('Hallo ' . alexaAnzeigename($hit) . '! Ab jetzt erkenne ich dich an deiner Stimme. Was du auf die Liste setzt, steht dann unter deinem Namen.');
+}
+
 // ---------- Anfrage beantworten ----------
 function alexaHandle(string $raw, bool $verify = true): void {
   global $EMAIL, $DATA;
   $req = $verify ? alexaVerify($raw) : json_decode($raw, true);
-  $EMAIL = 'alexa';                                         // Absender auf der Liste und in Push-Nachrichten
+  $personId = (string)($req['context']['System']['person']['personId'] ?? '');
+  $person = $personId !== '' ? (alexaPersonen()[$personId]['email'] ?? '') : '';
+  if ($person !== '' && !isset(users()[$person])) $person = '';         // Anmeldung inzwischen gelöscht
+  $EMAIL = $person !== '' ? $person : 'alexa';                         // Absender auf der Liste und in Push-Nachrichten
   $type = $req['request']['type'] ?? '';
   $intent = $req['request']['intent']['name'] ?? '';
   $slot = trim((string)($req['request']['intent']['slots']['artikel']['value'] ?? ''));
-  @file_put_contents($DATA . '/alexa.log', date('Y-m-d H:i:s') . " $type $intent $slot\n", FILE_APPEND);
+  $wer = $person !== '' ? alexaAnzeigename($person) : ($personId !== '' ? 'unbekannte Stimme' : 'ohne Stimmprofil');
+  @file_put_contents($DATA . '/alexa.log', date('Y-m-d H:i:s') . " [$wer] $type $intent $slot\n", FILE_APPEND);
 
-  if ($type === 'LaunchRequest') alexaSay('Was soll auf die Liste, oder was möchtest du wissen?', false, 'Sag zum Beispiel: Milch und Brot. Oder frag: haben wir noch Nudeln?');
+  if ($type === 'LaunchRequest') alexaSay(($person !== '' ? 'Hallo ' . alexaAnzeigename($person) . '! ' : '') . 'Was soll auf die Liste, oder was möchtest du wissen?', false, 'Sag zum Beispiel: Milch und Brot. Oder frag: haben wir noch Nudeln?');
+  if ($type === 'IntentRequest' && $intent === 'IAmIntent') alexaIchBin($personId, trim((string)($req['request']['intent']['slots']['name']['resolutions']['resolutionsPerAuthority'][0]['values'][0]['value']['name']
+    ?? $req['request']['intent']['slots']['name']['value'] ?? '')));   // Schreibvariante („Lilien“) -> Name aus der Liste („Lillien“)
+  if ($type === 'IntentRequest' && $intent === 'WhoAmIIntent') {
+    if ($person !== '') alexaSay('Du bist ' . alexaAnzeigename($person) . '.');
+    alexaSay($personId === '' ? 'Ich erkenne deine Stimme noch nicht. Dafür braucht jede Person in der Alexa-App ein eigenes Stimmprofil.'
+      : 'Deine Stimme kenne ich, aber noch nicht deinen Namen. Sag: ich bin, und dann deinen Namen.', false, 'Sag zum Beispiel: ich bin Annett.');
+  }
+  if ($type === 'IntentRequest' && $intent === 'ForgetMeIntent') {
+    if ($personId !== '') withFile($DATA . '/alexa_personen.json', function (&$p, &$ch) use ($personId) { unset($p[$personId]); $ch = true; }, []);
+    alexaSay('Okay, ich habe vergessen, wer du bist. Deine Einträge stehen jetzt wieder unter Alexa.');
+  }
   if ($type === 'SessionEndedRequest') alexaSay('', true);
   if ($type !== 'IntentRequest') alexaSay('Das habe ich nicht verstanden.');
 

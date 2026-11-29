@@ -303,6 +303,51 @@
       "keine lust",
       "was gibt es noch"
      ]
+    },
+    {
+     "name": "IAmIntent",
+     "slots": [
+      {
+       "name": "name",
+       "type": "PERSON"
+      }
+     ],
+     "samples": [
+      "ich bin {name}",
+      "hier ist {name}",
+      "hier spricht {name}",
+      "mein name ist {name}",
+      "ich heiße {name}",
+      "ich heisse {name}",
+      "das ist {name}",
+      "ich bin die {name}",
+      "ich bin der {name}",
+      "merk dir dass ich {name} bin",
+      "merke dir ich bin {name}",
+      "{name} hier"
+     ]
+    },
+    {
+     "name": "WhoAmIIntent",
+     "slots": [],
+     "samples": [
+      "wer bin ich",
+      "weißt du wer ich bin",
+      "weisst du wer ich bin",
+      "kennst du mich",
+      "erkennst du mich",
+      "wer spricht"
+     ]
+    },
+    {
+     "name": "ForgetMeIntent",
+     "slots": [],
+     "samples": [
+      "vergiss wer ich bin",
+      "vergiss mich",
+      "vergiss meine stimme",
+      "lösch meine stimme"
+     ]
     }
    ],
    "types": [
@@ -5301,6 +5346,50 @@
          "Truhe",
          "Gefrierfach",
          "Eisfach"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "PERSON",
+     "values": [
+      {
+       "id": "frank",
+       "name": {
+        "value": "Frank",
+        "synonyms": [
+         "Papa",
+         "Franky",
+         "Franki"
+        ]
+       }
+      },
+      {
+       "id": "annett",
+       "name": {
+        "value": "Annett",
+        "synonyms": [
+         "Anett",
+         "Annette",
+         "Anette",
+         "Mama",
+         "Annet"
+        ]
+       }
+      },
+      {
+       "id": "lillien",
+       "name": {
+        "value": "Lillien",
+        "synonyms": [
+         "Lilien",
+         "Lillian",
+         "Lilian",
+         "Lili",
+         "Lilli",
+         "Lilly",
+         "Lily"
         ]
        }
       }

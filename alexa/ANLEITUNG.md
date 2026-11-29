@@ -146,6 +146,25 @@ Fertig. Ab jetzt funktioniert es auf allen Echo-Geräten eures Kontos.
 - „Noch eine Idee“ oder „was anderes“ bringt den nächsten Vorschlag (bis zu drei). Ausführliche Rezepte gibt es in der App unter „Was kann ich kochen?“.
 - Gemeinsame Grenze mit der App: 20 Vorschläge pro Stunde.
 
+## Wer spricht? (Stimmprofile)
+Alexa kann Frank, Annett und Lillien an der Stimme unterscheiden. Dann steht auf der Einkaufsliste der richtige Name statt „Alexa“,
+und die Push-Nachricht geht an alle außer der Person, die etwas hinzugefügt hat – genau wie in der App.
+
+**Einmal pro Person:**
+1. In der **Alexa-App**: Mehr → Einstellungen → Ihr Profil → **Stimmprofil** (bzw. „Sprachprofil“) einrichten. Die App lässt einige Sätze vorsprechen.
+   Für weitere Personen: Mehr → Einstellungen → **Haushaltsprofil** – oder die Person meldet sich in der Alexa-App auf ihrem eigenen Handy an.
+2. Danach am Echo: **„Alexa, sag Inventar, ich bin Annett.“** → „Hallo Annett! Ab jetzt erkenne ich dich an deiner Stimme.“
+
+**Nützliche Sätze:**
+- „Alexa, frag Inventar, wer bin ich?“ – zur Kontrolle
+- „Alexa, sag Inventar, vergiss wer ich bin.“ – Zuordnung löschen
+
+**Gut zu wissen:**
+- Der Skill bekommt von Amazon nur eine anonyme Kennung pro Stimme, keinen Namen und keine Aufnahme. Die Zuordnung Kennung → Anmeldung
+  steht auf dem Server in `/var/www/inventar-data/alexa_personen.json`.
+- Für Kinder bietet Amazon Stimmprofile teilweise nicht an. Ohne Stimmprofil steht als Absender weiterhin „Alexa“.
+- Im Entwickler-Konto ist dafür unter Build → Permissions **Skills Personalization** eingeschaltet (ist erledigt).
+
 ## Gut zu wissen
 - Auf der Liste steht als Absender **Alexa**. Die anderen bekommen wie gewohnt eine Push-Nachricht.
 - Mengen funktionieren auch: „zwei Packungen Eier“, „drei Tempo“ → 2× Eier, 3× Tempo.
