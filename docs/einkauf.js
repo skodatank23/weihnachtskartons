@@ -17,7 +17,15 @@ const SHOP_ALIAS_WORDS = Object.entries(SHOP_ALIASE).map(([a, t]) => ({ words: w
 const hasWords = (ws, part) => ws.some((_, i) => part.every((p, j) => ws[i + j] === p));
 // Katalogartikel zu einem Namen: genauer Treffer, Markenname/Synonym, sonst der längste Treffer im Namen:
 // ein Katalogname, der darin steckt („Vollmilch“ -> Milch), oder ein Markenname als ganzes Wort („Haribo Colorado“ -> Gummibärchen)
+const CATALOG_CACHE = new Map();   // über 9000 Marken: Ergebnis pro Name merken
 function catalogItem(name) {
+  const key = String(name);
+  if (CATALOG_CACHE.has(key)) return CATALOG_CACHE.get(key);
+  const r = catalogItemUncached(key);
+  if (CATALOG_CACHE.size > 2000) CATALOG_CACHE.clear();
+  CATALOG_CACHE.set(key, r); return r;
+}
+function catalogItemUncached(name) {
   const n = String(name).toLowerCase();
   const exact = SHOP_BY_NAME.get(n); if (exact) return exact;
   const al = SHOP_ALIAS.get(compact(name)); if (al) return al.target;

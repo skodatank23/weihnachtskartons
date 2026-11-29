@@ -314,6 +314,11 @@ if __name__ == '__main__':
     names = [n for cat in KATALOG.values() for n in cat]
     dup = {n for n in names if names.count(n) > 1}; assert not dup, dup
     keys = [key(n) for n in names]; dk = {k for k in keys if keys.count(k) > 1}; assert not dk, dk
+    import sys; sys.path.insert(0, here)
+    from marken import MARKEN                            # große Markenliste (tools/marken.py)
+    for target, al in MARKEN.items():
+        ALIASE.setdefault(target, [])
+        ALIASE[target] = ALIASE[target] + [m for m in al if m not in ALIASE[target]]
     for target, al in ALIASE.items(): assert target in names, f'Alias-Ziel fehlt im Katalog: {target}'
     alias_keys = {}
     for target, al in ALIASE.items():
