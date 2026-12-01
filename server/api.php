@@ -711,6 +711,23 @@ if (($parts[0] ?? '') === 'shop') {
   }
   if ($p1 !== '') out(db(function (&$d, &$ch) use ($p1, $p2, $m) {
     $d['shopping'] = $d['shopping'] ?? [];
+    // „Zuletzt gekauft“ aufräumen: einzelne (oder alle) entfernen, „Rückgängig“ legt sie wieder hinein
+    if ($p1 === 'recent' && $m === 'POST' && in_array($p2, ['remove', 'restore'], true)) {
+      $b = body(); $low = fn($s) => mb_strtolower(trim((string)$s));
+      $recent = $d['shopping_recent'] ?? [];
+      if ($p2 === 'remove') {
+        $names = !empty($b['all']) ? array_map(fn($r) => $r['name'], $recent) : array_map($low, (array)($b['names'] ?? []));
+        $names = array_map($low, $names);
+        $recent = array_values(array_filter($recent, fn($r) => !in_array($low($r['name']), $names, true)));
+      } else {                                              // vorherigen Stand zurück, Neueres von inzwischen bleibt erhalten
+        $old = array_values(array_filter((array)($b['recent'] ?? []), fn($r) => is_array($r) && str($r['name'] ?? '', 80) !== ''));
+        $old = array_map(fn($r) => ['name' => str($r['name'], 80), 'cat' => str($r['cat'] ?? '', 40), 'ean' => str($r['ean'] ?? '', 64)], $old);
+        $have = array_map(fn($r) => $low($r['name']), $old);
+        $recent = array_merge($old, array_values(array_filter($recent, fn($r) => !in_array($low($r['name']), $have, true))));
+      }
+      $d['shopping_recent'] = array_slice($recent, 0, 40); $ch = true;
+      return shopState($d);
+    }
     if ($p1 === 'undo' && $m === 'POST') {                 // „Rückgängig“ nach dem Abhaken: zurück auf die Liste, raus aus „noch verräumen“
       $iid = (string)(body()['inbox'] ?? '');
       $k = findIdx($d['pantry_inbox'] ?? [], 'id', $iid);

@@ -152,7 +152,9 @@ async function viewShop() {
     }
     const onList = new Set(state.items.map(x => x.name.toLowerCase()));
     const recent = state.recent.filter(r => !onList.has(r.name.toLowerCase())).slice(0, 24);
-    recentEl.innerHTML = recent.length ? `<h2 class="shop-cat">Zuletzt gekauft</h2><ul class="tiles">${recent.map(r => tile(r, 'had')).join('')}</ul>` : '';
+    recentEl.innerHTML = recent.length ? `<div class="shop-cat-row"><h2 class="shop-cat">Zuletzt gekauft</h2>
+      <span class="shop-cat-hint">lange drücken = entfernen</span><button class="btn btn-quiet btn-sm" type="button" data-recent-clear>Leeren</button></div>
+      <ul class="tiles">${recent.map(r => tile(r, 'had')).join('')}</ul>` : '';
   }
 
   function suggest() {
@@ -272,23 +274,42 @@ async function viewShop() {
     try { const r = await api('/shop'); if (!pending && !editing) { state = r; render(); } } catch { /* nächster Versuch */ }
   }
 
-  // Langes Drücken (bzw. Rechtsklick / Kontextmenü-Taste) auf einen Artikel der Liste öffnet die Details, kurzes Tippen = gekauft
+  // Langes Drücken (bzw. Rechtsklick / Kontextmenü-Taste): auf der Liste öffnet es die Details (kurzes Tippen = gekauft),
+  // unter „Zuletzt gekauft“ entfernt es die Kachel (kurzes Tippen = wieder auf die Liste)
   let pressTimer = null, longPressed = false;
-  const openDetails = el => { const x = state.items.find(i => i.id === el.dataset.done); if (x) openSheet(x.name); };
-  listEl.addEventListener('pointerdown', e => {
-    const t = e.target.closest('[data-done]'); if (!t || e.button > 0) return;
+  const pressTarget = e => e.target.closest('#shop-list [data-done], #shop-recent [data-add]');
+  const longAction = el => {
+    if (el.dataset.done) { const x = state.items.find(i => i.id === el.dataset.done); if (x) openSheet(x.name); }
+    else removeRecent([el.dataset.add]);
+  };
+  root.addEventListener('pointerdown', e => {
+    const t = pressTarget(e); if (!t || e.button > 0) return;
     longPressed = false; clearTimeout(pressTimer);
-    pressTimer = setTimeout(() => { longPressed = true; if (navigator.vibrate) navigator.vibrate(15); openDetails(t); }, 480);
+    pressTimer = setTimeout(() => { longPressed = true; if (navigator.vibrate) navigator.vibrate(15); longAction(t); }, 480);
   });
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => listEl.addEventListener(ev, () => clearTimeout(pressTimer)));
-  listEl.addEventListener('pointermove', e => { if (Math.abs(e.movementX) + Math.abs(e.movementY) > 6) clearTimeout(pressTimer); });   // Scrollen ist kein langes Drücken
-  listEl.addEventListener('contextmenu', e => {
-    const t = e.target.closest('[data-done]'); if (!t) return;
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => root.addEventListener(ev, () => clearTimeout(pressTimer)));
+  root.addEventListener('pointermove', e => { if (Math.abs(e.movementX) + Math.abs(e.movementY) > 6) clearTimeout(pressTimer); });   // Scrollen ist kein langes Drücken
+  root.addEventListener('contextmenu', e => {
+    const t = pressTarget(e); if (!t) return;
     e.preventDefault(); clearTimeout(pressTimer);
-    if (!longPressed) { longPressed = true; openDetails(t); }
+    if (!longPressed) { longPressed = true; longAction(t); }
   });
+  // „Zuletzt gekauft“ aufräumen; „Rückgängig“ holt den vorherigen Stand zurück
+  function removeRecent(names, all = false) {
+    const before = state.recent.slice(), low = names.map(n => n.toLowerCase());
+    state.recent = all ? [] : state.recent.filter(r => !low.includes(r.name.toLowerCase())); render();
+    send(() => api('/shop/recent/remove', { method: 'POST', json: all ? { all: true } : { names } }));
+    toast(all ? 'Zuletzt gekauft geleert' : `${names[0]} entfernt`, false, () => {
+      state.recent = before; render();
+      return send(() => api('/shop/recent/restore', { method: 'POST', json: { recent: before } }));
+    });
+  }
   root.addEventListener('click', async e => {
-    if (longPressed && e.target.closest('[data-done]')) { longPressed = false; e.preventDefault(); return; }   // nach langem Drücken nicht auch noch abhaken
+    if (longPressed && pressTarget(e)) { longPressed = false; e.preventDefault(); return; }   // nach langem Drücken nicht auch noch abhaken/hinzufügen
+    if (e.target.closest('[data-recent-clear]')) {
+      if (confirm('Alle Artikel unter „Zuletzt gekauft“ entfernen? Auf der Einkaufsliste und im Vorrat ändert sich nichts.')) removeRecent([], true);
+      return;
+    }
     const done = e.target.closest('[data-done]'), add = e.target.closest('[data-add]'), rm = e.target.closest('[data-remove]');
     if (done) {
       const x = state.items.find(i => i.id === done.dataset.done); if (!x) return;

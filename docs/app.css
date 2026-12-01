@@ -431,3 +431,10 @@ input[type="date"]:focus-visible { outline: 2px solid var(--color-focus); outlin
 .voice-row:first-child { border-top: 0; }
 .voice-name { font-weight: 600; }
 .voice-state { font-size: var(--text-sm); color: var(--color-muted); }
+
+/* „Zuletzt gekauft“: Überschrift mit Hinweis und „Leeren“ */
+.shop-cat-row { display: flex; align-items: baseline; gap: var(--space-xs); margin-bottom: var(--space-xs); }
+.shop-cat-row .shop-cat { margin: 0; }
+.shop-cat-hint { font-size: var(--text-sm); color: var(--color-muted); }
+.shop-cat-row .btn-sm { margin-left: auto; min-height: 36px; padding-inline: var(--space-sm); font-size: var(--text-sm); }
+@media (max-width: 340px) { .shop-cat-hint { display: none; } }
