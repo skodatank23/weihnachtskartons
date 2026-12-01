@@ -60,7 +60,7 @@ und einer `kartons-config.php` daneben.
 - **Push bei neuen Artikeln:** Wer etwas auf die Einkaufsliste setzt, löst eine Benachrichtigung an alle anderen Geräte aus
   (`notifyShop()` in `api.php`, nach der Antwort per `fastcgi_finish_request`). Mehrere Artikel innerhalb von 15 Minuten
   werden zu einer Nachricht zusammengefasst (`shop_push.json`). Je Gerät abschaltbar: `prefs.shop` / `prefs.mhd` in `push_subs.json`.
-- **Gekauft → Vorrat:** Abgehakte Artikel der Einkaufsliste landen in `pantry_inbox` („Gekauft, noch verräumen“ oben im Vorrat).
+- **Gekauft → Vorrat:** Abgehakte Artikel der Einkaufsliste landen in `pantry_inbox` („Noch verräumen“ oben im Vorrat).
   „Einlagern“ öffnet `#/vorrat/neu?verraeumen=<id>` mit vorausgefüllter Menge; beim Speichern wird der Eintrag erledigt.
 - **Mindestbestand** je Produkt (`minQty`): fällt der Vorrat darunter, landet das Produkt automatisch auf der Einkaufsliste;
   beim Einlagern wird es wieder abgehakt.
@@ -71,4 +71,4 @@ und einer `kartons-config.php` daneben.
   (aus dem Katalog erzeugt), Einrichtung: `alexa/ANLEITUNG.md`. Protokoll: `inventar-data/alexa.log`.
   Vorrats-Fragen (StockCheckIntent, StockListIntent, Ja-Rückfrage) ergänzt `tools/alexa_vorrat_saetze.py` im Sprachmodell.
 - Originalfotos vor dem Freistellen: `/var/www/inventar-data/photos_original/`.
-- **Kassenbon einlesen:** Vorrat → „Kassenbon einlesen“. Das Foto geht über `api.php?r=/pantry/receipt` (n8n → Claude) und wird nicht gespeichert; die KI liefert Laden, Datum, Summe und Artikel (Pfand, Rabatte, Tüten weggelassen, Namen wie auf der Einkaufsliste). `/pantry/receipt/apply` hakt passende Listeneinträge ab, legt den Rest in „Gekauft, noch verräumen“ und merkt sich den Bon ohne Foto in `receipts` (für eine spätere Ausgaben-Übersicht). Grenze: 30 Bons pro Stunde.
+- **Kassenbon einlesen:** Vorrat → „Kassenbon einlesen“. Das Foto geht über `api.php?r=/pantry/receipt` (n8n → Claude) und wird nicht gespeichert; die KI liefert Laden, Datum, Summe und Artikel (Pfand, Rabatte, Tüten weggelassen, Namen wie auf der Einkaufsliste). `/pantry/receipt/apply` hakt passende Listeneinträge ab, legt den Rest in „Noch verräumen“ und merkt sich den Bon ohne Foto in `receipts` (für eine spätere Ausgaben-Übersicht). Grenze: 30 Bons pro Stunde.

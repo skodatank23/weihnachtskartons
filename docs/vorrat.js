@@ -140,20 +140,41 @@ async function viewPantry(query) {
   app.querySelector('#cook-link').hidden = !items.length;
   // Gekauft, noch verräumen: kommt von der Einkaufsliste, sobald dort etwas abgehakt wird
   const inboxEl = app.querySelector('#inbox');
+  const INBOX_KURZ = 4;                  // mehr erst auf Wunsch zeigen, damit der Vorrat darunter sichtbar bleibt
+  let inboxAlle = false;
+  // eine Zeile pro Artikel: ein Knopf „Einlagern“, Scannen und „Nicht einlagern“ als kleine Links
   const renderInbox = () => {
     inboxEl.hidden = !inbox.length;
-    inboxEl.innerHTML = inbox.length ? `<h2 class="section-title">Gekauft, noch verräumen <span class="count">${inbox.length}</span></h2>
-      <ul class="lot-list">${inbox.map(x => `<li class="lot inbox-row">
-        <div class="lot-main"><span class="lot-img">${inboxImg(x, products)}</span>
-          <span class="lot-info"><span class="lot-name">${x.qty > 1 ? `${x.qty}× ` : ''}${esc(x.name)}</span>
-            <span class="lot-meta">${x.spec ? esc(x.spec) + '. ' : ''}Gekauft ${esc(shortDate(x.boughtAt))}${x.boughtBy ? ` von ${esc(displayName(x.boughtBy))}` : ''}</span></span></div>
-        <div class="inbox-actions"><button class="btn btn-primary" type="button" data-quick="${esc(x.id)}">Einlagern</button>
-          <a class="btn" href="#/vorrat/neu?verraeumen=${encodeURIComponent(x.id)}">Scannen</a>
-          <button class="btn btn-quiet" type="button" data-skip="${esc(x.id)}" aria-label="${esc(x.name)} kommt nicht in den Vorrat">Kommt nicht in den Vorrat</button></div>
-      </li>`).join('')}</ul>` : '';
+    const shown = inboxAlle ? inbox : inbox.slice(0, INBOX_KURZ);
+    inboxEl.innerHTML = inbox.length ? `<div class="inbox-head"><h2 class="section-title">Noch verräumen <span class="count">${inbox.length}</span></h2>
+        ${inbox.length > 1 ? '<button class="btn btn-quiet btn-sm" type="button" data-all>Alle einlagern</button>' : ''}</div>
+      <ul class="lot-list">${shown.map(x => `<li class="lot inbox-row">
+        <span class="lot-img">${inboxImg(x, products)}</span>
+        <span class="lot-info"><span class="lot-name">${x.qty > 1 ? `${x.qty}× ` : ''}${esc(x.name)}</span>
+          <span class="lot-meta">${x.spec ? esc(x.spec) + ' · ' : ''}${esc(shortDate(x.boughtAt))}${x.boughtBy ? `, ${esc(displayName(x.boughtBy))}` : ''}</span>
+          <span class="inbox-links"><a href="#/vorrat/neu?verraeumen=${encodeURIComponent(x.id)}">Scannen</a>
+            <button type="button" data-skip="${esc(x.id)}" aria-label="${esc(x.name)} kommt nicht in den Vorrat">Nicht einlagern</button></span></span>
+        <button class="btn btn-primary btn-sm" type="button" data-quick="${esc(x.id)}" aria-label="${esc(x.name)} einlagern">Einlagern</button>
+      </li>`).join('')}</ul>
+      ${inbox.length > INBOX_KURZ ? `<button class="btn btn-quiet btn-sm inbox-more" type="button" data-more>${inboxAlle ? 'Weniger zeigen' : `Alle ${inbox.length} zeigen`}</button>` : ''}` : '';
   };
   renderInbox();
   inboxEl.addEventListener('click', async e => {
+    if (e.target.closest('[data-more]')) { inboxAlle = !inboxAlle; renderInbox(); return; }
+    const all = e.target.closest('[data-all]');
+    if (all) {        // alles auf einmal einlagern (ohne Ort und MHD – lässt sich an der Packung nachtragen)
+      all.disabled = true;
+      const done = [];
+      try {
+        for (const x of inbox.slice()) done.push({ x, r: await api(`/pantry/inbox/${encodeURIComponent(x.id)}/store`, { method: 'POST', json: {} }) });
+      } catch (err) { toast(err.message, true); }
+      toast(`${done.length} ${done.length === 1 ? 'Artikel' : 'Artikel'} eingelagert`, false, async () => {
+        for (const { x, r } of done) await api('/pantry/inbox/restore', { method: 'POST', json: { entry: x, lot: r.lot.id, qty: r.lot.qty } });
+        viewPantry(query);
+      });
+      viewPantry(query);
+      return;
+    }
     const q = e.target.closest('[data-quick]');
     if (q) {        // ein Tipp: einlagern ohne Scan und ohne MHD
       const x = inbox.find(i => i.id === q.dataset.quick); if (!x) return;
@@ -201,7 +222,7 @@ async function viewPantry(query) {
           <span class="lot-img">${productImg(p)}</span>
           <span class="lot-info"><span class="lot-name">${esc(p.name)}</span>
             <span class="lot-meta">${productLine(p) ? productLine(p) + '. ' : ''}${it.location ? esc(it.location) : 'Ort offen'}</span>
-            <span class="badges"><span class="badge ${st.cls}">${st.text}</span>${it.openedAt ? `<span class="badge opened">${openedText(it.openedAt)}</span>` : ''}</span></span>
+            ${st.cls !== 'none' || it.openedAt ? `<span class="badges">${st.cls !== 'none' ? `<span class="badge ${st.cls}">${st.text}</span>` : ''}${it.openedAt ? `<span class="badge opened">${openedText(it.openedAt)}</span>` : ''}</span>` : ''}</span>
           <span class="lot-qty" aria-label="${it.qty} Stück">${it.qty}×</span>
         </a>
         ${st.cls === 'expired'
@@ -662,14 +683,14 @@ async function viewPantryLot(id) {
   });
 }
 
-// ---------- Kassenbon einlesen: Foto -> KI liest die Artikel -> prüfen -> „Gekauft, noch verräumen“ ----------
+// ---------- Kassenbon einlesen: Foto -> KI liest die Artikel -> prüfen -> „Noch verräumen“ ----------
 async function viewReceipt() {
   document.title = 'Kassenbon';
   const euro = n => n == null ? '' : n.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
   let bon = null;                       // { laden, datum, summe, artikel: [{name, text, menge, preis, shopId, shopName, an}] }
   app.innerHTML = `<a class="back" href="#/vorrat">Vorrat</a>
     <div class="page-head"><div><h1 class="page-title">Kassenbon einlesen</h1>
-      <p class="sub">Fotografiere den ganzen Bon, gerade und gut beleuchtet. Die Artikel landen danach in „Gekauft, noch verräumen“, und was auf der Einkaufsliste stand, wird abgehakt.</p></div></div>
+      <p class="sub">Fotografiere den ganzen Bon, gerade und gut beleuchtet. Die Artikel landen danach in „Noch verräumen“, und was auf der Einkaufsliste stand, wird abgehakt.</p></div></div>
     <div id="bon-pick" class="bon-pick"><label class="btn btn-primary file-btn">Bon fotografieren<input type="file" accept="image/*" capture="environment" id="bon-file"></label>
       <p class="field-hint">Lange Bons in zwei Teilen fotografieren – das zweite Foto kommt dann einfach dazu. Das Foto wird nicht gespeichert.</p></div>
     <div id="bon-step" aria-live="polite"></div>`;
@@ -723,7 +744,7 @@ async function viewReceipt() {
     const artikel = bon.artikel.filter(a => a.an && a.name).map(({ name, menge, preis, shopId }) => ({ name, menge, preis, shopId }));
     try {
       const r = await api('/pantry/receipt/apply', { method: 'POST', json: { laden: bon.laden, datum: bon.datum, summe: bon.summe, artikel } });
-      toast(`${r.abgehakt + r.neu} Artikel in „Gekauft, noch verräumen“${r.abgehakt ? `, ${r.abgehakt} auf der Einkaufsliste abgehakt` : ''}`);
+      toast(`${r.abgehakt + r.neu} Artikel in „Noch verräumen“${r.abgehakt ? `, ${r.abgehakt} auf der Einkaufsliste abgehakt` : ''}`);
       location.hash = '#/vorrat';
     } catch (err) { btn.disabled = false; toast(err.message, true); }
   });

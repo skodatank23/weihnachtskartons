@@ -902,7 +902,7 @@ if (($parts[0] ?? '') === 'pantry') {
     $datum = is_string($bon['datum'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $bon['datum']) ? $bon['datum'] : null;
     out(['laden' => str((string)($bon['laden'] ?? ''), 80), 'datum' => $datum, 'summe' => is_numeric($bon['summe'] ?? null) ? round((float)$bon['summe'], 2) : null, 'artikel' => $out]);
   }
-  // Kassenbon übernehmen: Listeneinträge abhaken, alles in „Gekauft, noch verräumen“, Bon (ohne Foto) für die Ausgaben merken
+  // Kassenbon übernehmen: Listeneinträge abhaken, alles in „Noch verräumen“, Bon (ohne Foto) für die Ausgaben merken
   if ($p1 === 'receipt' && $p2 === 'apply' && $m === 'POST') {
     $b = body();
     require_once __DIR__ . '/alexa_lib.php';                // Katalog-Zuordnung für die Kategorie

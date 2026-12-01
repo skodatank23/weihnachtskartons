@@ -142,7 +142,7 @@ async function viewShop() {
 
   function render() {
     const n = state.items.length;
-    app.querySelector('#shop-count').textContent = n ? `${n} Artikel · Antippen, wenn es im Wagen liegt · lange drücken für Details` : '';
+    app.querySelector('#shop-count').textContent = n ? `${n} Artikel · antippen = gekauft, lange drücken = Details` : '';
     if (!n) listEl.innerHTML = `<div class="state"><h2>Alles da</h2><p>Oben eintippen, was fehlt, oder unten bei „Zuletzt gekauft“ antippen. Was unter den Mindestbestand fällt, kommt von selbst auf die Liste.</p></div>`;
     else {
       // Alle Artikel nebeneinander, ohne Überschriften, nach dem Alphabet (Ä wie A, Groß/Klein egal)
