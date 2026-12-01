@@ -648,9 +648,10 @@ window.addEventListener('hashchange', route);
 if (!location.hash || location.hash === '#') history.replaceState(null, '', '#/einkauf');
 route();
 
-// Android hält die App im Hintergrund offen. Wer sie nach mehr als einer Minute wieder aufruft, landet trotzdem
-// auf der Einkaufsliste – außer mitten in einer Aufgabe (Scannen, Kassenbon, Karton/Gegenstand bearbeiten, Foto aufnehmen).
-const ZURUECK_NACH_MS = 60 * 1000;
+// Android hält die App im Hintergrund offen. Wer sie wieder aufruft, landet trotzdem immer auf der Einkaufsliste –
+// außer mitten in einer Aufgabe (Scannen, Kassenbon, Karton/Gegenstand bearbeiten, Foto aufnehmen, Tippen).
+// Die 1,5 Sekunden fangen nur kurzes Flackern ab (z. B. ein Systemdialog), keine echte Rückkehr.
+const ZURUECK_NACH_MS = 1500;
 let hiddenAt = 0, pickerOpen = false;
 document.addEventListener('click', e => { if (e.target.closest('input[type="file"], label.file-btn')) pickerOpen = true; }, true);
 document.addEventListener('change', e => { if (e.target.matches('input[type="file"]')) pickerOpen = false; }, true);
