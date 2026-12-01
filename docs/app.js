@@ -647,3 +647,26 @@ window.addEventListener('hashchange', route);
 // Beim Öffnen ohne Ziel (Startbildschirm-Symbol, Adresse ohne #) mit der Einkaufsliste beginnen
 if (!location.hash || location.hash === '#') history.replaceState(null, '', '#/einkauf');
 route();
+
+// Android hält die App im Hintergrund offen. Wer sie nach mehr als einer Minute wieder aufruft, landet trotzdem
+// auf der Einkaufsliste – außer mitten in einer Aufgabe (Scannen, Kassenbon, Karton/Gegenstand bearbeiten, Foto aufnehmen).
+const ZURUECK_NACH_MS = 60 * 1000;
+let hiddenAt = 0, pickerOpen = false;
+document.addEventListener('click', e => { if (e.target.closest('input[type="file"], label.file-btn')) pickerOpen = true; }, true);
+document.addEventListener('change', e => { if (e.target.matches('input[type="file"]')) pickerOpen = false; }, true);
+const mittenInAufgabe = () => /^#\/(vorrat\/(neu|entnehmen|bon)|karton\/(neu|[^/]+\/bearbeiten)|ding\/|anmelden)/.test(location.hash)
+  || pickerOpen || (document.activeElement && document.activeElement.matches('input:not([type="search"]), textarea'));
+// Tipp auf eine Push-Nachricht: genau diese Seite öffnen (nicht zur Einkaufsliste springen)
+let pushZiel = 0;
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {
+  if (e.data?.type !== 'open' || typeof e.data.hash !== 'string' || !e.data.hash.startsWith('#/')) return;
+  pushZiel = Date.now(); hiddenAt = 0;
+  if (location.hash !== e.data.hash) location.hash = e.data.hash;
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  const weg = hiddenAt && Date.now() - hiddenAt > ZURUECK_NACH_MS && Date.now() - pushZiel > 3000;
+  hiddenAt = 0;
+  if (weg && !mittenInAufgabe() && !location.hash.startsWith('#/einkauf')) location.hash = '#/einkauf';
+  pickerOpen = false;
+});

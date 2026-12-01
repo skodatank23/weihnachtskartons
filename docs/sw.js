@@ -1,6 +1,6 @@
 // Offline-Fähigkeit: Die App-Dateien werden auf dem Handy zwischengespeichert.
 // Bei jeder Änderung an den Dateien VERSION hochzählen, damit Handys die neue Fassung holen.
-const VERSION = 'kartons-v46';
+const VERSION = 'kartons-v47';
 const SHELL = ['./', './index.html', './app.css', './tokens.css', './base.css', './config.js', './store.js', './vorrat.js', './katalog.js', './einkauf.js', './app.js',
   './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './badge-96.png'];
 
@@ -45,7 +45,8 @@ self.addEventListener('notificationclick', e => {
   const target = new URL('./' + (e.notification.data?.url || ''), self.registration.scope).href;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
     const win = list.find(c => c.url.startsWith(self.registration.scope));
-    if (win) { win.navigate(target).catch(() => {}); return win.focus(); }
+    // App läuft schon: ihr sagen, welche Seite – das hat Vorrang vor „zurück zur Einkaufsliste“
+    if (win) { win.postMessage({ type: 'open', hash: new URL(target).hash || '#/einkauf' }); return win.focus(); }
     return self.clients.openWindow(target);
   }));
 });
