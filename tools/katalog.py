@@ -118,7 +118,7 @@ KATALOG = {
   'Schokoküsse': 'a few chocolate coated marshmallow treats', 'Torte': 'a slice of cream layer cake with berries', 'Eis am Stiel': 'a chocolate coated ice cream bar on a stick', 'Eiscreme': 'a plain tub of vanilla ice cream without text with a scoop',
  },
  'Getränke': {
-  'Wasser': 'a clear plastic water bottle without label', 'Sprudel': 'a glass bottle of sparkling water without label', 'Apfelsaft': 'a glass bottle of apple juice without label', 'Orangensaft': 'a glass of orange juice',
+  'Wasser': 'a clear plastic water bottle without label', 'Sprudel': 'a glass bottle of sparkling water without label', 'Apfelsaft': 'a glass bottle of apple juice without label', 'Orangensaft': 'a glass of orange juice', 'Saft': 'a glass bottle of fruit juice without label',
   'Apfelschorle': 'a glass of apple spritzer with bubbles', 'Cola': 'a glass bottle of cola without label', 'Limonade': 'a glass of lemonade with a lemon slice', 'Bier': 'a brown beer bottle without label',
   'Wein': 'a bottle of red wine without label', 'Sekt': 'a bottle of sparkling wine without label',
   'Energydrink': 'a slim tall aluminum energy drink can without any logo or text, silver and blue', 'Eistee': 'a glass of iced tea with ice and a lemon slice', 'Tonic Water': 'a small glass bottle of tonic water without label', 'Multivitaminsaft': 'a glass of orange-yellow multivitamin juice',
@@ -171,7 +171,7 @@ ALIASE = {
  'Energydrink': ['Red Bull', 'RedBull', 'Monster', 'Monster Energy', 'Rockstar', 'Energy', 'Energy Drink', 'Effect'],
  'Cola': ['Coca-Cola', 'Coca Cola', 'Coke', 'Cola Zero', 'Coke Zero', 'Pepsi', 'Spezi', 'Mezzo Mix', 'Fritz-Kola', 'Afri Cola'],
  'Limonade': ['Fanta', 'Sprite', '7up', 'Bionade', 'Club-Mate', 'Mate', 'Brause', 'Zitronenlimonade'],
- 'Orangensaft': ['O-Saft', 'Valensina', 'Hohes C', 'Capri-Sun', 'Capri Sonne', 'Saft'],
+ 'Orangensaft': ['O-Saft', 'Valensina', 'Hohes C', 'Capri-Sun', 'Capri Sonne'],
  'Multivitaminsaft': ['Granini', 'ACE-Saft', 'Multivitamin'],
  'Eistee': ['Lipton', 'Fuze Tea', 'Pfanner', 'Ice Tea'],
  'Sportgetränk': ['Gatorade', 'Powerade', 'Isostar'],
@@ -315,6 +315,8 @@ SORTEN = {
  'Tee': ['Pfefferminz', 'Kamille', 'Fenchel', 'Früchte', 'Schwarz', 'Grün', 'Ingwer', 'Rooibos', 'Salbei'],
  'Quark': ['Mager', 'Sahne', 'Kräuter', 'Frucht'],
  'Limonade': ['Zitrone', 'Orange', 'Holunder', 'Rhabarber', 'Ingwer'],
+ 'Saft': ['Apfel', 'Orange', 'Multivitamin', 'Trauben', 'Kirsch', 'Ananas', 'Mango', 'Maracuja', 'Grapefruit', 'Birnen', 'Pfirsich', 'Rhabarber', 'Johannisbeer', 'Karotten', 'Tomaten'],
+ 'Brot': ['Bauern', 'Misch', 'Vollkorn', 'Roggen', 'Dinkel', 'Weizen', 'Sauerteig', 'Körner', 'Mehrkorn', 'Sonnenblumen', 'Kürbiskern', 'Kartoffel', 'Malz', 'Buttermilch', 'Land'],
 }
 
 if __name__ == '__main__':

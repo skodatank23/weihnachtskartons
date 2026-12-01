@@ -60,7 +60,7 @@ const SHOP_DETAIL_CAT = {
   'Sonstiges': ['groß', 'klein'],
 };
 const SHOP_DETAIL_ITEM = {
-  'Brot': ['500 g', '1 kg', 'geschnitten', 'Weizen', 'Mischbrot', 'Vollkorn', 'Mehrkorn', 'Roggen', 'Dinkel', 'Körner', 'Bio', 'glutenfrei'],
+  'Brot': ['geschnitten', '500 g', '1 kg', 'Bio', 'glutenfrei'],          // Sorten (Bauern, Misch, Vollkorn …) kommen aus SHOP_SORTEN
   'Brötchen': ['Weizen', 'Körner', 'Dinkel', 'Laugen', 'Vollkorn', 'zum Aufbacken'],
   'Milch': ['1 l', '2 l', '6 l', '3,5 %', '1,5 %', 'frisch', 'H-Milch', 'laktosefrei', 'Bio'],
   'Eier': ['6er', '10er', '12er', '30er', 'Freiland', 'Bodenhaltung', 'Bio', 'Größe M', 'Größe L'],
