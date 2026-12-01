@@ -75,7 +75,8 @@ function alexaCatalog(): array {
   foreach ($ali as $a => $target) if (isset($lower[mb_strtolower($target)]) && strlen(alexaKey($a)) >= 3)
     { $w = alexaWords($a); if ($w) $aliases[$w[0]][] = [$w, strlen(alexaKey($a)), $lower[mb_strtolower($target)]]; }   // nach erstem Wort
   $aliKey = []; foreach ($ali as $a => $t) if (isset($lower[mb_strtolower($t)]) && !isset($aliKey[alexaKey($a)])) $aliKey[alexaKey($a)] = $lower[mb_strtolower($t)];
-  return $c = ['byKey' => $byKey, 'catOf' => $catOf, 'items' => $items, 'aliases' => $aliases, 'lower' => $lower, 'aliKey' => $aliKey];
+  $sorten = preg_match('/const SHOP_SORTEN = (\{.*?\});\n/s', $js, $m) ? (json_decode($m[1], true) ?: []) : [];
+  return $c = ['byKey' => $byKey, 'catOf' => $catOf, 'items' => $items, 'aliases' => $aliases, 'lower' => $lower, 'aliKey' => $aliKey, 'sorten' => $sorten];
 }
 function alexaWords(string $s): array {
   $s = strtr(mb_strtolower($s), ['ä' => 'a', 'ö' => 'o', 'ü' => 'u', 'ß' => 'ss', 'é' => 'e', 'è' => 'e', 'á' => 'a', 'à' => 'a']);
@@ -105,6 +106,26 @@ function alexaKey(string $s): string {
   return preg_replace('/[^a-z0-9]/', '', $s);
 }
 
+// „Waldfruchtmarmelade“ / „Marmelade Waldfrucht“ -> ['Marmelade', 'Waldfrucht'] (wie splitSorte() in docs/einkauf.js), sonst null
+function alexaSorte(string $text): ?array {
+  $c = alexaCatalog(); $low = mb_strtolower(trim($text));
+  $own = $c['lower'][$low] ?? null;
+  foreach ($c['sorten'] as $item => $sorten) {
+    $il = mb_strtolower($item);
+    if ($low === $il || ($own !== null && $own !== $item)) continue;
+    $al = $c['aliKey'][alexaKey($text)] ?? null; if ($al !== null && $al !== $item) continue;
+    $rest = null;
+    if (mb_strlen($low) > mb_strlen($il) && str_ends_with($low, $il)) $rest = rtrim(mb_substr($low, 0, mb_strlen($low) - mb_strlen($il)), " -");
+    elseif (preg_match('/^' . preg_quote($il, '/') . '[\s,-]+(?:mit\s+|aus\s+|sorte\s+)?(.+)$/u', $low, $m)) $rest = $m[1];
+    if ($rest === null || mb_strlen($rest) < 3) continue;
+    $stem = fn($x) => preg_replace('/(en|e|n|s)$/u', '', mb_strtolower($x));
+    $r = $stem($rest); $hit = null;
+    foreach ($sorten as $so) { $st = $stem($so); if ($r === $st || (mb_strlen($r) >= 4 && (str_starts_with($st, $r) || str_starts_with($r, $st)))) { $hit = $so; break; } }
+    return [$item, $hit ?? mb_convert_case($rest, MB_CASE_TITLE)];
+  }
+  return null;
+}
+
 // „milch und zwei packungen eier sowie brot“ -> [[Milch,1],[Eier,2],[Brot,1]]
 function alexaParse(string $text): array {
   $num = ['ein' => 1, 'eine' => 1, 'einen' => 1, 'eins' => 1, 'zwei' => 2, 'drei' => 3, 'vier' => 4, 'fünf' => 5, 'sechs' => 6, 'sieben' => 7, 'acht' => 8,
@@ -122,7 +143,9 @@ function alexaParse(string $text): array {
     $part = trim($part); if ($part === '') continue;
     $known = $cat['byKey'][alexaKey($part)] ?? null;
     $name = $known ?? mb_convert_case($part, MB_CASE_TITLE);
-    $out[] = ['name' => mb_substr($name, 0, 80), 'qty' => max(1, min(99, $qty)), 'cat' => $cat['catOf'][$name] ?? (alexaCatalogItem($name)[1] ?? '')];
+    $spec = '';
+    if ($sp = alexaSorte($part)) { [$name, $spec] = $sp; }               // „Waldfruchtmarmelade“ -> Marmelade, Waldfrucht
+    $out[] = ['name' => mb_substr($name, 0, 80), 'spec' => $spec, 'qty' => max(1, min(99, $qty)), 'cat' => $cat['catOf'][$name] ?? (alexaCatalogItem($name)[1] ?? '')];
   }
   return $out;
 }
@@ -138,11 +161,11 @@ function alexaAdd(array $items): string {
   db(function (&$d, &$ch) use ($items, &$added, &$said) {
     foreach ($items as $x) {
       $before = count($d['shopping'] ?? []);
-      shopAdd($d, $x['name'], '', '', $x['cat']);
+      shopAdd($d, $x['name'], $x['spec'] ?? '', '', $x['cat']);
       $i = null; foreach ($d['shopping'] as $k => $s) if (mb_strtolower($s['name']) === mb_strtolower($x['name'])) { $i = $k; break; }
       if ($i !== null && $x['qty'] > 1) $d['shopping'][$i]['qty'] = $x['qty'];
       if (count($d['shopping']) > $before) $added[] = $x['name'];
-      $said[] = ($x['qty'] > 1 ? $x['qty'] . ' mal ' : '') . $x['name'];
+      $said[] = ($x['qty'] > 1 ? $x['qty'] . ' mal ' : '') . $x['name'] . (($x['spec'] ?? '') !== '' ? ' ' . $x['spec'] : '');
     }
     $ch = true;
   });

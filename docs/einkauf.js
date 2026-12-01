@@ -103,8 +103,36 @@ const longDate = iso => iso ? new Date(iso).toLocaleString('de-DE', { weekday: '
 const SHOP_FLAGS = [['dringend', 'Dringend'], ['angebot', 'Im Angebot'], ['ohne-eile', 'Ohne Eile']];
 function detailChips(name, cat) {
   const c = catalogItem(name);
-  return SHOP_DETAIL_ITEM[name] || (c && SHOP_DETAIL_ITEM[c.name]) || SHOP_DETAIL_CAT[cat || c?.cat] || SHOP_DETAIL_CAT['Sonstiges'];
+  const base = SHOP_DETAIL_ITEM[name] || (c && SHOP_DETAIL_ITEM[c.name]) || SHOP_DETAIL_CAT[cat || c?.cat] || SHOP_DETAIL_CAT['Sonstiges'];
+  const sorten = (typeof SHOP_SORTEN !== 'undefined' && (SHOP_SORTEN[name] || (c && SHOP_SORTEN[c.name]))) || [];
+  return [...sorten, ...base.filter(b => !sorten.includes(b))];
 }
+// „Waldfruchtmarmelade“, „Waldfrucht-Marmelade“, „Marmelade Waldfrucht“ -> { name: 'Marmelade', sorte: 'Waldfrucht' }.
+// Nur für Artikel mit Sortenliste (SHOP_SORTEN in katalog.js); eigene Katalogartikel wie „Naturjoghurt“ bleiben, wie sie sind.
+function splitSorte(text) {
+  if (typeof SHOP_SORTEN === 'undefined') return null;
+  const t = String(text).trim(), low = t.toLowerCase();
+  const own = SHOP_BY_NAME.get(low);
+  for (const [item, sorten] of Object.entries(SHOP_SORTEN)) {
+    const il = item.toLowerCase();
+    if (low === il || (own && own.name !== item)) continue;
+    const al = SHOP_ALIAS.get(compact(t)); if (al && al.target && al.target.name !== item) continue;
+    let rest = null;
+    if (low.endsWith(il) && low.length > il.length) rest = low.slice(0, -il.length).replace(/[\s-]+$/, '');
+    else { const m = low.match(new RegExp('^' + il.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[\\s,-]+(?:mit\\s+|aus\\s+|sorte\\s+)?(.+)$')); if (m) rest = m[1]; }
+    if (!rest || rest.length < 3) continue;
+    const stem = s => s.toLowerCase().replace(/(en|e|n|s)$/, '');
+    const r = stem(rest);
+    const hit = sorten.find(s => { const st = stem(s); return r === st || (r.length >= 4 && (st.startsWith(r) || r.startsWith(st))); });
+    return { name: item, sorte: hit || rest.charAt(0).toUpperCase() + rest.slice(1) };
+  }
+  return null;
+}
+// Sorte zu vorhandenen Angaben hinzufügen („Erdbeere“ + „Waldfrucht“ -> „Erdbeere, Waldfrucht“)
+const addSpec = (spec, sorte) => {
+  const parts = (spec || '').split(',').map(s => s.trim()).filter(Boolean);
+  return parts.some(p => p.toLowerCase() === sorte.toLowerCase()) ? parts.join(', ') : [...parts, sorte].join(', ').slice(0, 80);
+};
 
 async function viewShop() {
   document.title = 'Einkaufsliste';
@@ -135,7 +163,7 @@ async function viewShop() {
     return c && SHOP_BILDER.has(shopKey(c.name)) ? `<img ${photoAttr('katalog/' + shopKey(c.name))} alt="">` : '';
   }
 
-  const tile = (x, kind) => `<li><button class="tile ${kind}${imgFor(x) ? ' has-img' : ''}" type="button" data-${kind === 'need' ? 'done' : 'add'}="${esc(kind === 'need' ? x.id : x.name)}"${x.cat ? ` data-cat="${esc(x.cat)}"` : ''}${x.ean ? ` data-ean="${esc(x.ean)}"` : ''}
+  const tile = (x, kind) => `<li><button class="tile ${kind}${imgFor(x) ? ' has-img' : ''}" type="button" data-${kind === 'need' ? 'done' : 'add'}="${esc(kind === 'need' ? x.id : x.name)}"${x.cat ? ` data-cat="${esc(x.cat)}"` : ''}${x.ean ? ` data-ean="${esc(x.ean)}"` : ''}${kind !== 'need' && x.spec ? ` data-spec="${esc(x.spec)}"` : ''}
       aria-label="${kind === 'need' ? `${x.qty || 1} Stück ` : ''}${esc(x.name)}${x.flag === 'dringend' ? ', dringend' : ''}${x.spec ? ', ' + esc(x.spec) : ''}${kind === 'need' ? ': antippen = gekauft, lange drücken = Details' : ': auf die Liste'}">
       ${(img => img ? `<span class="tile-img">${img}</span>` : '')(imgFor(x))}${x.flag ? `<span class="tile-flag flag-${esc(x.flag)}">${esc((SHOP_FLAGS.find(f => f[0] === x.flag) || [])[1] || '')}</span>` : ''}<span class="tile-row"><span class="tile-name">${esc(x.name)}</span>${kind === 'need' ? `<span class="tile-qty" aria-hidden="true">${x.qty || 1}×</span>` : ''}</span>${x.spec ? `<span class="tile-spec">${esc(x.spec)}</span>` : ''}${kind === 'need' && x.at ? `<span class="tile-date">${shortDate(x.at)}</span>` : ''}</button>
 </li>`;
@@ -173,7 +201,11 @@ async function viewShop() {
     }
     hits.sort((a, b) => a.rank - b.rank || a.name.length - b.name.length);
     const exact = hits.some(h => compact(h.name) === cq) || onList.has(cq);
-    const own = exact ? [] : [{ name: q.charAt(0).toUpperCase() + q.slice(1), cat: catOf(q) }];
+    // „Waldfruchtmarmelade“ gleich als „Marmelade · Waldfrucht“ anbieten
+    const sp = splitSorte(q);
+    const own = sp ? [{ name: sp.name, spec: sp.sorte, cat: catOf(sp.name) }]
+      : exact ? [] : [{ name: q.charAt(0).toUpperCase() + q.slice(1), cat: catOf(q) }];
+    if (sp) for (let i = hits.length - 1; i >= 0; i--) if (compact(hits[i].name) === cq) hits.splice(i, 1);   // nicht zusätzlich ungeteilt
     sugEl.hidden = false;
     // Beste Treffer zuerst (Eingabetaste nimmt den ersten), das frei Getippte als letzte Kachel
     const list = hits.length ? [...hits.slice(0, own.length ? 11 : 12), ...own] : own;
@@ -328,11 +360,25 @@ async function viewShop() {
         await send(() => api('/shop/undo', { method: 'POST', json: { inbox: r.inbox } }));
       });
     } else if (add) {
-      const name = add.dataset.add, cat = add.dataset.cat || catOf(name), ean = add.dataset.ean || '';
-      if (state.items.some(i => i.name.toLowerCase() === name.toLowerCase())) { openSheet(state.items.find(i => i.name.toLowerCase() === name.toLowerCase()).name); return; }
-      state.items = [...state.items, { id: 'neu-' + name, name, spec: '', cat, ean, at: new Date().toISOString() }]; qEl.value = ''; suggest(); render();
+      let name = add.dataset.add, sorte = add.dataset.spec || '';
+      if (!sorte) { const sp = splitSorte(name); if (sp) { name = sp.name; sorte = sp.sorte; } }    // „Waldfruchtmarmelade“
+      const cat = add.dataset.cat || catOf(name), ean = add.dataset.ean || '';
+      const had = state.items.find(i => i.name.toLowerCase() === name.toLowerCase());
+      if (had) {                       // schon auf der Liste: Sorte dazuschreiben („Erdbeere, Waldfrucht“), dann Details zeigen
+        if (sorte) {
+          const spec = addSpec(had.spec, sorte);
+          if (spec !== (had.spec || '')) {
+            state.items = state.items.map(i => i === had ? { ...i, spec } : i); render();
+            if (!had.id.startsWith('neu-')) send(() => api(`/shop/${had.id}`, { method: 'PUT', json: { spec } }));
+            else pendingDetails[had.name] = { ...(pendingDetails[had.name] || {}), spec };
+          }
+          qEl.value = ''; suggest();
+        }
+        openSheet(had.name); return;
+      }
+      state.items = [...state.items, { id: 'neu-' + name, name, spec: sorte, cat, ean, at: new Date().toISOString() }]; qEl.value = ''; suggest(); render();
       openSheet(name);
-      const sent = send(() => api('/shop', { method: 'POST', json: { name, cat, ean } }));
+      const sent = send(() => api('/shop', { method: 'POST', json: { name, cat, ean, spec: sorte } }));
       // Wurden die Details schon gewählt, bevor der Server geantwortet hat: jetzt nachreichen
       sent.then(() => {
         const d = pendingDetails[name]; if (!d) return;

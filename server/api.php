@@ -650,7 +650,14 @@ function checkMin(array &$d, string $ean): void {
 function shopAdd(array &$d, string $name, string $spec, string $ean, string $cat, bool $auto = false): void {
   global $EMAIL;
   $d['shopping'] = $d['shopping'] ?? [];
-  foreach ($d['shopping'] as $k => $x) if (mb_strtolower($x['name']) === mb_strtolower($name)) { if ($spec !== '') $d['shopping'][$k]['spec'] = $spec; return; }
+  foreach ($d['shopping'] as $k => $x) if (mb_strtolower($x['name']) === mb_strtolower($name)) {
+    if ($spec !== '') {                                   // schon drauf: Angabe dazuschreiben („Erdbeere“ + „Waldfrucht“)
+      $parts = array_values(array_filter(array_map('trim', explode(',', (string)($x['spec'] ?? ''))), 'strlen'));
+      foreach (array_map('trim', explode(',', $spec)) as $p) if ($p !== '' && !in_array(mb_strtolower($p), array_map('mb_strtolower', $parts), true)) $parts[] = $p;
+      $d['shopping'][$k]['spec'] = mb_substr(implode(', ', $parts), 0, 80);
+    }
+    return;
+  }
   if (count($d['shopping']) >= 300) fail('Die Einkaufsliste ist voll.');
   $d['shopping'][] = ['id' => uuid(), 'name' => $name, 'spec' => $spec, 'ean' => $ean, 'cat' => $cat, 'auto' => $auto, 'by' => $EMAIL, 'at' => now()];
 }

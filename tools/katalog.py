@@ -303,6 +303,20 @@ ALIASE = {
  'Essig': ['Kühne Essig', 'Branntweinessig', 'Kräuteressig'],
 }
 
+# Sorten: „Waldfruchtmarmelade“ wird zu Marmelade mit Zusatz „Waldfrucht“; im Detailfenster als Auswahl.
+# Gilt in der App (docs/einkauf.js) und bei Alexa (server/alexa_lib.php), beide lesen SHOP_SORTEN aus katalog.js.
+SORTEN = {
+ 'Marmelade': ['Erdbeere', 'Himbeere', 'Kirsche', 'Aprikose', 'Waldfrucht', 'Pflaume', 'Orange', 'Johannisbeere', 'Heidelbeere', 'Brombeere', 'Mehrfrucht', 'Quitte', 'Hagebutte', 'Pfirsich', 'Stachelbeere'],
+ 'Joghurt': ['Natur', 'Erdbeere', 'Kirsche', 'Pfirsich', 'Heidelbeere', 'Himbeere', 'Waldfrucht', 'Vanille', 'Stracciatella', 'Banane', 'Mango', 'Frucht'],
+ 'Pudding': ['Vanille', 'Schoko', 'Karamell', 'Grieß', 'Sahne'],
+ 'Eiscreme': ['Vanille', 'Schoko', 'Erdbeere', 'Stracciatella', 'Zitrone', 'Walnuss', 'Cookies'],
+ 'Chips': ['Paprika', 'gesalzen', 'Sour Cream', 'Chili', 'Essig', 'Käse', 'Barbecue'],
+ 'Müsli': ['Früchte', 'Schoko', 'Nuss', 'Beeren', 'Knusper', 'ohne Zucker'],
+ 'Tee': ['Pfefferminz', 'Kamille', 'Fenchel', 'Früchte', 'Schwarz', 'Grün', 'Ingwer', 'Rooibos', 'Salbei'],
+ 'Quark': ['Mager', 'Sahne', 'Kräuter', 'Frucht'],
+ 'Limonade': ['Zitrone', 'Orange', 'Holunder', 'Rhabarber', 'Ingwer'],
+}
+
 if __name__ == '__main__':
     import json, os, re, unicodedata
     here = os.path.dirname(os.path.abspath(__file__)); root = os.path.join(here, '..')
@@ -331,7 +345,8 @@ if __name__ == '__main__':
           '// Katalog der Einkaufsliste, Markennamen/Synonyme und welche Artikel ein Katalogbild haben (photos/katalog/<schluessel>.jpg).\n'
           'const SHOP_KATALOG = ' + json.dumps({c: list(v) for c, v in KATALOG.items()}, ensure_ascii=False) + ';\n'
           'const SHOP_ALIASE = ' + json.dumps(alias_keys, ensure_ascii=False) + ';\n'
-          'const SHOP_BILDER = new Set(' + json.dumps(bilder) + ');\n')
+          'const SHOP_BILDER = new Set(' + json.dumps(bilder) + ');\n'
+          'const SHOP_SORTEN = ' + json.dumps({k: v for k, v in SORTEN.items() if k in names}, ensure_ascii=False) + ';\n')
     open(os.path.join(root, 'docs', 'katalog.js'), 'w', encoding='utf-8', newline='\n').write(js)
     # Gemini-Bögen für Artikel ohne Bild
     missing = [(n, en) for cat in KATALOG.values() for n, en in cat.items() if key(n) not in have]
