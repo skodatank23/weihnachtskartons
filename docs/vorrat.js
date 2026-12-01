@@ -125,6 +125,7 @@ async function viewPantry(query) {
   const ort = params.get('ort') || '', q = params.get('q') || '';
   app.innerHTML = `<div class="page-head"><div><h1 class="page-title">Vorrat</h1><p class="sub" id="pantry-count">&nbsp;</p></div>
       <div class="actions"><a class="btn" href="#/vorrat/entnehmen">Entnehmen</a><a class="btn btn-primary" href="#/vorrat/neu">Einlagern</a></div></div>
+    <div class="pantry-tools"><a class="btn" href="#/vorrat/bon">Kassenbon einlesen</a><a class="btn cook-btn" href="#/vorrat/kochen" id="cook-link" hidden>Was kann ich kochen?</a></div>
     <section class="inbox" id="inbox" hidden></section>
     <div class="pantry-filter">
       <label class="visually-hidden" for="pq">Im Vorrat suchen</label>
@@ -133,7 +134,6 @@ async function viewPantry(query) {
         ${['', ...Store.LOCATIONS].map(l => `<a class="chip" href="#/vorrat${l ? '?ort=' + encodeURIComponent(l) : ''}"${l === ort ? ' aria-current="true"' : ''}>${l || 'Alle'}</a>`).join('')}
       </nav>
     </div>
-    <a class="btn cook-btn" href="#/vorrat/kochen" id="cook-link" hidden>Was kann ich kochen?</a>
     <div id="pantry-list">${skeletonList(4)}</div>
     <p class="pantry-foot"><a href="#/vorrat/bilanz">Monatsbilanz: verbraucht und weggeworfen</a></p>`;
   const { products, items, inbox = [] } = await api('/pantry');
@@ -659,5 +659,72 @@ async function viewPantryLot(id) {
       p.minQty = minQty;
       toast(minQty ? `Mindestbestand: ${minQty}${stock < minQty ? '. Steht jetzt auf der Einkaufsliste' : ''}` : 'Mindestbestand aus');
     } catch (err) { toast(err.message, true); }
+  });
+}
+
+// ---------- Kassenbon einlesen: Foto -> KI liest die Artikel -> prüfen -> „Gekauft, noch verräumen“ ----------
+async function viewReceipt() {
+  document.title = 'Kassenbon';
+  const euro = n => n == null ? '' : n.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+  let bon = null;                       // { laden, datum, summe, artikel: [{name, text, menge, preis, shopId, shopName, an}] }
+  app.innerHTML = `<a class="back" href="#/vorrat">Vorrat</a>
+    <div class="page-head"><div><h1 class="page-title">Kassenbon einlesen</h1>
+      <p class="sub">Fotografiere den ganzen Bon, gerade und gut beleuchtet. Die Artikel landen danach in „Gekauft, noch verräumen“, und was auf der Einkaufsliste stand, wird abgehakt.</p></div></div>
+    <div id="bon-pick" class="bon-pick"><label class="btn btn-primary file-btn">Bon fotografieren<input type="file" accept="image/*" capture="environment" id="bon-file"></label>
+      <p class="field-hint">Lange Bons in zwei Teilen fotografieren – das zweite Foto kommt dann einfach dazu. Das Foto wird nicht gespeichert.</p></div>
+    <div id="bon-step" aria-live="polite"></div>`;
+  const step = app.querySelector('#bon-step'), pick = app.querySelector('#bon-pick');
+
+  async function read(file) {
+    pick.hidden = true;
+    step.insertAdjacentHTML('beforeend', `<div class="progress" role="status" id="bon-wait">Bon wird gelesen … das dauert meist 10 bis 30 Sekunden.</div>`);
+    try {
+      const r = await api('/pantry/receipt', { blob: await shrink(file, 2000) });
+      if (!bon) bon = { laden: r.laden, datum: r.datum, summe: r.summe, artikel: [] };
+      else { bon.laden = bon.laden || r.laden; bon.datum = bon.datum || r.datum; bon.summe = r.summe ?? bon.summe; }
+      const vergeben = new Set(bon.artikel.map(a => a.shopId).filter(Boolean));
+      r.artikel.forEach(a => { if (a.shopId && vergeben.has(a.shopId)) { a.shopId = null; a.shopName = null; } bon.artikel.push({ ...a, an: true }); });
+      render();
+    } catch (err) {
+      step.querySelector('#bon-wait')?.remove(); pick.hidden = false;
+      toast(err.message, true);
+      if (bon) render();
+    }
+  }
+  function render() {
+    const n = bon.artikel.filter(a => a.an).length, liste = bon.artikel.filter(a => a.an && a.shopId).length;
+    const kopf = [bon.laden, bon.datum ? fmtDate(bon.datum) : '', bon.summe != null ? euro(bon.summe) : ''].filter(Boolean).map(esc).join(' · ');
+    step.innerHTML = `<form class="bon-form" id="bon-form" novalidate>
+      ${kopf ? `<p class="bon-head">${kopf}</p>` : ''}
+      <p class="field-hint">Haken weg bei allem, was nicht in den Vorrat soll. Namen und Mengen kannst du ändern.</p>
+      <ul class="bon-list">${bon.artikel.map((a, i) => `<li class="bon-row${a.an ? '' : ' off'}">
+        <input type="checkbox" data-i="${i}" data-f="an" aria-label="${esc(a.name)} übernehmen"${a.an ? ' checked' : ''}>
+        <span class="bon-main"><input type="text" data-i="${i}" data-f="name" value="${esc(a.name)}" maxlength="80" aria-label="Name">
+          <span class="bon-meta">${a.shopName ? `<span class="bon-tag">auf der Liste</span>${a.text ? ' · ' : ''}` : ''}${a.text ? esc(a.text) : ''}</span></span>
+        <input type="number" data-i="${i}" data-f="menge" value="${a.menge}" min="1" max="99" inputmode="numeric" aria-label="Menge" class="bon-qty">
+        <span class="bon-price">${euro(a.preis)}</span></li>`).join('')}</ul>
+      <div class="actions"><button class="btn btn-primary" type="submit"${n ? '' : ' disabled'}>${n} ${n === 1 ? 'Artikel' : 'Artikel'} übernehmen</button>
+        <label class="btn file-btn">Weiteres Foto<input type="file" accept="image/*" capture="environment" id="bon-more"></label></div>
+      ${liste ? `<p class="field-hint">${liste} davon ${liste === 1 ? 'steht' : 'stehen'} auf der Einkaufsliste und ${liste === 1 ? 'wird' : 'werden'} abgehakt.</p>` : ''}
+    </form>`;
+  }
+  app.querySelector('#bon-file').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) read(f); });
+  step.addEventListener('change', e => {
+    if (e.target.id === 'bon-more') { const f = e.target.files[0]; e.target.value = ''; if (f) read(f); return; }
+    const i = e.target.dataset.i; if (i == null) return;
+    const a = bon.artikel[+i], f = e.target.dataset.f;
+    if (f === 'an') { a.an = e.target.checked; render(); }
+    else if (f === 'menge') a.menge = Math.max(1, Math.min(99, parseInt(e.target.value, 10) || 1));
+    else if (f === 'name') a.name = e.target.value.trim() || a.name;
+  });
+  step.addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = e.target.querySelector('button[type="submit"]'); btn.disabled = true;
+    const artikel = bon.artikel.filter(a => a.an && a.name).map(({ name, menge, preis, shopId }) => ({ name, menge, preis, shopId }));
+    try {
+      const r = await api('/pantry/receipt/apply', { method: 'POST', json: { laden: bon.laden, datum: bon.datum, summe: bon.summe, artikel } });
+      toast(`${r.abgehakt + r.neu} Artikel in „Gekauft, noch verräumen“${r.abgehakt ? `, ${r.abgehakt} auf der Einkaufsliste abgehakt` : ''}`);
+      location.hash = '#/vorrat';
+    } catch (err) { btn.disabled = false; toast(err.message, true); }
   });
 }

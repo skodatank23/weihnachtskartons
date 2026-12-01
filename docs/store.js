@@ -109,6 +109,7 @@ const Store = (() => {
     if (opts.blob && /^\/items\/[^/]+\/photos$/.test(path)) return call(path, { method: 'POST', form: await photoForm(opts.blob, opts.thumb) });
     if (opts.blob && path === '/shop/bild') return call(path, { method: 'POST', form: await photoForm(opts.blob, null, opts.json || {}) });
     if (opts.blob && path === '/pantry/products') return call(path, { method: 'POST', form: await photoForm(opts.blob, null, opts.json || {}) });
+    if (opts.blob && path === '/pantry/receipt') { const f = new FormData(); f.append('full', opts.blob, 'bon.jpg'); return call(path, { method: 'POST', form: f }); }
     return call(path, { method: m, json: m === 'GET' || m === 'DELETE' ? undefined : (opts.json || {}) });
   }
   const LOCATIONS = ['Vorratskammer', 'Kühlschrank', 'Gefriertruhe'];

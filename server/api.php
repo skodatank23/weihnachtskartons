@@ -844,6 +844,98 @@ if (($parts[0] ?? '') === 'pantry') {
     out(array_values($months));
   }
   if ($p1 === '' && $m === 'GET') { $d = dbRead(); $lots = $d['pantry_items']; lotSort($lots); out(['products' => $d['pantry_products'], 'items' => $lots, 'inbox' => $d['pantry_inbox'] ?? []]); }
+  // Kassenbon: Foto -> KI liest die Artikel aus (über denselben n8n-Weg wie die Kochvorschläge). Das Foto wird nicht gespeichert.
+  if ($p1 === 'receipt' && $p2 === '' && $m === 'POST') {
+    $f = $_FILES['full'] ?? null;
+    if (!$f || $f['error'] !== UPLOAD_ERR_OK || $f['size'] > 8 * 1024 * 1024) fail('Foto fehlt oder ist zu groß.');
+    $img = file_get_contents($f['tmp_name']); if (substr($img, 0, 3) !== "\xFF\xD8\xFF") fail('Nur JPEG-Bilder.');
+    $key = ($kf = $CFG['n8n_key_file'] ?? '') ? trim((string)@file_get_contents($kf)) : '';
+    if ($key === '') fail('Das Auslesen ist auf dem Server noch nicht eingerichtet.', 503);
+    withFile($DATA . '/bon_log.json', function (&$log, &$ch) {          // Grenze gegen Versehen: 30 Bons pro Stunde
+      $log = array_values(array_filter($log, fn($t) => $t > time() - 3600));
+      if (count($log) >= 30) fail('Für diese Stunde sind genug Bons ausgelesen. Bitte später noch einmal.', 429);
+      $log[] = time(); $ch = true;
+    }, []);
+    $d = dbRead();
+    $liste = array_map(fn($s) => $s['name'], $d['shopping'] ?? []);
+    $system = 'Du liest Kassenbons deutscher Supermärkte, Discounter und Drogerien für die Vorratsliste einer Familie. '
+      . 'Antworte NUR mit kompaktem JSON ohne Markdown: {"laden":"Name des Geschäfts","datum":"JJJJ-MM-TT oder null","summe":12.34,'
+      . '"artikel":[{"text":"Zeile wie auf dem Bon","name":"verständlicher deutscher Artikelname","menge":1,"preis":1.29}]}. '
+      . 'Regeln: "name" so, wie man es auf eine Einkaufsliste schreibt (z. B. „Milch“ statt „H-MILCH 3,5% 1L“, „Bananen“ statt „BANANEN LOSE“); '
+      . 'die Marke nur dazuschreiben, wenn sie das Produkt ausmacht (z. B. „Nutella“, „Haribo Goldbären“). Abkürzungen auflösen. '
+      . 'Weglassen: Pfand und Leergut, Rabatte und Coupons, Tragetaschen, Zwischensummen, Summe, Zahlungs-, Steuer- und Bonuszeilen. '
+      . 'Mehrfachzeilen wie „2 x 0,99“ ergeben menge 2 und preis als Gesamtpreis. Gewogene Ware hat menge 1. Gleiche Artikel zusammenfassen. '
+      . '"preis" ist der Gesamtpreis der Zeile in Euro. Unleserliche Zeilen weglassen statt raten.'
+      . ($liste ? ' Entspricht ein Artikel einem Eintrag unserer Einkaufsliste, verwende als "name" genau diesen Eintrag. Einkaufsliste: ' . implode(', ', array_slice($liste, 0, 80)) . '.' : '');
+    set_time_limit(150);
+    $ch = curl_init('https://n8n.miami17.de/webhook/taktik-ai');
+    curl_setopt_array($ch, [
+      CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_TIMEOUT => 120, CURLOPT_CONNECTTIMEOUT => 10,
+      CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'X-Taktik-Key: ' . $key],
+      CURLOPT_POSTFIELDS => json_encode(['type' => 'training', 'max_tokens' => 4000, 'system' => $system, 'messages' => [['role' => 'user', 'content' => [
+        ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => 'image/jpeg', 'data' => base64_encode($img)]],
+        ['type' => 'text', 'text' => 'Lies diesen Kassenbon aus.']]]]], JSON_UNESCAPED_UNICODE),
+    ]);
+    $raw = curl_exec($ch); $code = curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+    $res = is_string($raw) ? json_decode($raw, true) : null;
+    if (!is_array($res) || $code >= 400) fail('Die KI ist gerade nicht erreichbar. Bitte gleich noch einmal versuchen.', 502);
+    $text = ''; foreach ($res['content'] ?? [] as $c) if (($c['type'] ?? '') === 'text') $text .= $c['text'];
+    $i = strpos($text, '{'); $j = strrpos($text, '}');
+    $bon = ($i !== false && $j > $i) ? json_decode(substr($text, $i, $j - $i + 1), true) : null;
+    if (!is_array($bon) || empty($bon['artikel']) || !is_array($bon['artikel'])) fail('Auf dem Foto war kein Kassenbon zu erkennen. Bitte gerade, ganz und gut beleuchtet fotografieren.', 422);
+    // zur Einkaufsliste passend? (gleicher Name, oder derselbe Katalogartikel: „Vollmilch“ hakt „Milch“ ab)
+    require_once __DIR__ . '/alexa_lib.php';
+    $k = fn($s) => alexaKey((string)$s); $kat = fn($s) => alexaCatalogItem((string)$s)[0] ?? '';
+    $out = []; $vergeben = [];
+    foreach (array_slice($bon['artikel'], 0, 150) as $a) {
+      if (!is_array($a)) continue;
+      $name = str((string)($a['name'] ?? ''), 80); if ($name === '') continue;
+      $match = null;
+      foreach ($d['shopping'] ?? [] as $s) {
+        if (isset($vergeben[$s['id']])) continue;
+        if ($k($s['name']) === $k($name) || ($kat($s['name']) !== '' && $kat($s['name']) === $kat($name))) { $match = $s; break; }
+      }
+      if ($match) $vergeben[$match['id']] = true;
+      $out[] = ['name' => $name, 'text' => str((string)($a['text'] ?? ''), 80), 'menge' => max(1, min(99, (int)($a['menge'] ?? 1))),
+        'preis' => is_numeric($a['preis'] ?? null) ? round((float)$a['preis'], 2) : null, 'shopId' => $match['id'] ?? null, 'shopName' => $match['name'] ?? null];
+    }
+    $datum = is_string($bon['datum'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $bon['datum']) ? $bon['datum'] : null;
+    out(['laden' => str((string)($bon['laden'] ?? ''), 80), 'datum' => $datum, 'summe' => is_numeric($bon['summe'] ?? null) ? round((float)$bon['summe'], 2) : null, 'artikel' => $out]);
+  }
+  // Kassenbon übernehmen: Listeneinträge abhaken, alles in „Gekauft, noch verräumen“, Bon (ohne Foto) für die Ausgaben merken
+  if ($p1 === 'receipt' && $p2 === 'apply' && $m === 'POST') {
+    $b = body();
+    require_once __DIR__ . '/alexa_lib.php';                // Katalog-Zuordnung für die Kategorie
+    out(db(function (&$d, &$ch) use ($b) {
+      global $EMAIL;
+      $done = 0; $neu = 0; $posten = [];
+      foreach (array_slice((array)($b['artikel'] ?? []), 0, 150) as $a) {
+        if (!is_array($a)) continue;
+        $name = str((string)($a['name'] ?? ''), 80); if ($name === '') continue;
+        $menge = max(1, min(99, (int)($a['menge'] ?? 1)));
+        $preis = is_numeric($a['preis'] ?? null) ? round((float)$a['preis'], 2) : null;
+        $posten[] = ['name' => $name, 'menge' => $menge, 'preis' => $preis];
+        $i = !empty($a['shopId']) ? findIdx($d['shopping'] ?? [], 'id', (string)$a['shopId']) : -1;
+        if ($i < 0) foreach ($d['shopping'] ?? [] as $k => $s) if (mb_strtolower($s['name']) === mb_strtolower($name)) { $i = $k; break; }
+        if ($i >= 0) {                                       // stand auf der Liste: abhaken (wandert selbst in den Eingang)
+          $d['shopping'][$i]['qty'] = $menge; shopDone($d, $i); $done++;
+          continue;
+        }
+        $cat = alexaCatalogItem($name)[1] ?? '';
+        array_unshift($d['pantry_inbox'], ['id' => uuid(), 'name' => $name, 'qty' => $menge, 'spec' => '', 'ean' => '', 'cat' => $cat,
+          'addedAt' => null, 'boughtAt' => now(), 'boughtBy' => $EMAIL]);
+        $recent = array_values(array_filter($d['shopping_recent'] ?? [], fn($r) => mb_strtolower($r['name']) !== mb_strtolower($name)));
+        array_unshift($recent, ['name' => $name, 'cat' => $cat, 'ean' => '']); $d['shopping_recent'] = array_slice($recent, 0, 40);
+        $neu++;
+      }
+      $d['pantry_inbox'] = array_slice($d['pantry_inbox'] ?? [], 0, 150);
+      $datum = is_string($b['datum'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $b['datum']) ? $b['datum'] : substr(now(), 0, 10);
+      $d['receipts'][] = ['id' => uuid(), 'laden' => str((string)($b['laden'] ?? ''), 80), 'datum' => $datum,
+        'summe' => is_numeric($b['summe'] ?? null) ? round((float)$b['summe'], 2) : null, 'artikel' => $posten, 'by' => $EMAIL, 'at' => now()];
+      $d['receipts'] = array_slice($d['receipts'], -500);
+      $ch = true; return ['abgehakt' => $done, 'neu' => $neu];
+    }));
+  }
   // Gekauftes mit einem Tipp einlagern (ohne Scannen, ohne MHD – das kann später am Posten nachgetragen werden)
   if ($p1 === 'inbox' && $p2 !== '' && ($parts[3] ?? '') === 'store' && $m === 'POST') {
     $b = body();

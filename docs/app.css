@@ -438,3 +438,20 @@ input[type="date"]:focus-visible { outline: 2px solid var(--color-focus); outlin
 .shop-cat-hint { font-size: var(--text-sm); color: var(--color-muted); }
 .shop-cat-row .btn-sm { margin-left: auto; min-height: 36px; padding-inline: var(--space-sm); font-size: var(--text-sm); }
 @media (max-width: 340px) { .shop-cat-hint { display: none; } }
+
+/* Kassenbon einlesen */
+.pantry-tools { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-bottom: var(--space-md); }
+.pantry-tools .cook-btn { margin: 0; }
+.bon-pick { display: grid; gap: var(--space-xs); justify-items: start; }
+.bon-head { font-weight: 600; margin: 0 0 var(--space-2xs); }
+.bon-list { list-style: none; margin: var(--space-sm) 0; padding: 0; display: grid; }
+.bon-row { display: grid; grid-template-columns: auto minmax(0, 1fr) 4rem auto; align-items: center; gap: var(--space-xs); padding-block: var(--space-xs); border-top: var(--rule-hair) solid var(--color-rule); }
+.bon-row:first-child { border-top: 0; }
+.bon-row input[type="checkbox"] { width: 1.35rem; height: 1.35rem; accent-color: var(--color-accent); }
+.bon-row.off .bon-main, .bon-row.off .bon-qty, .bon-row.off .bon-price { opacity: 0.45; }
+.bon-main { display: grid; gap: 2px; min-width: 0; }
+.bon-main input { width: 100%; min-width: 0; }
+.bon-meta { font-size: var(--text-sm); color: var(--color-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bon-tag { color: var(--color-ink-2); font-weight: 600; }
+.bon-qty { width: 100%; text-align: center; }
+.bon-price { font-size: var(--text-sm); font-variant-numeric: tabular-nums; color: var(--color-ink-2); min-width: 4.5ch; text-align: right; }
