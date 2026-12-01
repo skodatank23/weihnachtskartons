@@ -432,9 +432,10 @@ async function viewPantryScan(mode, query) {
     let product = known;
     if (!product) {
       const found = await Store.lookupProduct(code.ean);
-      const name = found?.name || (entry ? entry.name : '');
-      if (!name) { step.innerHTML = ''; return false; }
-      product = await api('/pantry/products', { method: 'POST', json: { ean: code.ean, name, brand: found?.brand || '', quantity: found?.quantity || '', imageUrl: found?.imageUrl || '' } });
+      // Unbekannter Code: nie still einen Namen erfinden (früher wurde hier der Name des Eintrags genommen –
+      // dann hieß jede unbekannte Packung z. B. „Eier“). Stattdessen das Formular zeigen, Name vorgeschlagen.
+      if (!found?.name) { step.innerHTML = ''; return false; }
+      product = await api('/pantry/products', { method: 'POST', json: { ean: code.ean, name: found.name, brand: found.brand || '', quantity: found.quantity || '', imageUrl: found.imageUrl || '' } });
     }
     const lot = await api('/pantry/items', { method: 'POST', json: { ean: product.ean, bestBefore: code.bestBefore || null, qty: entry ? entry.qty || 1 : 1, location: '', inbox: entry ? entry.id : undefined } });
     showStored(product, lot);
@@ -484,7 +485,9 @@ async function showStoreForm(code, step, done, entry = null, minimal = false) {
       <span class="lot-img big" id="pimg">${productImg(p)}</span>
       <div class="product-fields">
         ${known ? `<p class="lot-name">${esc(p.name)}</p><p class="lot-meta">${productLine(p)}</p>`
-          : `<p class="sub">${found ? 'Gefunden bei Open Food Facts. Passt alles?' : code.ean ? 'Unbekannter Artikel. Einmal anlegen, danach erkennt die App ihn wieder.' : 'Artikel ohne Strichcode anlegen.'}</p>
+          : `<p class="sub">${found ? 'Gefunden bei Open Food Facts. Passt alles?'
+            : code.ean && entry ? `Diesen Strichcode kennt die App noch nicht. Ist das wirklich <strong>${esc(entry.name)}</strong>? Sonst den Namen ändern – die App merkt sich den Code dann unter diesem Namen.`
+            : code.ean ? 'Unbekannter Artikel. Einmal anlegen, danach erkennt die App ihn wieder.' : 'Artikel ohne Strichcode anlegen.'}</p>
           <label class="field"><span>Name</span><input type="text" name="name" maxlength="200" required value="${esc(p.name)}" placeholder="z. B. Spaghetti"></label>
           <div class="form-row"><label class="field"><span>Marke (optional)</span><input type="text" name="brand" maxlength="120" value="${esc(p.brand)}"></label>
             <label class="field"><span>Füllmenge</span><input type="text" name="quantity" maxlength="60" value="${esc(p.quantity)}" placeholder="500 g"></label></div>
