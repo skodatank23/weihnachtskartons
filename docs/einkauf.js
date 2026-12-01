@@ -214,6 +214,8 @@ async function viewShop() {
       <div class="sheet-next"><label class="visually-hidden" for="sheet-next">Nächster Artikel</label>
         <input id="sheet-next" type="search" placeholder="Nächster Artikel …" enterkeyhint="done" autocomplete="off"></div>`;
     sheetEl.hidden = backdropEl.hidden = false;
+    // eigener Schritt im Verlauf: die Zurück-Taste schließt nur das Detailfenster, statt die Seite zu verlassen
+    if (!history.state?.sheet) history.pushState({ ...(history.state || {}), sheet: true }, '', location.href);
     requestAnimationFrame(() => sheetEl.classList.add('open'));
     sheetEl.querySelector('.chip')?.focus({ preventScroll: true });
   }
@@ -233,6 +235,7 @@ async function viewShop() {
       }
     }
     sheetName = null; editing = null;
+    if (history.state?.sheet) history.back();          // den Verlaufsschritt des Detailfensters wieder abbauen
     sheetEl.classList.remove('open'); backdropEl.hidden = true;
     setTimeout(() => { if (!sheetName) { sheetEl.hidden = true; sheetEl.innerHTML = ''; } }, 200);
     render();
@@ -259,6 +262,11 @@ async function viewShop() {
     qEl.value = v; qEl.focus(); suggest();
   });
   backdropEl.addEventListener('click', () => closeSheet());
+  // Zurück-Taste (Android) / Zurück im Browser bei offenem Detailfenster: nur schließen
+  window.addEventListener('popstate', function onPop() {
+    if (!sheetEl.isConnected) { window.removeEventListener('popstate', onPop); return; }
+    if (sheetName) closeSheet();
+  });
   document.addEventListener('keydown', function onKey(e) {
     if (!sheetEl.isConnected) { document.removeEventListener('keydown', onKey); return; }
     if (e.key === 'Escape' && sheetName) closeSheet();
