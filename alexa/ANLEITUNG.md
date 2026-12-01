@@ -111,6 +111,10 @@ Fertig. Ab jetzt funktioniert es auf allen Echo-Geräten eures Kontos.
 ## Was Alexa versteht
 „Inventar“ muss immer vorne stehen. Ein Satz wie „Alexa, füge Milch im Inventar hinzu“ landet auf Amazons eigener Liste.
 
+**Am schnellsten: im Gespräch**
+- „Alexa, Inventar.“ → „Was brauchst du?“ → „Käse.“ → „Okay, ich habe Käse auf die Einkaufsliste gesetzt. Noch etwas?“ → „Milch.“ → … → „Nein.“
+- „Alexa, Inventar Käse“ in *einem* Atemzug geht nicht: Alexa hält das für ihre eigene Liste namens „Inventar“. Kurz nach „Inventar“ warten, bis Alexa fragt.
+
 **Auf die Einkaufsliste**
 - „Alexa, sag Inventar, Brot.“ · „… setz Milch und zwei Packungen Eier auf die Liste.“ · „… füge Milch hinzu.“ · „… wir brauchen Milch.“ · „… Milch ist alle.“
 

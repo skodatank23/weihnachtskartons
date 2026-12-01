@@ -514,7 +514,9 @@ function alexaHandle(string $raw, bool $verify = true): void {
   $wer = $person !== '' ? alexaAnzeigename($person) : ($personId !== '' ? 'unbekannte Stimme' : 'ohne Stimmprofil');
   @file_put_contents($DATA . '/alexa.log', date('Y-m-d H:i:s') . " [$wer] $type $intent $slot\n", FILE_APPEND);
 
-  if ($type === 'LaunchRequest') alexaSay(($person !== '' ? 'Hallo ' . alexaAnzeigename($person) . '! ' : '') . 'Was soll auf die Liste, oder was möchtest du wissen?', false, 'Sag zum Beispiel: Milch und Brot. Oder frag: haben wir noch Nudeln?');
+  // „Alexa, Inventar“ -> kurz nachfragen; danach einfach „Käse“ sagen, auch mehrmals hintereinander
+  if ($type === 'LaunchRequest') alexaSay(($person !== '' ? 'Hallo ' . alexaAnzeigename($person) . ', was brauchst du?' : 'Was brauchst du?'), false,
+    'Sag einfach, was auf die Liste soll, zum Beispiel Käse. Oder frag: haben wir noch Nudeln?', ['frage' => 'mehr']);
   if ($type === 'IntentRequest' && $intent === 'IAmIntent') alexaIchBin($personId, trim((string)($req['request']['intent']['slots']['name']['resolutions']['resolutionsPerAuthority'][0]['values'][0]['value']['name']
     ?? $req['request']['intent']['slots']['name']['value'] ?? '')));   // Schreibvariante („Lilien“) -> Name aus der Liste („Lillien“)
   if ($type === 'IntentRequest' && $intent === 'WhoAmIIntent') {
@@ -535,7 +537,15 @@ function alexaHandle(string $raw, bool $verify = true): void {
   if ($intent === 'AddItemsIntent') {
     $items = alexaParse($slot);
     if (!$items) alexaSay('Was soll auf die Liste?', false, 'Sag zum Beispiel: Milch und Brot.');
-    alexaSay(alexaAdd($items));
+    $satz = alexaAdd($items);
+    // im Gespräch (nach „Alexa, Inventar“): offen bleiben für den nächsten Artikel
+    if (($req['session']['new'] ?? true) === false) alexaSay($satz . ' Noch etwas?', false, 'Noch etwas für die Liste? Sag einfach den Artikel, oder nein.', ['frage' => 'mehr']);
+    alexaSay($satz);
+  }
+  // „Noch etwas?“ – ja: weiter, nein: fertig
+  if (($attrs['frage'] ?? '') === 'mehr') {
+    if ($intent === 'AMAZON.YesIntent') alexaSay('Was noch?', false, 'Sag einfach den Artikel.', ['frage' => 'mehr']);
+    if (in_array($intent, ['AMAZON.NoIntent', 'AMAZON.StopIntent', 'AMAZON.CancelIntent'], true)) alexaSay('Okay.');
   }
   if (in_array($intent, ['PrefNoIntent', 'PrefYesIntent', 'PrefUndoIntent', 'PrefListIntent'], true))
     alexaVorlieben($intent, $req, $person, trim((string)($req['request']['intent']['slots']['essen']['value'] ?? '')));
