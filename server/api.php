@@ -947,7 +947,9 @@ if (($parts[0] ?? '') === 'pantry') {
   if ($p1 === 'receipt' && $p2 === '' && $m === 'POST') {
     $f = $_FILES['full'] ?? null;
     if (!$f || $f['error'] !== UPLOAD_ERR_OK || $f['size'] > 8 * 1024 * 1024) fail('Foto fehlt oder ist zu groß.');
-    $img = file_get_contents($f['tmp_name']); if (substr($img, 0, 3) !== "\xFF\xD8\xFF") fail('Nur JPEG-Bilder.');
+    $img = file_get_contents($f['tmp_name']);
+    $isPdf = substr($img, 0, 5) === '%PDF-';                   // digitaler Bon (E-Mail-Anhang, Kassen-App)
+    if (!$isPdf && substr($img, 0, 3) !== "\xFF\xD8\xFF") fail('Nur Fotos (JPEG) oder PDF-Dateien.');
     $key = ($kf = $CFG['n8n_key_file'] ?? '') ? trim((string)@file_get_contents($kf)) : '';
     if ($key === '') fail('Das Auslesen ist auf dem Server noch nicht eingerichtet.', 503);
     withFile($DATA . '/bon_log.json', function (&$log, &$ch) {          // Grenze gegen Versehen: 30 Bons pro Stunde
@@ -972,7 +974,7 @@ if (($parts[0] ?? '') === 'pantry') {
       CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_TIMEOUT => 120, CURLOPT_CONNECTTIMEOUT => 10,
       CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'X-Taktik-Key: ' . $key],
       CURLOPT_POSTFIELDS => json_encode(['type' => 'training', 'max_tokens' => 4000, 'system' => $system, 'messages' => [['role' => 'user', 'content' => [
-        ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => 'image/jpeg', 'data' => base64_encode($img)]],
+        ['type' => $isPdf ? 'document' : 'image', 'source' => ['type' => 'base64', 'media_type' => $isPdf ? 'application/pdf' : 'image/jpeg', 'data' => base64_encode($img)]],
         ['type' => 'text', 'text' => 'Lies diesen Kassenbon aus.']]]]], JSON_UNESCAPED_UNICODE),
     ]);
     $raw = curl_exec($ch); $code = curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
@@ -981,7 +983,7 @@ if (($parts[0] ?? '') === 'pantry') {
     $text = ''; foreach ($res['content'] ?? [] as $c) if (($c['type'] ?? '') === 'text') $text .= $c['text'];
     $i = strpos($text, '{'); $j = strrpos($text, '}');
     $bon = ($i !== false && $j > $i) ? json_decode(substr($text, $i, $j - $i + 1), true) : null;
-    if (!is_array($bon) || empty($bon['artikel']) || !is_array($bon['artikel'])) fail('Auf dem Foto war kein Kassenbon zu erkennen. Bitte gerade, ganz und gut beleuchtet fotografieren.', 422);
+    if (!is_array($bon) || empty($bon['artikel']) || !is_array($bon['artikel'])) fail($isPdf ? 'In dieser Datei war kein Kassenbon zu erkennen.' : 'Auf dem Foto war kein Kassenbon zu erkennen. Bitte gerade, ganz und gut beleuchtet fotografieren.', 422);
     // zur Einkaufsliste passend? (gleicher Name, oder derselbe Katalogartikel: „Vollmilch“ hakt „Milch“ ab)
     require_once __DIR__ . '/alexa_lib.php';
     $k = fn($s) => alexaKey((string)$s); $kat = fn($s) => alexaCatalogItem((string)$s)[0] ?? '';

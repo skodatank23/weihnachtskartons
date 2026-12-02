@@ -719,7 +719,8 @@ async function viewReceipt() {
     <div class="page-head"><div><h1 class="page-title">Kassenbon einlesen</h1>
       <p class="sub">Fotografiere den ganzen Bon, gerade und gut beleuchtet. Die Artikel landen danach in „Noch verräumen“, und was auf der Einkaufsliste stand, wird abgehakt.</p></div></div>
     <div id="bon-pick" class="bon-pick"><label class="btn btn-primary file-btn">Bon fotografieren<input type="file" accept="image/*" capture="environment" id="bon-file"></label>
-      <p class="field-hint">Lange Bons in zwei Teilen fotografieren – das zweite Foto kommt dann einfach dazu. Das Foto wird nicht gespeichert.</p></div>
+      <label class="btn file-btn">Digitalen Bon wählen<input type="file" accept="application/pdf,image/*" id="bon-digital"></label>
+      <p class="field-hint">Lange Bons in zwei Teilen fotografieren – das zweite Foto kommt dann einfach dazu. Digitale Bons (PDF oder Screenshot aus der Kassen-App) gehen auch. Der Bon wird nicht gespeichert.</p></div>
     <div id="bon-step" aria-live="polite"></div>`;
   const step = app.querySelector('#bon-step'), pick = app.querySelector('#bon-pick');
 
@@ -727,7 +728,9 @@ async function viewReceipt() {
     pick.hidden = true;
     step.insertAdjacentHTML('beforeend', `<div class="progress" role="status" id="bon-wait">Bon wird gelesen … das dauert meist 10 bis 30 Sekunden.</div>`);
     try {
-      const r = await api('/pantry/receipt', { blob: await shrink(file, 2000) });
+      const pdf = file.type === 'application/pdf' || /.pdf$/i.test(file.name || '');
+      if (pdf && file.size > 8 * 1024 * 1024) throw new Error('Das PDF ist zu groß (mehr als 8 MB).');
+      const r = await api('/pantry/receipt', { blob: pdf ? file : await shrink(file, 2000) });
       if (!bon) bon = { laden: r.laden, datum: r.datum, summe: r.summe, artikel: [] };
       else { bon.laden = bon.laden || r.laden; bon.datum = bon.datum || r.datum; bon.summe = r.summe ?? bon.summe; }
       const vergeben = new Set(bon.artikel.map(a => a.shopId).filter(Boolean));
@@ -752,11 +755,11 @@ async function viewReceipt() {
         <input type="number" data-i="${i}" data-f="menge" value="${a.menge}" min="1" max="99" inputmode="numeric" aria-label="Menge" class="bon-qty">
         <span class="bon-price">${euro(a.preis)}</span></li>`).join('')}</ul>
       <div class="actions"><button class="btn btn-primary" type="submit"${n ? '' : ' disabled'}>${n} ${n === 1 ? 'Artikel' : 'Artikel'} übernehmen</button>
-        <label class="btn file-btn">Weiteres Foto<input type="file" accept="image/*" capture="environment" id="bon-more"></label></div>
+        <label class="btn file-btn">Weiteres Foto oder PDF<input type="file" accept="application/pdf,image/*" id="bon-more"></label></div>
       ${liste ? `<p class="field-hint">${liste} davon ${liste === 1 ? 'steht' : 'stehen'} auf der Einkaufsliste und ${liste === 1 ? 'wird' : 'werden'} abgehakt.</p>` : ''}
     </form>`;
   }
-  app.querySelector('#bon-file').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) read(f); });
+  for (const id of ['#bon-file', '#bon-digital']) app.querySelector(id).addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) read(f); });
   step.addEventListener('change', e => {
     if (e.target.id === 'bon-more') { const f = e.target.files[0]; e.target.value = ''; if (f) read(f); return; }
     const i = e.target.dataset.i; if (i == null) return;
