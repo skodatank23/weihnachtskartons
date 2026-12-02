@@ -609,7 +609,7 @@ async function route() {
       if (parts[1] === 'neu') await viewPantryScan('in', query);
       else if (parts[1] === 'entnehmen') await viewPantryScan('out');
       else if (parts[1] === 'kochen') await viewCook();
-      else if (parts[1] === 'bon') await viewReceipt();
+      else if (parts[1] === 'bon') await viewReceipt(query);
       else if (parts[1] === 'laden') await viewCart();
       else if (parts[1] === 'bilanz') await viewBalance();
       else if (parts[1] === 'ausgaben') await viewSpending();

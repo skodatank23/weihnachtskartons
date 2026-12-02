@@ -1,6 +1,7 @@
 // Offline-Fähigkeit: Die App-Dateien werden auf dem Handy zwischengespeichert.
 // Bei jeder Änderung an den Dateien VERSION hochzählen, damit Handys die neue Fassung holen.
-const VERSION = 'kartons-v57';
+const VERSION = 'kartons-v58';
+const SHARE = 'inventar-share';      // geteilte Bons (Android „Teilen“), bleibt über Updates hinweg bestehen
 const SHELL = ['./', './index.html', './app.css', './tokens.css', './base.css', './config.js', './store.js', './vorrat.js', './katalog.js', './einkauf.js', './app.js',
   './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './badge-96.png'];
 
@@ -8,11 +9,24 @@ self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k))))
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION && k !== SHARE).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
+// Android „Teilen -> Inventar“: PDF oder Screenshot eines digitalen Bons kommt per POST an, wird kurz zwischengespeichert
+// und die App öffnet die Bon-Seite, die ihn von dort holt.
+async function bonAnnehmen(req) {
+  try {
+    const f = (await req.formData()).get('bon');
+    if (f && f.size) {
+      const c = await caches.open(SHARE);
+      await c.put('bon', new Response(f, { headers: { 'Content-Type': f.type || 'application/octet-stream', 'X-Name': encodeURIComponent(f.name || 'bon'), 'X-Zeit': String(Date.now()) } }));
+    }
+  } catch { /* leer: die Seite sagt dann, dass nichts ankam */ }
+  return Response.redirect(new URL('./#/vorrat/bon?geteilt=1', self.registration.scope).href, 303);
+}
 self.addEventListener('fetch', e => {
   const req = e.request;
+  if (req.method === 'POST' && new URL(req.url).pathname.endsWith('/share-bon')) { e.respondWith(bonAnnehmen(req)); return; }
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   // Schriften von Google: einmal laden, dann aus dem Zwischenspeicher

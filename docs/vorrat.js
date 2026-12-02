@@ -711,7 +711,7 @@ async function viewPantryLot(id) {
 }
 
 // ---------- Kassenbon einlesen: Foto -> KI liest die Artikel -> prüfen -> „Noch verräumen“ ----------
-async function viewReceipt() {
+async function viewReceipt(query) {
   document.title = 'Kassenbon';
   const euro = n => n == null ? '' : n.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
   let bon = null;                       // { laden, datum, summe, artikel: [{name, text, menge, preis, shopId, shopName, an}] }
@@ -758,6 +758,19 @@ async function viewReceipt() {
         <label class="btn file-btn">Weiteres Foto oder PDF<input type="file" accept="application/pdf,image/*" id="bon-more"></label></div>
       ${liste ? `<p class="field-hint">${liste} davon ${liste === 1 ? 'steht' : 'stehen'} auf der Einkaufsliste und ${liste === 1 ? 'wird' : 'werden'} abgehakt.</p>` : ''}
     </form>`;
+  }
+  // Geteilt aus einer anderen App (Android „Teilen“): die Datei liegt kurz im Zwischenspeicher des Service Workers
+  if (new URLSearchParams(query || '').get('geteilt')) {
+    history.replaceState(null, '', '#/vorrat/bon');
+    (async () => {
+      try {
+        const c = await caches.open('inventar-share'), r = await c.match('bon');
+        if (!r) throw new Error('Es ist kein Bon angekommen. Wähle ihn bitte unten aus.');
+        await c.delete('bon');
+        if (Date.now() - Number(r.headers.get('X-Zeit') || 0) > 30 * 60 * 1000) throw new Error('Der geteilte Bon ist zu alt. Wähle ihn bitte unten aus.');
+        read(new File([await r.blob()], decodeURIComponent(r.headers.get('X-Name') || 'bon'), { type: r.headers.get('Content-Type') || '' }));
+      } catch (err) { toast(err.message, true); }
+    })();
   }
   for (const id of ['#bon-file', '#bon-digital']) app.querySelector(id).addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) read(f); });
   step.addEventListener('change', e => {
