@@ -67,7 +67,12 @@
       "was muss ich einkaufen",
       "was müssen wir einkaufen",
       "was brauchen wir",
-      "was fehlt"
+      "was fehlt",
+      "was fehlt noch",
+      "was brauche ich noch",
+      "was muss ich noch holen",
+      "was fehlt noch auf der liste",
+      "was ist noch auf der liste"
      ]
     },
     {
@@ -640,6 +645,32 @@
       "was verfällt bald",
       "welches mhd läuft bald ab",
       "was sollten wir bald aufessen"
+     ]
+    },
+    {
+     "name": "InCartIntent",
+     "slots": [
+      {
+       "name": "artikel",
+       "type": "ARTIKEL"
+      }
+     ],
+     "samples": [
+      "{artikel} ist im korb",
+      "{artikel} sind im korb",
+      "ich habe {artikel} im korb",
+      "wir haben {artikel} im korb",
+      "{artikel} liegt im korb",
+      "ich habe {artikel} im einkaufswagen",
+      "{artikel} ist im einkaufswagen",
+      "{artikel} sind im einkaufswagen",
+      "hak {artikel} ab",
+      "hake {artikel} ab",
+      "{artikel} abhaken",
+      "ich habe {artikel} genommen",
+      "ich habe {artikel} gefunden",
+      "{artikel} habe ich",
+      "{artikel} hab ich"
      ]
     }
    ],

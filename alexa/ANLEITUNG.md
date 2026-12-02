@@ -166,6 +166,13 @@ Nach dem Einkauf (die Sachen stehen in der App unter „Noch verräumen“):
 - „Kein Mindestbestand für Milch“ schaltet ihn wieder aus.
 - „Was läuft bald ab?“ nennt, was schon abgelaufen ist und was in den nächsten 4 Tagen abläuft.
 
+## Im Laden: Korb abhaken
+Alexa selbst kann keine Bons oder Barcodes scannen, das bleibt in der App. Per Sprache geht aber das Abhaken im Laden:
+
+- „Milch ist im Korb“, „ich habe Milch im Korb“ oder „hak Milch ab“ hakt den Artikel auf der Einkaufsliste ab. Steht er nicht auf der Liste, landet er trotzdem unter „Noch verräumen“.
+- Alexa sagt danach, was noch auf der Liste fehlt. Die anderen sehen in der App, dass gerade jemand einkauft.
+- „Was fehlt noch?“ liest die Restliste vor.
+
 ## Was mag wer? (Essensvorlieben)
 Alexa merkt sich pro Person, was sie nicht isst und was sie gern mag. Die Kochvorschläge in der App und bei Alexa
 lassen das Abgelehnte weg (auch als Beilage oder Soße) und planen Lieblingssachen gern ein.

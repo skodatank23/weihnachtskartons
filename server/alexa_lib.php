@@ -326,6 +326,40 @@ function alexaAblauf(int $tage = 4): void {
   alexaSay(implode(' ', $sag));
 }
 
+// ---------- Im Laden: „Milch ist im Korb“ ----------
+// Wie der Scan im Laden, nur per Sprache: Steht der Artikel auf der Liste, wird er abgehakt, sonst kommt er trotzdem in „Noch verräumen“.
+function alexaImKorb(array $items): void {
+  global $EMAIL;
+  $ok = []; $rest = [];
+  db(function (&$d, &$ch) use ($items, $EMAIL, &$ok, &$rest) {
+    $d['pantry_inbox'] = $d['pantry_inbox'] ?? [];
+    $kat = fn($s) => alexaCatalogItem((string)$s)[0] ?? '';
+    foreach ($items as $x) {
+      $i = -1;
+      foreach ($d['shopping'] ?? [] as $n => $s)
+        if (alexaKey($s['name']) === alexaKey($x['name']) || ($kat($s['name']) !== '' && $kat($s['name']) === $kat($x['name']))) { $i = $n; break; }
+      if ($i >= 0) {
+        $name = $d['shopping'][$i]['name'];
+        if ($x['qty'] > 1) $d['shopping'][$i]['qty'] = $x['qty'];
+        shopDone($d, $i); $d['pantry_inbox'][0]['cart'] = true; $ok[] = $name;
+      } else {
+        $cat = $x['cat'] ?: (alexaCatalogItem($x['name'])[1] ?? '');
+        $e = ['id' => uuid(), 'name' => $x['name'], 'qty' => $x['qty'], 'spec' => $x['spec'] ?? '', 'ean' => '', 'cat' => $cat, 'addedAt' => null, 'boughtAt' => now(), 'boughtBy' => $EMAIL, 'cart' => true];
+        array_unshift($d['pantry_inbox'], $e); $d['pantry_inbox'] = array_slice($d['pantry_inbox'], 0, 150);
+        histCount($d, $x['name'], $cat); $ok[] = $x['name'] . ' (stand nicht auf der Liste)';
+      }
+    }
+    $d['laden'] = ['by' => $EMAIL, 'at' => now()];             // die anderen sehen auf der Liste, dass jemand einkauft
+    $rest = array_map(fn($s) => $s['name'], $d['shopping'] ?? []);
+    $ch = true;
+  });
+  $satz = 'Okay, ' . alexaJoin(array_map(fn($n) => str_replace(' (stand nicht auf der Liste)', '', $n), $ok)) . (count($ok) > 1 ? ' sind' : ' ist') . ' im Korb.';
+  $neu = array_values(array_filter($ok, fn($n) => str_contains($n, 'nicht auf der Liste')));
+  if ($neu) $satz .= ' ' . alexaJoin(array_map(fn($n) => str_replace(' (stand nicht auf der Liste)', '', $n), $neu)) . ' stand nicht auf der Liste, ich habe es trotzdem vermerkt.';
+  if (!$rest) alexaSay($satz . ' Die Einkaufsliste ist jetzt leer.');
+  alexaSay($satz . ' Noch auf der Liste: ' . alexaJoin(array_slice($rest, 0, 8)) . (count($rest) > 8 ? ' und ' . (count($rest) - 8) . ' weitere' : '') . '.');
+}
+
 // ---------- Vorrat ----------
 const ALEXA_ORTE = ['Vorratskammer' => 'in der Vorratskammer', 'Kühlschrank' => 'im Kühlschrank', 'Gefriertruhe' => 'in der Gefriertruhe'];
 function alexaOrt(string $loc): string { return ALEXA_ORTE[$loc] ?? ($loc === '' ? 'ohne festen Platz' : 'bei ' . $loc); }
@@ -751,6 +785,11 @@ function alexaHandle(string $raw, bool $verify = true): void {
     alexaSay(alexaAdd(array_map(fn($n) => ['name' => mb_substr($n, 0, 80), 'qty' => 1, 'cat' => $cat['catOf'][$n] ?? ''], array_slice($names, 0, 10))));
   }
   if ($intent === 'AMAZON.NoIntent' && !empty($attrs['angebot'])) alexaSay('Okay.');
+  if ($intent === 'InCartIntent') {
+    $items = alexaParse($slot);
+    if (!$items) alexaSay('Was liegt im Korb?', false, 'Sag zum Beispiel: Milch ist im Korb.');
+    alexaImKorb($items);
+  }
   if ($intent === 'MinSetIntent' || $intent === 'MinOffIntent') {
     if ($slot === '') alexaSay('Wovon soll immer etwas da sein?', false, 'Sag zum Beispiel: ich will immer zwei Milch haben.');
     $zahl = (int)($req['request']['intent']['slots']['zahl']['value'] ?? 0);
