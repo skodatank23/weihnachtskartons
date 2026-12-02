@@ -201,7 +201,8 @@ function alexaAdd(array $items): string {
       $i = null; foreach ($d['shopping'] as $k => $s) if (mb_strtolower($s['name']) === mb_strtolower($x['name'])) { $i = $k; break; }
       if ($i !== null && $x['qty'] > 1) $d['shopping'][$i]['qty'] = $x['qty'];
       if (count($d['shopping']) > $before) $added[] = $x['name'];
-      $said[] = ($x['qty'] > 1 ? $x['qty'] . ' mal ' : '') . $x['name'] . (($x['spec'] ?? '') !== '' ? ' ' . $x['spec'] : '');
+      $sag = str_starts_with($x['name'], 'TK-') ? 'Tiefkühl ' . (($x['spec'] ?? '') !== '' ? $x['spec'] : substr($x['name'], 3)) : $x['name'] . (($x['spec'] ?? '') !== '' ? ' ' . $x['spec'] : '');
+      $said[] = ($x['qty'] > 1 ? $x['qty'] . ' mal ' : '') . $sag;
     }
     $ch = true;
   });
