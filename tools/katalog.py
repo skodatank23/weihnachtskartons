@@ -169,7 +169,7 @@ KATALOG = {
 # Markennamen und andere Wörter -> Katalogartikel (für Bild und Kategorie). Angezeigt wird, was getippt wurde.
 ALIASE = {
  'Energydrink': ['Red Bull', 'RedBull', 'Monster', 'Monster Energy', 'Rockstar', 'Energy', 'Energy Drink', 'Effect'],
- 'Cola': ['Coca-Cola', 'Coca Cola', 'Coke', 'Cola Zero', 'Coke Zero', 'Pepsi', 'Spezi', 'Mezzo Mix', 'Fritz-Kola', 'Afri Cola'],
+ 'Cola': ['Coca-Cola', 'Coca Cola', 'Coke', 'Pepsi', 'Spezi', 'Mezzo Mix', 'Fritz-Kola', 'Afri Cola'],
  'Limonade': ['Fanta', 'Sprite', '7up', 'Bionade', 'Club-Mate', 'Mate', 'Brause', 'Zitronenlimonade'],
  'Orangensaft': ['O-Saft', 'Valensina', 'Hohes C', 'Capri-Sun', 'Capri Sonne'],
  'Multivitaminsaft': ['Granini', 'ACE-Saft', 'Multivitamin'],
@@ -314,10 +314,18 @@ SORTEN = {
  'Müsli': ['Früchte', 'Schoko', 'Nuss', 'Beeren', 'Knusper', 'ohne Zucker'],
  'Tee': ['Pfefferminz', 'Kamille', 'Fenchel', 'Früchte', 'Schwarz', 'Grün', 'Ingwer', 'Rooibos', 'Salbei'],
  'Quark': ['Mager', 'Sahne', 'Kräuter', 'Frucht'],
- 'Limonade': ['Zitrone', 'Orange', 'Holunder', 'Rhabarber', 'Ingwer'],
+ 'Limonade': ['Zero', 'Zitrone', 'Orange', 'Holunder', 'Rhabarber', 'Ingwer'],
+ 'Cola': ['Zero', 'Light', 'Vanille', 'Kirsch'],
+ 'Energydrink': ['Zero', 'zuckerfrei'],
+ 'Sportgetränk': ['Zero', 'Orange', 'Zitrone'],
+ 'Eistee': ['Zero', 'Pfirsich', 'Zitrone'],
+ 'Müllbeutel': ['Schwarz', 'Gelb', 'Blau', 'Grün', 'Grau', 'Braun', 'Weiß', 'Transparent'],
  'Saft': ['Apfel', 'Orange', 'Multivitamin', 'Trauben', 'Kirsch', 'Ananas', 'Mango', 'Maracuja', 'Grapefruit', 'Birnen', 'Pfirsich', 'Rhabarber', 'Johannisbeer', 'Karotten', 'Tomaten'],
  'Brot': ['Bauern', 'Misch', 'Vollkorn', 'Roggen', 'Dinkel', 'Weizen', 'Sauerteig', 'Körner', 'Mehrkorn', 'Sonnenblumen', 'Kürbiskern', 'Kartoffel', 'Malz', 'Buttermilch', 'Land'],
 }
+
+# Weitere Namen, unter denen ein Artikel mit Sorten genannt wird („gelbe Säcke“ -> Müllbeutel · Gelb)
+SORTEN_NAMEN = {'Müllbeutel': ['Müllsäcke', 'Müllsack', 'Mülltüten', 'Mülltüte', 'Säcke', 'Sack']}
 
 if __name__ == '__main__':
     import json, os, re, unicodedata
@@ -348,7 +356,8 @@ if __name__ == '__main__':
           'const SHOP_KATALOG = ' + json.dumps({c: list(v) for c, v in KATALOG.items()}, ensure_ascii=False) + ';\n'
           'const SHOP_ALIASE = ' + json.dumps(alias_keys, ensure_ascii=False) + ';\n'
           'const SHOP_BILDER = new Set(' + json.dumps(bilder) + ');\n'
-          'const SHOP_SORTEN = ' + json.dumps({k: v for k, v in SORTEN.items() if k in names}, ensure_ascii=False) + ';\n')
+          'const SHOP_SORTEN = ' + json.dumps({k: v for k, v in SORTEN.items() if k in names}, ensure_ascii=False) + ';\n'
+          'const SHOP_SORTEN_NAMEN = ' + json.dumps(SORTEN_NAMEN, ensure_ascii=False) + ';\n')
     open(os.path.join(root, 'docs', 'katalog.js'), 'w', encoding='utf-8', newline='\n').write(js)
     # Gemini-Bögen für Artikel ohne Bild
     missing = [(n, en) for cat in KATALOG.values() for n, en in cat.items() if key(n) not in have]

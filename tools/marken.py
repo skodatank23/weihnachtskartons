@@ -4,8 +4,8 @@
 MARKEN = {
  # ---------- Getränke ----------
  'Energydrink': ['Rauch Energy', 'Booster', 'Burn', 'Relentless', 'Reign', 'Rockstar Energy', 'Flying Horse', 'Mountain Dew', '28 Black', 'Shark', 'Effect Energy', 'Monster Ultra'],
- 'Cola': ['Coca-Cola Zero', 'Coca Cola Light', 'Pepsi Max', 'Cola Light', 'Vita Cola', 'Club Cola', 'Freeway Cola', 'Schwip Schwap', 'Paulaner Spezi', 'Dr Pepper', 'Fritz Kola', 'Afri'],
- 'Limonade': ['Fanta Orange', 'Sprite Zero', 'Schweppes Orange', 'Lift', 'Almdudler', 'Bizzl', 'Rhöner', 'Fritz-Limo', 'Fritz Limo', 'Lemonaid', 'ChariTea', 'Fever-Tree Lemonade', 'Proviant', 'Thomas Henry Lemonade', 'Wostok', 'Fassbrause', 'Bluna', 'Sinalco', 'Orangina', 'San Pellegrino Aranciata', 'Limo', 'Elephant Bay', 'Nordic Mist'],
+ 'Cola': ['Coca Cola Light', 'Pepsi Max', 'Vita Cola', 'Club Cola', 'Freeway Cola', 'Schwip Schwap', 'Paulaner Spezi', 'Dr Pepper', 'Fritz Kola', 'Afri'],
+ 'Limonade': ['Fanta Orange', 'Schweppes Orange', 'Lift', 'Almdudler', 'Bizzl', 'Rhöner', 'Fritz-Limo', 'Fritz Limo', 'Lemonaid', 'ChariTea', 'Fever-Tree Lemonade', 'Proviant', 'Thomas Henry Lemonade', 'Wostok', 'Fassbrause', 'Bluna', 'Sinalco', 'Orangina', 'San Pellegrino Aranciata', 'Limo', 'Elephant Bay', 'Nordic Mist'],
  'Orangensaft': ['Albi', 'Amecke', 'Beckers Bester', 'Eckes', 'Rauch', 'Tropicana', 'True Fruits', 'Innocent', 'Lindavia', 'Christinen', 'Dennree Orangensaft', 'Punica', 'Sunny Delight', 'Sunny D', 'Rio d’Oro', 'Sonnländer'],
  'Apfelsaft': ['Hohes C Apfel', 'Amecke Apfel', 'Granini Apfel', 'Voelkel', 'Beutelsbacher', 'Kelterei', 'Possmann', 'Naturtrüber Apfelsaft', 'Klarer Apfelsaft'],
  'Multivitaminsaft': ['Granini Trinkgenuss', 'Hohes C Multivitamin', 'Dr. Koch’s', 'Dr. Kochs', 'Wesergold', 'Fruchttiger'],
@@ -13,7 +13,7 @@ MARKEN = {
  'Kirschsaft': ['Kirschnektar', 'Sauerkirschnektar'],
  'Smoothie': ['True Fruits Smoothie', 'Innocent Smoothie', 'Frucht-Smoothie'],
  'Eistee': ['Lipton Ice Tea', 'Pfanner Eistee', 'Arizona', 'Fuze', 'Nestea', 'Rauch Eistee', 'Club-Mate Ice-T', 'MateMate', 'Mio Mio', 'Mate-Tee'],
- 'Sportgetränk': ['Powerade Zero', 'Isostar Hydrate', 'Gatorade Zero', 'Isotonisch'],
+ 'Sportgetränk': ['Isostar Hydrate', 'Gatorade', 'Isotonisch'],
  'Tonic Water': ['Fever-Tree', 'Thomas Henry', 'Schweppes Tonic', 'Goldberg', 'Tonic'],
  'Wasser': ['Volvic Touch', 'Evian Natural', 'Vio', 'Bonaqa', 'Contrex', 'Fiji', 'Aqua Mineralwasser Still', 'Stilles Mineralwasser', 'Naturell'],
  'Sprudel': ['Gerolsteiner Sprudel', 'Apollinaris', 'San Pellegrino', 'Rhönsprudel', 'Teinacher', 'Bad Vilbeler', 'Hassia', 'Vilsa', 'Fürst Bismarck', 'Christinen Sprudel', 'Spreequell', 'Margon', 'Lichtenauer', 'Ensinger', 'Extaler', 'Staatl. Fachingen', 'Fachingen', 'Rosbacher', 'Brohler', 'Overberg', 'Residenz Quelle', 'Afri-Sprudel', 'Classic Mineralwasser'],

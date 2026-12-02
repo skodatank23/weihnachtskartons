@@ -51,7 +51,7 @@ const SHOP_DETAIL_CAT = {
   'Backen & Gewürze': ['klein', 'groß', 'Nachfüllpack', 'Bio'],
   'Frühstück': ['Bio', 'zuckerfrei', 'groß', 'Familienpackung'],
   'Süßes & Knabbern': ['Familienpackung', 'Zartbitter', 'Vollmilch', 'zuckerfrei', 'vegan'],
-  'Getränke': ['6er-Pack', 'Kasten', '0,5 l', '1 l', '1,5 l', 'Glas', 'PET', 'zuckerfrei', 'light'],
+  'Getränke': ['6er-Pack', 'Kasten', '0,5 l', '1 l', '1,5 l', 'Glas', 'PET', 'Zero', 'zuckerfrei', 'light'],
   'Tiefkühl': ['Familienpackung', 'Bio', 'vegetarisch'],
   'Haushalt': ['Vorratspack', 'Nachfüllpack', 'groß', 'sensitiv'],
   'Drogerie': ['Nachfüllpack', 'Reisegröße', 'sensitiv', 'für Kinder'],
@@ -73,8 +73,10 @@ const SHOP_DETAIL_ITEM = {
   'Wasser': ['1 Kasten', '2 Kästen', '6er-Pack', 'still', 'medium', 'spritzig', 'Glas', 'PET'],
   'Sprudel': ['1 Kasten', '2 Kästen', '6er-Pack', 'medium', 'spritzig', 'Glas', 'PET'],
   'Bier': ['6er-Pack', 'Kasten', 'Pils', 'Helles', 'Weizen', 'alkoholfrei', 'Radler'],
-  'Cola': ['1 l', '1,5 l', '6er-Pack', 'Kasten', 'zero', 'light', 'Dose'],
-  'Energydrink': ['zuckerfrei', 'Dose'],
+  'Cola': ['1 l', '1,5 l', '6er-Pack', 'Kasten', 'Dose'],
+  'Energydrink': ['Dose', '4er-Pack'],
+  'Limonade': ['1 l', '1,5 l', '6er-Pack', 'Kasten', 'Dose'],
+  'Müllbeutel': ['20 l', '35 l', '60 l', '120 l', 'mit Zugband', 'reißfest'],
   'Kaffee': ['gemahlen', 'Bohnen', 'entkoffeiniert', 'Espresso', '250 g', '500 g', '1 kg'],
   'Toilettenpapier': ['8 Rollen', '16 Rollen', '24 Rollen', '3-lagig', '4-lagig', 'Recycling'],
   'Küchenrolle': ['2 Rollen', '4 Rollen', '8 Rollen'],
@@ -118,14 +120,20 @@ function splitSorte(text) {
     if (low === il || (own && own.name !== item)) continue;
     const al = SHOP_ALIAS.get(compact(t)); if (al && al.target && al.target.name !== item) continue;
     let rest = null;
-    if (low.endsWith(il) && low.length > il.length) rest = low.slice(0, -il.length).replace(/[\s-]+$/, '');
-    else { const m = low.match(new RegExp('^' + il.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[\\s,-]+(?:mit\\s+|aus\\s+|sorte\\s+)?(.+)$')); if (m) rest = m[1]; }
+    const namen = [il, ...((typeof SHOP_SORTEN_NAMEN !== 'undefined' && SHOP_SORTEN_NAMEN[item]) || []).map(n => n.toLowerCase())];
+    for (const nl of namen) {
+      if (low.endsWith(nl) && low.length > nl.length) { rest = low.slice(0, -nl.length).replace(/[\s-]+$/, ''); break; }
+      const m = low.match(new RegExp('^' + nl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[\\s,-]+(?:mit\\s+|aus\\s+|sorte\\s+)?(.+)$')); if (m) { rest = m[1]; break; }
+    }
     if (!rest || rest.length < 3) continue;
     const stem = s => s.toLowerCase().replace(/(en|e|n|s)$/, '');
     const r = stem(rest);
     const hit = sorten.find(s => { const st = stem(s); return r === st || (r.length >= 4 && (st.startsWith(r) || r.startsWith(st))); });
     return { name: item, sorte: hit || rest.charAt(0).toUpperCase() + rest.slice(1) };
   }
+  // Marke + „Zero“ („Fanta Zero“, „Coca-Cola Zero“, „Zero Sprite“) -> Artikel der Marke mit Sorte Zero
+  const z = low.match(/^(.+?)[\s-]+zero$/) || low.match(/^zero[\s-]+(.+)$/);
+  if (z) { const c = catalogItem(z[1]); if (c && (SHOP_SORTEN[c.name] || []).includes('Zero')) return { name: c.name, sorte: 'Zero' }; }
   return null;
 }
 // Sorte zu vorhandenen Angaben hinzufügen („Erdbeere“ + „Waldfrucht“ -> „Erdbeere, Waldfrucht“)

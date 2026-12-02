@@ -76,7 +76,8 @@ function alexaCatalog(): array {
     { $w = alexaWords($a); if ($w) $aliases[$w[0]][] = [$w, strlen(alexaKey($a)), $lower[mb_strtolower($target)]]; }   // nach erstem Wort
   $aliKey = []; foreach ($ali as $a => $t) if (isset($lower[mb_strtolower($t)]) && !isset($aliKey[alexaKey($a)])) $aliKey[alexaKey($a)] = $lower[mb_strtolower($t)];
   $sorten = preg_match('/const SHOP_SORTEN = (\{.*?\});\n/s', $js, $m) ? (json_decode($m[1], true) ?: []) : [];
-  return $c = ['byKey' => $byKey, 'catOf' => $catOf, 'items' => $items, 'aliases' => $aliases, 'lower' => $lower, 'aliKey' => $aliKey, 'sorten' => $sorten];
+  $namen = preg_match('/const SHOP_SORTEN_NAMEN = (\{.*?\});\n/s', $js, $m) ? (json_decode($m[1], true) ?: []) : [];
+  return $c = ['byKey' => $byKey, 'catOf' => $catOf, 'items' => $items, 'aliases' => $aliases, 'lower' => $lower, 'aliKey' => $aliKey, 'sorten' => $sorten, 'namen' => $namen];
 }
 function alexaWords(string $s): array {
   $s = strtr(mb_strtolower($s), ['ä' => 'a', 'ö' => 'o', 'ü' => 'u', 'ß' => 'ss', 'é' => 'e', 'è' => 'e', 'á' => 'a', 'à' => 'a']);
@@ -115,13 +116,20 @@ function alexaSorte(string $text): ?array {
     if ($low === $il || ($own !== null && $own !== $item)) continue;
     $al = $c['aliKey'][alexaKey($text)] ?? null; if ($al !== null && $al !== $item) continue;
     $rest = null;
-    if (mb_strlen($low) > mb_strlen($il) && str_ends_with($low, $il)) $rest = rtrim(mb_substr($low, 0, mb_strlen($low) - mb_strlen($il)), " -");
-    elseif (preg_match('/^' . preg_quote($il, '/') . '[\s,-]+(?:mit\s+|aus\s+|sorte\s+)?(.+)$/u', $low, $m)) $rest = $m[1];
+    foreach (array_merge([$il], array_map('mb_strtolower', $c['namen'][$item] ?? [])) as $nl) {
+      if (mb_strlen($low) > mb_strlen($nl) && str_ends_with($low, $nl)) { $rest = rtrim(mb_substr($low, 0, mb_strlen($low) - mb_strlen($nl)), " -"); break; }
+      if (preg_match('/^' . preg_quote($nl, '/') . '[\s,-]+(?:mit\s+|aus\s+|sorte\s+)?(.+)$/u', $low, $m)) { $rest = $m[1]; break; }
+    }
     if ($rest === null || mb_strlen($rest) < 3) continue;
     $stem = fn($x) => preg_replace('/(en|e|n|s)$/u', '', mb_strtolower($x));
     $r = $stem($rest); $hit = null;
     foreach ($sorten as $so) { $st = $stem($so); if ($r === $st || (mb_strlen($r) >= 4 && (str_starts_with($st, $r) || str_starts_with($r, $st)))) { $hit = $so; break; } }
     return [$item, $hit ?? mb_convert_case($rest, MB_CASE_TITLE)];
+  }
+  // Marke + „Zero“ („Fanta Zero“, „Zero Sprite“) -> Artikel der Marke mit Sorte Zero
+  if (preg_match('/^(.+?)[\s-]+zero$/u', $low, $z) || preg_match('/^zero[\s-]+(.+)$/u', $low, $z)) {
+    $it = $c['byKey'][alexaKey($z[1])] ?? null; $it = $it !== null ? ($c['aliKey'][alexaKey($it)] ?? $it) : null;
+    if ($it !== null && in_array('Zero', $c['sorten'][$it] ?? [], true)) return [$it, 'Zero'];
   }
   return null;
 }
