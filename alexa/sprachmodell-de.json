@@ -565,6 +565,82 @@
       "ab in den {ort}",
       "ab in die {ort}"
      ]
+    },
+    {
+     "name": "MinSetIntent",
+     "slots": [
+      {
+       "name": "artikel",
+       "type": "ARTIKEL"
+      },
+      {
+       "name": "zahl",
+       "type": "AMAZON.NUMBER"
+      }
+     ],
+     "samples": [
+      "ich will immer {zahl} {artikel} haben",
+      "wir wollen immer {zahl} {artikel} haben",
+      "ich will immer {zahl} {artikel} da haben",
+      "wir wollen immer {zahl} {artikel} da haben",
+      "ich möchte immer {zahl} {artikel} haben",
+      "wir möchten immer {zahl} {artikel} haben",
+      "wir brauchen immer {zahl} {artikel}",
+      "ich brauche immer {zahl} {artikel}",
+      "immer {zahl} {artikel} im haus",
+      "es sollen immer {zahl} {artikel} da sein",
+      "es sollen immer {zahl} {artikel} im haus sein",
+      "mindestens {zahl} {artikel} im haus",
+      "mindestens {zahl} {artikel} immer da",
+      "setz den mindestbestand von {artikel} auf {zahl}",
+      "setze den mindestbestand von {artikel} auf {zahl}",
+      "der mindestbestand für {artikel} ist {zahl}",
+      "mindestbestand {artikel} {zahl}",
+      "mindestbestand für {artikel} {zahl}"
+     ]
+    },
+    {
+     "name": "MinOffIntent",
+     "slots": [
+      {
+       "name": "artikel",
+       "type": "ARTIKEL"
+      }
+     ],
+     "samples": [
+      "kein mindestbestand für {artikel}",
+      "{artikel} braucht keinen mindestbestand",
+      "lösch den mindestbestand von {artikel}",
+      "lösche den mindestbestand von {artikel}",
+      "den mindestbestand von {artikel} ausschalten",
+      "mindestbestand für {artikel} aus",
+      "{artikel} muss nicht immer da sein",
+      "{artikel} muss nicht immer im haus sein"
+     ]
+    },
+    {
+     "name": "ExpireIntent",
+     "slots": [],
+     "samples": [
+      "was läuft bald ab",
+      "was läuft demnächst ab",
+      "was läuft heute ab",
+      "was läuft diese woche ab",
+      "was läuft morgen ab",
+      "was ist abgelaufen",
+      "ist etwas abgelaufen",
+      "ist was abgelaufen",
+      "was muss weg",
+      "was muss bald weg",
+      "was muss ich bald aufbrauchen",
+      "was muss ich bald verbrauchen",
+      "was wird bald schlecht",
+      "was ist bald schlecht",
+      "was ist bald abgelaufen",
+      "was verfällt bald",
+      "welches mhd läuft bald ab",
+      "was sollten wir bald aufessen"
+     ]
     }
    ],
    "types": [

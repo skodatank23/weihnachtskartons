@@ -161,6 +161,11 @@ Nach dem Einkauf (die Sachen stehen in der App unter „Noch verräumen“):
 
 **Einmalig nötig:** Damit Alexa diese Sätze kennt, die Datei `alexa/sprachmodell-de.json` neu laden: im Alexa-Entwicklerportal unter **Build → Interaction Model → JSON Editor** den Inhalt ersetzen, **Save** und **Build Skill**.
 
+## Mindestbestand und Ablauf
+- „Ich will immer zwei Milch haben“ oder „wir wollen immer 6 Eier da haben“ stellt den Mindestbestand ein. Fällt der Vorrat darunter, kommt der Artikel von selbst auf die Einkaufsliste. Alexa sagt gleich dazu, wie viele gerade da sind.
+- „Kein Mindestbestand für Milch“ schaltet ihn wieder aus.
+- „Was läuft bald ab?“ nennt, was schon abgelaufen ist und was in den nächsten 4 Tagen abläuft.
+
 ## Was mag wer? (Essensvorlieben)
 Alexa merkt sich pro Person, was sie nicht isst und was sie gern mag. Die Kochvorschläge in der App und bei Alexa
 lassen das Abgelehnte weg (auch als Beilage oder Soße) und planen Lieblingssachen gern ein.

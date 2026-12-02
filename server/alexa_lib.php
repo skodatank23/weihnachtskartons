@@ -275,6 +275,57 @@ function alexaVerraeumen(string $intent, string $slot, string $ortSlot, array $a
   alexaSay(alexaVerraeumenTun($namen, $ort));
 }
 
+// ---------- Mindestbestand und Ablauf per Sprache ----------
+// „Wir wollen immer 2 Milch haben“ / „kein Mindestbestand für Milch“. $n = 0 schaltet ihn aus.
+function alexaMindest(string $name, int $n): void {
+  $n = max(0, min(99, $n)); $say = '';
+  db(function (&$d, &$ch) use ($name, $n, &$say) {
+    $pi = -1; $q = alexaKey($name);
+    foreach ($d['pantry_products'] ?? [] as $i => $p) if (alexaKey($p['name']) === $q) { $pi = $i; break; }
+    if ($pi < 0) foreach ($d['pantry_products'] ?? [] as $i => $p) if (alexaMatches($p['name'], $name, true)) { $pi = $i; break; }
+    if ($pi < 0) {                                          // noch nie im Vorrat: Produkt anlegen, damit der Mindestbestand gilt
+      if ($n === 0) { $say = 'Für ' . $name . ' war kein Mindestbestand eingestellt.'; return; }
+      $kat = alexaCatalogItem($name); $pname = $kat ? $kat[0] : mb_convert_case($name, MB_CASE_TITLE);
+      $d['pantry_products'][] = ['ean' => 'ohne-' . substr(uuid(), 0, 8), 'name' => mb_substr($pname, 0, 80), 'brand' => '', 'quantity' => '', 'imageUrl' => '', 'photo' => '', 'createdAt' => now()];
+      $pi = count($d['pantry_products']) - 1;
+    }
+    $p = &$d['pantry_products'][$pi]; $p['minQty'] = $n; $ean = $p['ean']; $pn = $p['name']; unset($p);
+    if ($n === 0) { $say = 'Okay, für ' . $pn . ' gibt es keinen Mindestbestand mehr.'; $ch = true; return; }
+    $da = stockOf($d, $ean);
+    checkMin($d, $ean);
+    $aufListe = false; foreach ($d['shopping'] ?? [] as $x) if (($x['ean'] ?? '') === $ean || mb_strtolower($x['name']) === mb_strtolower($pn)) $aufListe = true;
+    $say = 'Okay, von ' . $pn . ' sollen immer mindestens ' . $n . ' da sein.'
+      . ($da < $n ? ' Gerade ' . ($da === 0 ? 'ist keins da' : ($da === 1 ? 'ist nur eins da' : "sind nur $da da")) . ($aufListe ? ', ich habe es auf die Einkaufsliste gesetzt.' : '.') : ' Gerade ' . ($da === 1 ? 'ist eins' : "sind $da") . ' da, das reicht.');
+    $ch = true;
+  });
+  alexaSay($say);
+}
+// „Was läuft bald ab?“ – abgelaufen und in den nächsten Tagen ablaufend
+function alexaAblauf(int $tage = 4): void {
+  $d = dbRead(); $heute = strtotime('today');
+  $ab = []; $bald = [];
+  foreach (alexaStock($d) as $e) {
+    if (!$e['mhd']) continue;
+    $t = (int)floor((strtotime($e['mhd']) - $heute) / 86400);
+    if ($t < 0) $ab[] = [$t, $e]; elseif ($t <= $tage) $bald[] = [$t, $e];
+  }
+  usort($ab, fn($a, $b) => $a[0] <=> $b[0]); usort($bald, fn($a, $b) => $a[0] <=> $b[0]);
+  if (!$ab && !$bald) alexaSay('Nichts läuft in den nächsten ' . $tage . ' Tagen ab. Alles in Ordnung.');
+  $mon = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+  $wann = function (int $t, string $iso) use ($mon) {
+    $ts = strtotime($iso);
+    return $t === 0 ? 'heute' : ($t === 1 ? 'morgen' : 'am ' . date('j', $ts) . '. ' . $mon[(int)date('n', $ts) - 1]);
+  };
+  $sag = [];
+  if ($ab) {
+    $sag[] = 'Schon abgelaufen: ' . alexaJoin(array_map(fn($x) => alexaMenge($x[1]['qty'], $x[1]['name']), array_slice($ab, 0, 6))) . (count($ab) > 6 ? ' und ' . (count($ab) - 6) . ' weitere' : '') . '.';
+  }
+  if ($bald) {
+    $sag[] = 'Bald dran: ' . alexaJoin(array_map(fn($x) => $x[1]['name'] . ' ' . $wann($x[0], $x[1]['mhd']), array_slice($bald, 0, 6))) . (count($bald) > 6 ? ' und ' . (count($bald) - 6) . ' weitere' : '') . '.';
+  }
+  alexaSay(implode(' ', $sag));
+}
+
 // ---------- Vorrat ----------
 const ALEXA_ORTE = ['Vorratskammer' => 'in der Vorratskammer', 'Kühlschrank' => 'im Kühlschrank', 'Gefriertruhe' => 'in der Gefriertruhe'];
 function alexaOrt(string $loc): string { return ALEXA_ORTE[$loc] ?? ($loc === '' ? 'ohne festen Platz' : 'bei ' . $loc); }
@@ -700,6 +751,13 @@ function alexaHandle(string $raw, bool $verify = true): void {
     alexaSay(alexaAdd(array_map(fn($n) => ['name' => mb_substr($n, 0, 80), 'qty' => 1, 'cat' => $cat['catOf'][$n] ?? ''], array_slice($names, 0, 10))));
   }
   if ($intent === 'AMAZON.NoIntent' && !empty($attrs['angebot'])) alexaSay('Okay.');
+  if ($intent === 'MinSetIntent' || $intent === 'MinOffIntent') {
+    if ($slot === '') alexaSay('Wovon soll immer etwas da sein?', false, 'Sag zum Beispiel: ich will immer zwei Milch haben.');
+    $zahl = (int)($req['request']['intent']['slots']['zahl']['value'] ?? 0);
+    if ($intent === 'MinSetIntent' && $zahl < 1) alexaSay('Wie viele sollen es mindestens sein?', false, 'Sag zum Beispiel: immer zwei Milch.');
+    alexaMindest($slot, $intent === 'MinOffIntent' ? 0 : $zahl);
+  }
+  if ($intent === 'ExpireIntent') alexaAblauf();
   if ($intent === 'StockCheckIntent') {
     if ($slot === '') alexaSay('Wonach soll ich im Vorrat schauen?', false, 'Frag zum Beispiel: haben wir noch Milch?');
     $d = dbRead(); $ort = alexaOrtSlot($ortSlot); $missing = []; $answers = [];
