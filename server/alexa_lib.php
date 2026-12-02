@@ -138,7 +138,7 @@ function alexaSorte(string $text): ?array {
 function alexaTiefkuehl(string $text): ?array {
   $low = mb_strtolower(trim($text));
   $mark = '(?:gefroren(?:e[nsrm]?)?|tiefgefroren(?:e[nsrm]?)?|tiefgek(?:ü|ue)hlt(?:e[nsrm]?)?|tiefk(?:ü|ue)hl|tk|eingefroren(?:e[nsrm]?)?)';
-  if (preg_match('/^' . $mark . '[\s-]+(.+)$/u', $low, $m) || preg_match('/^(.+?)[\s-]+' . $mark . '$/u', $low, $m)) $base = trim($m[1]);
+  if ((!preg_match('/^tk[a-zäöü]/u', $low) && preg_match('/^' . $mark . '[\s-]*(.+)$/u', $low, $m)) || preg_match('/^(.+?)[\s-]+' . $mark . '$/u', $low, $m)) $base = trim($m[1]);
   else return null;
   if (mb_strlen($base) < 3) return null;
   $beeren = ['erdbeeren', 'erdbeere', 'himbeeren', 'himbeere', 'heidelbeeren', 'heidelbeere', 'blaubeeren', 'brombeeren', 'johannisbeeren', 'kirschen', 'mango', 'mangos', 'mangostücke', 'waldbeeren', 'beeren', 'beerenmischung', 'obst', 'früchte'];

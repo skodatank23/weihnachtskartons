@@ -114,7 +114,7 @@ function detailChips(name, cat) {
 // „gefrorene Erdbeeren“, „Spinat tiefgekühlt“, „TK Pommes“ -> Tiefkühl-Artikel (wie alexaTiefkuehl() in alexa_lib.php)
 function splitTiefkuehl(low) {
   const mark = '(?:gefroren(?:e[nsrm]?)?|tiefgefroren(?:e[nsrm]?)?|tiefgekühlt(?:e[nsrm]?)?|tiefkühl|tk|eingefroren(?:e[nsrm]?)?)';
-  const m = low.match(new RegExp('^' + mark + '[\\s-]+(.+)$')) || low.match(new RegExp('^(.+?)[\\s-]+' + mark + '$'));
+  const m = (/^tk[a-zäöü]/.test(low) ? null : low.match(new RegExp('^' + mark + '[\\s-]*(.+)$'))) || low.match(new RegExp('^(.+?)[\\s-]+' + mark + '$'));
   if (!m) return null;
   const base = m[1].trim(); if (base.length < 3) return null;
   const title = s => s.charAt(0).toUpperCase() + s.slice(1);
