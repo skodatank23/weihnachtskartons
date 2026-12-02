@@ -134,6 +134,30 @@ function alexaSorte(string $text): ?array {
   return null;
 }
 
+// „gefrorene Erdbeeren“, „Spinat tiefgekühlt“, „TK Pommes“ -> Tiefkühl-Artikel [Name, Sorte, Kategorie] oder null
+function alexaTiefkuehl(string $text): ?array {
+  $low = mb_strtolower(trim($text));
+  $mark = '(?:gefroren(?:e[nsrm]?)?|tiefgefroren(?:e[nsrm]?)?|tiefgek(?:ü|ue)hlt(?:e[nsrm]?)?|tiefk(?:ü|ue)hl|tk|eingefroren(?:e[nsrm]?)?)';
+  if (preg_match('/^' . $mark . '[\s-]+(.+)$/u', $low, $m) || preg_match('/^(.+?)[\s-]+' . $mark . '$/u', $low, $m)) $base = trim($m[1]);
+  else return null;
+  if (mb_strlen($base) < 3) return null;
+  $beeren = ['erdbeeren', 'erdbeere', 'himbeeren', 'himbeere', 'heidelbeeren', 'heidelbeere', 'blaubeeren', 'brombeeren', 'johannisbeeren', 'kirschen', 'mango', 'mangos', 'mangostücke', 'waldbeeren', 'beeren', 'beerenmischung', 'obst', 'früchte'];
+  $b = preg_replace('/(?:n)$/u', 'n', $base);
+  if (in_array($base, $beeren, true)) {
+    $gemischt = in_array($base, ['beeren', 'waldbeeren', 'beerenmischung', 'obst', 'früchte'], true);
+    $sorte = $gemischt ? ($base === 'waldbeeren' ? 'Waldbeeren' : '') : mb_convert_case($base === 'erdbeere' ? 'erdbeeren' : ($base === 'himbeere' ? 'himbeeren' : ($base === 'heidelbeere' ? 'heidelbeeren' : $base)), MB_CASE_TITLE);
+    return ['TK-Beeren', $sorte, 'Tiefkühl'];
+  }
+  if (preg_match('/^(?:spinat|blattspinat|rahmspinat)$/u', $base)) return ['TK-Spinat', '', 'Tiefkühl'];
+  if (preg_match('/^(?:gemüse|gemüsemischung|suppengemüse|brokkoli|blumenkohl|bohnen|karotten|möhren|mais|paprika)$/u', $base))
+    return ['TK-Gemüse', $base === 'gemüse' || $base === 'gemüsemischung' ? '' : mb_convert_case($base, MB_CASE_TITLE), 'Tiefkühl'];
+  if (preg_match('/^(?:kräuter|petersilie|schnittlauch|dill|basilikum)$/u', $base)) return ['TK-Kräuter', $base === 'kräuter' ? '' : mb_convert_case($base, MB_CASE_TITLE), 'Tiefkühl'];
+  if ($it = alexaCatalogItem($base)) {
+    if ($it[1] === 'Tiefkühl') return [$it[0], '', 'Tiefkühl'];
+  }
+  return ['TK-' . mb_convert_case($base, MB_CASE_TITLE), '', 'Tiefkühl'];
+}
+
 // „milch und zwei packungen eier sowie brot“ -> [[Milch,1],[Eier,2],[Brot,1]]
 function alexaParse(string $text): array {
   $num = ['ein' => 1, 'eine' => 1, 'einen' => 1, 'eins' => 1, 'zwei' => 2, 'drei' => 3, 'vier' => 4, 'fünf' => 5, 'sechs' => 6, 'sieben' => 7, 'acht' => 8,
@@ -149,6 +173,10 @@ function alexaParse(string $text): array {
       $qty = ctype_digit($m[1]) ? (int)$m[1] : $num[$m[1]]; $part = $m[2];
     }
     $part = trim($part); if ($part === '') continue;
+    if ($tk = alexaTiefkuehl($part)) {
+      $out[] = ['name' => $tk[0], 'spec' => $tk[1], 'qty' => max(1, min(99, $qty)), 'cat' => $tk[2]];
+      continue;
+    }
     $known = $cat['byKey'][alexaKey($part)] ?? null;
     $name = $known ?? mb_convert_case($part, MB_CASE_TITLE);
     $spec = '';
