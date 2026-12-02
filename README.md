@@ -72,3 +72,8 @@ und einer `kartons-config.php` daneben.
   Vorrats-Fragen (StockCheckIntent, StockListIntent, Ja-Rückfrage) ergänzt `tools/alexa_vorrat_saetze.py` im Sprachmodell.
 - Originalfotos vor dem Freistellen: `/var/www/inventar-data/photos_original/`.
 - **Kassenbon einlesen:** Vorrat → „Kassenbon einlesen“. Das Foto geht über `api.php?r=/pantry/receipt` (n8n → Claude) und wird nicht gespeichert; die KI liefert Laden, Datum, Summe und Artikel (Pfand, Rabatte, Tüten weggelassen, Namen wie auf der Einkaufsliste). `/pantry/receipt/apply` hakt passende Listeneinträge ab, legt den Rest in „Noch verräumen“ und merkt sich den Bon ohne Foto in `receipts` (für eine spätere Ausgaben-Übersicht). Grenze: 30 Bons pro Stunde.
+
+
+## Im Laden scannen
+
+Auf der Einkaufsliste „Im Laden scannen“: Packungen beim Einlegen in den Korb scannen (oder Namen eintippen). Stand der Artikel auf der Liste, wird er abgehakt; sonst kommt er trotzdem nach „Noch verräumen“. Zuhause im Vorrat nur noch den Ort antippen (Vorschlag nach Art des Artikels).

@@ -610,6 +610,7 @@ async function route() {
       else if (parts[1] === 'entnehmen') await viewPantryScan('out');
       else if (parts[1] === 'kochen') await viewCook();
       else if (parts[1] === 'bon') await viewReceipt();
+      else if (parts[1] === 'laden') await viewCart();
       else if (parts[1] === 'bilanz') await viewBalance();
       else if (parts[1] === 'posten' && parts[2]) await viewPantryLot(parts[2]);
       else await viewPantry(query);
@@ -655,7 +656,7 @@ const ZURUECK_NACH_MS = 1500;
 let hiddenAt = 0, pickerOpen = false;
 document.addEventListener('click', e => { if (e.target.closest('input[type="file"], label.file-btn')) pickerOpen = true; }, true);
 document.addEventListener('change', e => { if (e.target.matches('input[type="file"]')) pickerOpen = false; }, true);
-const mittenInAufgabe = () => /^#\/(vorrat\/(neu|entnehmen|bon)|karton\/(neu|[^/]+\/bearbeiten)|ding\/|anmelden)/.test(location.hash)
+const mittenInAufgabe = () => /^#\/(vorrat\/(neu|entnehmen|bon|laden)|karton\/(neu|[^/]+\/bearbeiten)|ding\/|anmelden)/.test(location.hash)
   || pickerOpen || (document.activeElement && document.activeElement.matches('input:not([type="search"]), textarea'));
 // Tipp auf eine Push-Nachricht: genau diese Seite öffnen (nicht zur Einkaufsliste springen)
 let pushZiel = 0;

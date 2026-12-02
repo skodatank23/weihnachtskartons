@@ -144,7 +144,7 @@ const addSpec = (spec, sorte) => {
 
 async function viewShop() {
   document.title = 'Einkaufsliste';
-  app.innerHTML = `<div id="shop-root"><div class="page-head"><div><h1 class="page-title">Einkaufsliste</h1><p class="sub" id="shop-count">&nbsp;</p></div></div>
+  app.innerHTML = `<div id="shop-root"><div class="page-head"><div><h1 class="page-title">Einkaufsliste</h1><p class="sub" id="shop-count">&nbsp;</p></div><div class="actions"><a class="btn btn-sm" href="#/vorrat/laden">Im Laden scannen</a></div></div>
     <form class="shop-add" id="shop-add" autocomplete="off">
       <label class="visually-hidden" for="shop-q">Was braucht ihr?</label>
       <input id="shop-q" type="search" placeholder="Was braucht ihr? z. B. Milch" enterkeyhint="done" maxlength="80">

@@ -943,6 +943,55 @@ if (($parts[0] ?? '') === 'pantry') {
       $ch = true; return ['abgehakt' => $done, 'neu' => $neu];
     }));
   }
+  // Im Laden: Packung beim Einlegen in den Korb scannen (oder Namen eintippen). Steht der Artikel auf der Einkaufsliste, wird er
+  // abgehakt, sonst kommt er trotzdem in „Noch verräumen“. Zuhause fehlt dann nur noch der Ort. Gleiche Packung nochmal = Menge +1.
+  if ($p1 === 'cart' && $p2 === '' && $m === 'POST') {
+    $b = body();
+    require_once __DIR__ . '/alexa_lib.php';
+    out(db(function (&$d, &$ch) use ($b) {
+      global $EMAIL;
+      $ean = str((string)($b['ean'] ?? ''), 64); $prod = null;
+      if ($ean !== '') {
+        $pi = findIdx($d['pantry_products'], 'ean', $ean); if ($pi < 0) fail('Diese Packung kennt die App noch nicht.', 404);
+        $prod = $d['pantry_products'][$pi]; $name = $prod['name'];
+      } else $name = str((string)($b['name'] ?? ''), 80) ?: fail('Bitte einen Namen angeben.');
+      $d['pantry_inbox'] = $d['pantry_inbox'] ?? [];
+      // dieselbe Packung (oder derselbe Name) heute schon im Korb: Menge erhöhen
+      foreach ($d['pantry_inbox'] as $k => $x) {
+        if (empty($x['cart']) || ($x['boughtBy'] ?? '') !== $EMAIL || strtotime($x['boughtAt'] ?? '') < time() - 6 * 3600) continue;
+        if (($ean !== '' && ($x['ean'] ?? '') === $ean) || ($ean === '' && ($x['ean'] ?? '') === '' && mb_strtolower($x['name']) === mb_strtolower($name))) {
+          $d['pantry_inbox'][$k]['qty'] = min(99, (int)$x['qty'] + 1); $ch = true;
+          return ['entry' => $d['pantry_inbox'][$k], 'liste' => !empty($x['shop']), 'neu' => false];
+        }
+      }
+      $kat = fn($s) => alexaCatalogItem((string)$s)[0] ?? ''; $k = fn($s) => alexaKey((string)$s);
+      $cands = array_filter([$name, $prod ? trim(($prod['brand'] ?? '') . ' ' . $name) : '']);
+      $i = -1;
+      foreach ($d['shopping'] ?? [] as $n => $s) {
+        if ($ean !== '' && ($s['ean'] ?? '') === $ean) { $i = $n; break; }
+        foreach ($cands as $c) if ($k($s['name']) === $k($c) || ($kat($s['name']) !== '' && $kat($s['name']) === $kat($c))) { $i = $n; break 2; }
+      }
+      if ($i >= 0) {
+        if ($ean !== '') $d['shopping'][$i]['ean'] = $ean;
+        shopDone($d, $i); $d['pantry_inbox'][0]['cart'] = true; $d['pantry_inbox'][0]['qty'] = 1;
+        $ch = true; return ['entry' => $d['pantry_inbox'][0], 'liste' => true, 'neu' => true];
+      }
+      $cat = alexaCatalogItem($name)[1] ?? '';
+      $e = ['id' => uuid(), 'name' => $name, 'qty' => 1, 'spec' => '', 'ean' => $ean, 'cat' => $cat, 'addedAt' => null, 'boughtAt' => now(), 'boughtBy' => $EMAIL, 'cart' => true];
+      array_unshift($d['pantry_inbox'], $e); $d['pantry_inbox'] = array_slice($d['pantry_inbox'], 0, 150);
+      $recent = array_values(array_filter($d['shopping_recent'] ?? [], fn($r) => mb_strtolower($r['name']) !== mb_strtolower($name)));
+      array_unshift($recent, ['name' => $name, 'cat' => $cat, 'ean' => $ean]); $d['shopping_recent'] = array_slice($recent, 0, 40);
+      $ch = true; return ['entry' => $e, 'liste' => false, 'neu' => true];
+    }));
+  }
+  // Korb-Eintrag zurücknehmen: Menge −1, bei 1 ganz raus (stand er auf der Liste, kommt er dorthin zurück)
+  if ($p1 === 'cart' && $p2 !== '' && $m === 'DELETE') out(db(function (&$d, &$ch) use ($p2) {
+    $k = findIdx($d['pantry_inbox'] ?? [], 'id', $p2); if ($k < 0) return ['ok' => true, 'rest' => 0];
+    if ((int)$d['pantry_inbox'][$k]['qty'] > 1) { $d['pantry_inbox'][$k]['qty']--; $ch = true; return ['ok' => true, 'rest' => $d['pantry_inbox'][$k]['qty']]; }
+    $x = $d['pantry_inbox'][$k]['shop'] ?? null; array_splice($d['pantry_inbox'], $k, 1);
+    if ($x && findIdx($d['shopping'], 'id', $x['id']) < 0) $d['shopping'][] = $x;
+    $ch = true; return ['ok' => true, 'rest' => 0];
+  }));
   // Gekauftes mit einem Tipp einlagern (ohne Scannen, ohne MHD – das kann später am Posten nachgetragen werden)
   if ($p1 === 'inbox' && $p2 !== '' && ($parts[3] ?? '') === 'store' && $m === 'POST') {
     $b = body();

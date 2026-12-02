@@ -154,7 +154,7 @@ async function viewPantry(query) {
           <span class="lot-meta">${x.spec ? esc(x.spec) + ' · ' : ''}${esc(shortDate(x.boughtAt))}${x.boughtBy ? `, ${esc(displayName(x.boughtBy))}` : ''}</span>
           <span class="inbox-links"><a href="#/vorrat/neu?verraeumen=${encodeURIComponent(x.id)}">Scannen</a>
             <button type="button" data-skip="${esc(x.id)}" aria-label="${esc(x.name)} kommt nicht in den Vorrat">Nicht einlagern</button></span></span>
-        <button class="btn btn-primary btn-sm" type="button" data-quick="${esc(x.id)}" aria-label="${esc(x.name)} einlagern">Einlagern</button>
+        <span class="inbox-orte" role="group" aria-label="${esc(x.name)} einlagern in">${Store.LOCATIONS.map(l => `<button class="btn btn-sm ${l === guessLocation(x) ? 'btn-primary' : ''}" type="button" data-quick="${esc(x.id)}" data-ort="${esc(l)}">${esc(l)}</button>`).join('')}</span>
       </li>`).join('')}</ul>
       ${inbox.length > INBOX_KURZ ? `<button class="btn btn-quiet btn-sm inbox-more" type="button" data-more>${inboxAlle ? 'Weniger zeigen' : `Alle ${inbox.length} zeigen`}</button>` : ''}` : '';
   };
@@ -166,7 +166,7 @@ async function viewPantry(query) {
       all.disabled = true;
       const done = [];
       try {
-        for (const x of inbox.slice()) done.push({ x, r: await api(`/pantry/inbox/${encodeURIComponent(x.id)}/store`, { method: 'POST', json: {} }) });
+        for (const x of inbox.slice()) done.push({ x, r: await api(`/pantry/inbox/${encodeURIComponent(x.id)}/store`, { method: 'POST', json: { location: guessLocation(x) } }) });
       } catch (err) { toast(err.message, true); }
       toast(`${done.length} ${done.length === 1 ? 'Artikel' : 'Artikel'} eingelagert`, false, async () => {
         for (const { x, r } of done) await api('/pantry/inbox/restore', { method: 'POST', json: { entry: x, lot: r.lot.id, qty: r.lot.qty } });
@@ -180,8 +180,8 @@ async function viewPantry(query) {
       const x = inbox.find(i => i.id === q.dataset.quick); if (!x) return;
       q.disabled = true;
       try {
-        const r = await api(`/pantry/inbox/${encodeURIComponent(x.id)}/store`, { method: 'POST', json: {} });
-        toast(`${x.name} eingelagert`, false, async () => {
+        const r = await api(`/pantry/inbox/${encodeURIComponent(x.id)}/store`, { method: 'POST', json: { location: q.dataset.ort || guessLocation(x) } });
+        toast(`${x.name} eingelagert (${q.dataset.ort || guessLocation(x)})`, false, async () => {
           await api('/pantry/inbox/restore', { method: 'POST', json: { entry: x, lot: r.lot.id, qty: r.lot.qty } }); viewPantry(query);
         });
         viewPantry(query);
@@ -747,5 +747,102 @@ async function viewReceipt() {
       toast(`${r.abgehakt + r.neu} Artikel in „Noch verräumen“${r.abgehakt ? `, ${r.abgehakt} auf der Einkaufsliste abgehakt` : ''}`);
       location.hash = '#/vorrat';
     } catch (err) { btn.disabled = false; toast(err.message, true); }
+  });
+}
+
+// ---------- Im Laden: beim Einlegen in den Korb scannen ----------
+// Jede Packung wandert sofort nach „Noch verräumen“ (und wird auf der Einkaufsliste abgehakt, falls sie dort stand).
+// Auch Sachen, die nicht auf der Liste stehen, und Sachen ohne Strichcode (Namen eintippen). Zuhause fehlt nur noch der Ort.
+async function viewCart() {
+  document.title = 'Im Laden';
+  const korb = [];                                    // { id, name, qty, liste, ean }
+  app.innerHTML = `<a class="back" href="#/einkauf">Einkauf</a>
+    <div class="page-head"><div><h1 class="page-title">Im Laden scannen</h1>
+      <p class="sub">Scanne jede Packung, wenn du sie in den Korb legst. Zuhause wählst du nur noch den Ort.</p></div></div>
+    <div class="scan-area" id="scan-area">
+      <div class="scan-view"><video id="cam" playsinline muted></video><span class="scan-frame" aria-hidden="true"></span>
+        <p class="scan-msg" id="scan-msg">Kamera wird gestartet …</p></div>
+      <form class="scan-manual" id="manual" novalidate>
+        <label class="field"><span>Ohne Strichcode? Name oder Nummer eintippen</span>
+          <span class="inline"><input type="text" name="code" autocomplete="off" maxlength="80" enterkeyhint="done" placeholder="z. B. Bananen"><button class="btn" type="submit">Hinzufügen</button></span></label>
+      </form>
+    </div>
+    <div id="cart-new"></div>
+    <section class="cart" id="cart" hidden></section>`;
+  const video = app.querySelector('#cam'), msg = app.querySelector('#scan-msg'), cartEl = app.querySelector('#cart'), neuEl = app.querySelector('#cart-new');
+  let busy = false;
+  const render = () => {
+    cartEl.hidden = !korb.length;
+    const n = korb.reduce((s, x) => s + x.qty, 0);
+    cartEl.innerHTML = korb.length ? `<div class="inbox-head"><h2 class="section-title">Im Korb <span class="count">${n}</span></h2></div>
+      <ul class="lot-list">${korb.map(x => `<li class="lot inbox-row">
+        <span class="lot-img">${x.img || ''}</span>
+        <span class="lot-info"><span class="lot-name">${x.qty > 1 ? x.qty + '× ' : ''}${esc(x.name)}</span>
+          <span class="lot-meta">${x.liste ? 'von der Einkaufsliste abgehakt' : 'nicht auf der Liste'}</span></span>
+        <button class="btn btn-quiet btn-sm" type="button" data-weg="${esc(x.id)}" aria-label="${esc(x.name)} wieder aus dem Korb nehmen">${x.qty > 1 ? '−1' : 'Entfernen'}</button>
+      </li>`).join('')}</ul>
+      <div class="actions"><a class="btn btn-primary" href="#/vorrat">Fertig, zuhause einlagern</a></div>` : '';
+  };
+  cartEl.addEventListener('click', async e => {
+    const b = e.target.closest('[data-weg]'); if (!b) return;
+    const x = korb.find(k => k.id === b.dataset.weg); if (!x) return;
+    b.disabled = true;
+    try {
+      await api('/pantry/cart/' + encodeURIComponent(x.id), { method: 'DELETE' });
+      if (x.qty > 1) x.qty--; else korb.splice(korb.indexOf(x), 1);
+      render();
+    } catch (err) { toast(err.message, true); b.disabled = false; }
+  });
+  async function einlegen(body, img) {
+    const r = await api('/pantry/cart', { method: 'POST', json: body });
+    const e = r.entry, have = korb.find(k => k.id === e.id);
+    if (have) { have.qty = e.qty; korb.splice(korb.indexOf(have), 1); korb.unshift(have); }
+    else korb.unshift({ id: e.id, name: e.name, qty: e.qty, liste: r.liste, img: img || catalogImg(e.name) });
+    render(); toast(`${e.name} im Korb${r.liste ? ' · von der Liste abgehakt' : ''}`);
+  }
+  // unbekannte Packung: Name abfragen und einmal anlegen, danach erkennt die App den Code wieder
+  function frageName(ean) {
+    return new Promise(resolve => {
+      neuEl.innerHTML = `<form class="store-form" id="neu" novalidate><p class="sub">Diese Packung kennt die App noch nicht. Wie heißt sie?</p>
+        <label class="field"><span>Name</span><input type="text" name="name" maxlength="200" required placeholder="z. B. Spaghetti"></label>
+        <p class="field-hint" id="neu-err" role="alert" hidden></p>
+        <div class="actions"><button class="btn btn-primary" type="submit">In den Korb</button><button class="btn btn-quiet" type="button" id="neu-no">Überspringen</button></div></form>`;
+      const f = neuEl.querySelector('#neu'); f.elements.name.focus();
+      f.addEventListener('submit', async ev => {
+        ev.preventDefault(); const name = f.elements.name.value.trim();
+        if (!name) { const er = f.querySelector('#neu-err'); er.hidden = false; er.textContent = 'Bitte einen Namen eintragen.'; return; }
+        try { await api('/pantry/products', { method: 'POST', json: { ean, name, brand: '', quantity: '', imageUrl: '' } }); neuEl.innerHTML = ''; resolve(true); }
+        catch (err) { toast(err.message, true); }
+      });
+      f.querySelector('#neu-no').addEventListener('click', () => { neuEl.innerHTML = ''; resolve(false); });
+    });
+  }
+  const handle = async raw => {
+    if (busy) return;
+    const code = readCode(raw);
+    if (!code.ean) return;
+    busy = true;
+    try {
+      let img = '';
+      if (/^\d{8,14}$/.test(code.ean)) {
+        let p = await api('/pantry/products/' + encodeURIComponent(code.ean));
+        if (!p) {
+          const found = await Store.lookupProduct(code.ean);
+          if (found?.name) p = await api('/pantry/products', { method: 'POST', json: { ean: code.ean, name: found.name, brand: found.brand || '', quantity: found.quantity || '', imageUrl: found.imageUrl || '' } });
+          else if (!(await frageName(code.ean))) { busy = false; return; }
+        }
+        if (p) img = productImg(p);
+        await einlegen({ ean: code.ean }, img);
+      } else await einlegen({ name: String(raw).trim().slice(0, 80) });
+    } catch (err) { toast(err.message, true); }
+    setTimeout(() => { busy = false; }, 1200);         // kurze Pause, damit dieselbe Packung nicht doppelt zählt
+  };
+  Scanner.start(video, handle).then(() => { msg.textContent = 'Strichcode ins Bild halten'; })
+    .catch(err => { msg.textContent = err.message; app.querySelector('.scan-view').classList.add('off'); });
+  app.querySelector('#manual').addEventListener('submit', e => {
+    e.preventDefault(); const f = e.target.elements.code, v = f.value.trim(); if (!v) return;
+    f.value = ''; busy = false;
+    if (/^\d{8,14}$/.test(v)) handle(v);
+    else { busy = true; einlegen({ name: v }).catch(err => toast(err.message, true)).finally(() => { busy = false; }); }
   });
 }

@@ -472,3 +472,10 @@ input[type="date"]:focus-visible { outline: 2px solid var(--color-focus); outlin
 .bon-price { font-size: var(--text-sm); font-variant-numeric: tabular-nums; color: var(--color-ink-2); min-width: 4.5ch; text-align: right; }
 /* lange Wörter auf Kacheln sauber trennen („Grill-anzünder“ statt „Grillanzün der“) */
 .tile-name, .lot-name { hyphens: auto; -webkit-hyphens: auto; }
+
+/* Noch verräumen: Ort direkt wählen; Im Laden: Korb */
+.inbox-orte { grid-column: 1 / -1; display: flex; gap: var(--space-2xs); flex-wrap: wrap; margin-top: var(--space-2xs); }
+.inbox-orte .btn { flex: 1 1 0; min-width: 0; padding-inline: var(--space-xs); }
+.cart { margin-top: var(--space-lg); }
+.cart .actions { margin-top: var(--space-md); }
+#cart-new { margin-top: var(--space-md); }
