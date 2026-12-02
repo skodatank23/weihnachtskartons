@@ -111,9 +111,29 @@ function detailChips(name, cat) {
 }
 // „Waldfruchtmarmelade“, „Waldfrucht-Marmelade“, „Marmelade Waldfrucht“ -> { name: 'Marmelade', sorte: 'Waldfrucht' }.
 // Nur für Artikel mit Sortenliste (SHOP_SORTEN in katalog.js); eigene Katalogartikel wie „Naturjoghurt“ bleiben, wie sie sind.
+// „gefrorene Erdbeeren“, „Spinat tiefgekühlt“, „TK Pommes“ -> Tiefkühl-Artikel (wie alexaTiefkuehl() in alexa_lib.php)
+function splitTiefkuehl(low) {
+  const mark = '(?:gefroren(?:e[nsrm]?)?|tiefgefroren(?:e[nsrm]?)?|tiefgekühlt(?:e[nsrm]?)?|tiefkühl|tk|eingefroren(?:e[nsrm]?)?)';
+  const m = low.match(new RegExp('^' + mark + '[\\s-]+(.+)$')) || low.match(new RegExp('^(.+?)[\\s-]+' + mark + '$'));
+  if (!m) return null;
+  const base = m[1].trim(); if (base.length < 3) return null;
+  const title = s => s.charAt(0).toUpperCase() + s.slice(1);
+  const misch = ['beeren', 'waldbeeren', 'beerenmischung', 'obst', 'früchte'];
+  const norm = { erdbeere: 'erdbeeren', himbeere: 'himbeeren', heidelbeere: 'heidelbeeren' };
+  if (['erdbeeren', 'erdbeere', 'himbeeren', 'himbeere', 'heidelbeeren', 'heidelbeere', 'blaubeeren', 'brombeeren', 'johannisbeeren', 'kirschen', 'mango', 'mangos', 'mangostücke', ...misch].includes(base))
+    return { name: 'TK-Beeren', sorte: base === 'waldbeeren' ? 'Waldbeeren' : misch.includes(base) ? '' : title(norm[base] || base) };
+  if (/^(?:spinat|blattspinat|rahmspinat)$/.test(base)) return { name: 'TK-Spinat', sorte: '' };
+  if (/^(?:gemüse|gemüsemischung|suppengemüse|brokkoli|blumenkohl|bohnen|karotten|möhren|mais|paprika)$/.test(base))
+    return { name: 'TK-Gemüse', sorte: /^gemüse/.test(base) ? '' : title(base) };
+  if (/^(?:kräuter|petersilie|schnittlauch|dill|basilikum)$/.test(base)) return { name: 'TK-Kräuter', sorte: base === 'kräuter' ? '' : title(base) };
+  const c = catalogItem(base);
+  if (c && c.cat === 'Tiefkühl') return { name: c.name, sorte: '' };
+  return { name: 'TK-' + title(base), sorte: '' };
+}
 function splitSorte(text) {
-  if (typeof SHOP_SORTEN === 'undefined') return null;
   const t = String(text).trim(), low = t.toLowerCase();
+  const tk = splitTiefkuehl(low); if (tk) return tk;
+  if (typeof SHOP_SORTEN === 'undefined') return null;
   const own = SHOP_BY_NAME.get(low);
   for (const [item, sorten] of Object.entries(SHOP_SORTEN)) {
     const il = item.toLowerCase();
