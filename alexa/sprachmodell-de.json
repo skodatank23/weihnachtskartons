@@ -490,6 +490,81 @@
       "vergiss meine stimme",
       "lösch meine stimme"
      ]
+    },
+    {
+     "name": "StoreIntent",
+     "slots": [
+      {
+       "name": "artikel",
+       "type": "ARTIKEL"
+      },
+      {
+       "name": "ort",
+       "type": "ORT"
+      }
+     ],
+     "samples": [
+      "{artikel} in den {ort}",
+      "{artikel} in die {ort}",
+      "{artikel} in der {ort}",
+      "{artikel} ist im {ort}",
+      "{artikel} sind im {ort}",
+      "{artikel} ist in der {ort}",
+      "{artikel} sind in der {ort}",
+      "leg {artikel} in den {ort}",
+      "leg {artikel} in die {ort}",
+      "lege {artikel} in den {ort}",
+      "lege {artikel} in die {ort}",
+      "räum {artikel} in den {ort}",
+      "räum {artikel} in die {ort}",
+      "räume {artikel} in den {ort}",
+      "räume {artikel} in die {ort}",
+      "räum {artikel} ein",
+      "räume {artikel} ein",
+      "verräum {artikel}",
+      "verräume {artikel}",
+      "ich habe {artikel} gekauft",
+      "ich habe {artikel} eingekauft",
+      "wir haben {artikel} gekauft",
+      "{artikel} gehört in den {ort}",
+      "{artikel} gehört in die {ort}",
+      "{artikel} kommt in den {ort}",
+      "{artikel} kommt in die {ort}",
+      "pack {artikel} in den {ort}",
+      "pack {artikel} in die {ort}",
+      "was muss ich verräumen",
+      "was muss ich noch verräumen",
+      "was ist noch zu verräumen",
+      "was liegt noch zum verräumen",
+      "was muss ich einräumen",
+      "was muss ich noch einräumen",
+      "ich habe eingekauft",
+      "ich habe eingekauft und muss einräumen",
+      "ich bin vom einkaufen zurück",
+      "ich bin vom einkaufen zurückgekommen",
+      "wir haben eingekauft"
+     ]
+    },
+    {
+     "name": "OrtIntent",
+     "slots": [
+      {
+       "name": "ort",
+       "type": "ORT"
+      }
+     ],
+     "samples": [
+      "{ort}",
+      "in den {ort}",
+      "in die {ort}",
+      "in der {ort}",
+      "im {ort}",
+      "in {ort}",
+      "kommt in den {ort}",
+      "kommt in die {ort}",
+      "ab in den {ort}",
+      "ab in die {ort}"
+     ]
     }
    ],
    "types": [
@@ -5439,6 +5514,16 @@
       {
        "name": {
         "value": "Tiefkühl"
+       }
+      },
+      {
+       "name": {
+        "value": "Alles"
+       }
+      },
+      {
+       "name": {
+        "value": "Alles andere"
        }
       }
      ]

@@ -646,6 +646,46 @@ function checkMin(array &$d, string $ean): void {
   shopAdd($d, $p['name'], 'Vorrat unter ' . $min, $ean, '', true);
 }
 
+// Typische Haltbarkeit in Tagen für frische Ware, wenn beim Einlagern kein MHD eingegeben wird (null = unbekannt, dann kein Vorschlag)
+function mhdSchaetzung(string $name, string $cat, string $loc): ?int {
+  $n = mb_strtolower($name);
+  if ($cat === 'Tiefkühl' || $loc === 'Gefriertruhe') return 180;
+  if (preg_match('/eier/u', $n)) return 21;
+  if (preg_match('/butter|margarine|hartkäse|parmesan|gouda|edamer|emmentaler|käse/u', $n)) return 21;
+  if (preg_match('/joghurt|quark|sahne|pudding|frischkäse|skyr|schmand|creme fraiche|mozzarella/u', $n)) return 10;
+  if (preg_match('/wurst|schinken|salami|aufschnitt/u', $n)) return 7;
+  if ($cat === 'Milch & Käse') return 7;
+  if ($cat === 'Fleisch & Fisch') return 3;
+  if ($cat === 'Brot & Gebäck') return 4;
+  if ($cat === 'Obst & Gemüse') {
+    if (preg_match('/kartoffel|zwiebel|knoblauch|äpfel|apfel|möhre|karotte|kürbis|kohl/u', $n)) return 21;
+    if (preg_match('/beere|salat|pilz|champignon|spinat|kräuter/u', $n)) return 3;
+    return 7;
+  }
+  return null;
+}
+// Eingangs-Eintrag $k einlagern: vorhandenes Produkt wiederverwenden (gleicher Code oder Name), sonst anlegen. Ohne Ort später an der Packung wählen.
+function inboxStore(array &$d, int $k, string $loc, ?string $bestBefore = null): array {
+  $x = $d['pantry_inbox'][$k];
+  $pi = -1;
+  foreach ($d['pantry_products'] as $i => $p)
+    if ((($x['ean'] ?? '') !== '' && $p['ean'] === $x['ean']) || mb_strtolower($p['name']) === mb_strtolower($x['name'])) { $pi = $i; break; }
+  if ($pi < 0) {
+    $d['pantry_products'][] = ['ean' => 'ohne-' . substr(uuid(), 0, 8), 'name' => $x['name'], 'brand' => '', 'quantity' => '', 'imageUrl' => '', 'photo' => '', 'createdAt' => now()];
+    $pi = count($d['pantry_products']) - 1;
+  }
+  $ean = $d['pantry_products'][$pi]['ean'];
+  $lot = ['id' => uuid(), 'ean' => $ean, 'bestBefore' => $bestBefore, 'qty' => max(1, (int)$x['qty']), 'location' => $loc, 'createdAt' => now()];
+  if ($bestBefore === null) {
+    require_once __DIR__ . '/alexa_lib.php';
+    $cat = (string)($x['cat'] ?? '') ?: (alexaCatalogItem((string)$x['name'])[1] ?? '');
+    $tage = mhdSchaetzung((string)$x['name'], $cat, $loc);
+    if ($tage !== null) { $lot['bestBefore'] = date('Y-m-d', strtotime("+$tage days")); $lot['mhdGeschaetzt'] = true; }
+  }
+  $d['pantry_items'][] = $lot;
+  array_splice($d['pantry_inbox'], $k, 1);
+  return ['lot' => $lot, 'product' => $d['pantry_products'][$pi]];
+}
 // ---------- Einkaufsliste ----------
 function shopAdd(array &$d, string $name, string $spec, string $ean, string $cat, bool $auto = false): void {
   global $EMAIL;
@@ -661,9 +701,20 @@ function shopAdd(array &$d, string $name, string $spec, string $ean, string $cat
   if (count($d['shopping']) >= 300) fail('Die Einkaufsliste ist voll.');
   $d['shopping'][] = ['id' => uuid(), 'name' => $name, 'spec' => $spec, 'ean' => $ean, 'cat' => $cat, 'auto' => $auto, 'by' => $EMAIL, 'at' => now()];
 }
+// Zählt, wie oft ein Artikel gekauft wurde (höchstens einmal pro Tag); daraus entstehen die Stammartikel-Vorschläge
+function histCount(array &$d, string $name, string $cat): void {
+  $k = shopKey($name); if ($k === '') return;
+  $h = $d['shop_hist'][$k] ?? ['name' => $name, 'cat' => $cat, 'n' => 0, 'last' => ''];
+  $heute = substr(now(), 0, 10);
+  if (substr((string)$h['last'], 0, 10) !== $heute) $h['n'] = (int)$h['n'] + 1;
+  $h['last'] = $heute; $h['name'] = $name; if ($cat !== '') $h['cat'] = $cat;
+  $d['shop_hist'][$k] = $h;
+  if (count($d['shop_hist']) > 400) { uasort($d['shop_hist'], fn($a, $b) => strcmp($b['last'], $a['last'])); $d['shop_hist'] = array_slice($d['shop_hist'], 0, 300, true); }
+}
 function shopDone(array &$d, int $i): void {          // gekauft: von der Liste, vorne in "Zuletzt gekauft", in den Vorrat-Eingang
   global $EMAIL;
   $x = $d['shopping'][$i]; array_splice($d['shopping'], $i, 1);
+  histCount($d, $x['name'], (string)($x['cat'] ?? ''));
   $d['pantry_inbox'] = $d['pantry_inbox'] ?? [];
   array_unshift($d['pantry_inbox'], ['id' => uuid(), 'name' => $x['name'], 'qty' => (int)($x['qty'] ?? 1), 'spec' => $x['spec'] ?? '',
     'ean' => $x['ean'] ?? '', 'cat' => $x['cat'] ?? '', 'addedAt' => $x['at'] ?? null, 'boughtAt' => now(), 'boughtBy' => $EMAIL,
@@ -673,7 +724,18 @@ function shopDone(array &$d, int $i): void {          // gekauft: von der Liste,
   array_unshift($recent, ['name' => $x['name'], 'cat' => $x['cat'], 'ean' => $x['ean']]);
   $d['shopping_recent'] = array_slice($recent, 0, 40);
 }
-function shopState(array $d): array { return ['items' => $d['shopping'] ?? [], 'recent' => $d['shopping_recent'] ?? [], 'images' => (object)($d['shop_images'] ?? [])]; }
+// Was ihr oft kauft (mindestens 3 Einkäufe, zuletzt in den letzten 90 Tagen): Vorschläge für „Meistens dabei“
+function shopStamm(array $d): array {
+  $out = [];
+  foreach ($d['shop_hist'] ?? [] as $h) if ((int)$h['n'] >= 3 && strtotime((string)$h['last']) > time() - 90 * 86400) $out[] = ['name' => $h['name'], 'cat' => $h['cat'] ?? '', 'n' => (int)$h['n']];
+  usort($out, fn($a, $b) => $b['n'] <=> $a['n']);
+  return array_slice($out, 0, 14);
+}
+function shopState(array $d): array {
+  $l = $d['laden'] ?? null;
+  return ['items' => $d['shopping'] ?? [], 'recent' => $d['shopping_recent'] ?? [], 'images' => (object)($d['shop_images'] ?? []), 'stamm' => shopStamm($d),
+    'laden' => ($l && strtotime((string)$l['at']) > time() - 3 * 3600) ? ['by' => $l['by'], 'at' => $l['at']] : null];
+}
 // Bild-Schlüssel eines Artikels: kleingeschrieben, ohne Akzente ("Äpfel" -> "apfel")
 function shopKey(string $name): string {
   $k = mb_strtolower(trim($name));
@@ -699,6 +761,16 @@ if (($parts[0] ?? '') === 'shop') {
     if ($old) deletePhotos([$old]);
     queueCutout($name);
     out($res);
+  }
+  // „Ich bin gerade im Laden“: die anderen sehen es auf der Einkaufsliste (läuft nach 3 Stunden von selbst ab)
+  if ($p1 === 'laden' && $m === 'POST') {
+    $an = !empty(body()['aktiv']);
+    out(db(function (&$d, &$ch) use ($an) {
+      global $EMAIL;
+      if ($an) $d['laden'] = ['by' => $EMAIL, 'at' => now()];
+      elseif (($d['laden']['by'] ?? '') === $EMAIL) unset($d['laden']);
+      $ch = true; return shopState($d);
+    }));
   }
   if ($p1 === '' && $m === 'POST') {
     $b = body();
@@ -834,6 +906,26 @@ if (($parts[0] ?? '') === 'pantry') {
       $ch = true; return $d['pantry_products'][$i];
     }));
   }
+  // Ausgaben aus den gespeicherten Kassenbons: je Monat Summe, Geschäfte und teuerste Artikel (letzte 6 Monate)
+  if ($p1 === 'ausgaben' && $m === 'GET') {
+    $d = dbRead(); $months = [];
+    for ($k = 0; $k < 6; $k++) { $key = date('Y-m', strtotime("first day of -$k month")); $months[$key] = ['month' => $key, 'summe' => 0.0, 'bons' => 0, 'laeden' => [], 'artikel' => []]; }
+    foreach ($d['receipts'] ?? [] as $r) {
+      $key = substr((string)$r['datum'], 0, 7); if (!isset($months[$key])) continue;
+      $sum = is_numeric($r['summe'] ?? null) ? (float)$r['summe'] : array_sum(array_map(fn($a) => (float)($a['preis'] ?? 0), $r['artikel'] ?? []));
+      $months[$key]['summe'] += $sum; $months[$key]['bons']++;
+      $ln = trim((string)($r['laden'] ?? '')) ?: 'Unbekannt';
+      $months[$key]['laeden'][$ln] = ($months[$key]['laeden'][$ln] ?? 0) + $sum;
+      foreach ($r['artikel'] ?? [] as $a) if (is_numeric($a['preis'] ?? null)) $months[$key]['artikel'][$a['name']] = ($months[$key]['artikel'][$a['name']] ?? 0) + (float)$a['preis'];
+    }
+    foreach ($months as $key => $mo) {
+      arsort($mo['laeden']); arsort($mo['artikel']);
+      $months[$key]['summe'] = round($mo['summe'], 2);
+      $months[$key]['laeden'] = array_map(fn($n, $v) => ['name' => $n, 'summe' => round($v, 2)], array_keys($mo['laeden']), array_values($mo['laeden']));
+      $months[$key]['artikel'] = array_slice(array_map(fn($n, $v) => ['name' => $n, 'summe' => round($v, 2)], array_keys($mo['artikel']), array_values($mo['artikel'])), 0, 5);
+    }
+    out(array_values($months));
+  }
   // Monatsbilanz: verbraucht / weggeworfen (letzte 6 Monate)
   if ($p1 === 'bilanz' && $m === 'GET') {
     $d = dbRead(); $names = array_column($d['pantry_products'], 'name', 'ean');
@@ -933,7 +1025,7 @@ if (($parts[0] ?? '') === 'pantry') {
           'addedAt' => null, 'boughtAt' => now(), 'boughtBy' => $EMAIL]);
         $recent = array_values(array_filter($d['shopping_recent'] ?? [], fn($r) => mb_strtolower($r['name']) !== mb_strtolower($name)));
         array_unshift($recent, ['name' => $name, 'cat' => $cat, 'ean' => '']); $d['shopping_recent'] = array_slice($recent, 0, 40);
-        $neu++;
+        histCount($d, $name, $cat); $neu++;
       }
       $d['pantry_inbox'] = array_slice($d['pantry_inbox'] ?? [], 0, 150);
       $datum = is_string($b['datum'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $b['datum']) ? $b['datum'] : substr(now(), 0, 10);
@@ -981,6 +1073,7 @@ if (($parts[0] ?? '') === 'pantry') {
       array_unshift($d['pantry_inbox'], $e); $d['pantry_inbox'] = array_slice($d['pantry_inbox'], 0, 150);
       $recent = array_values(array_filter($d['shopping_recent'] ?? [], fn($r) => mb_strtolower($r['name']) !== mb_strtolower($name)));
       array_unshift($recent, ['name' => $name, 'cat' => $cat, 'ean' => $ean]); $d['shopping_recent'] = array_slice($recent, 0, 40);
+      histCount($d, $name, $cat);
       $ch = true; return ['entry' => $e, 'liste' => false, 'neu' => true];
     }));
   }
@@ -992,26 +1085,12 @@ if (($parts[0] ?? '') === 'pantry') {
     if ($x && findIdx($d['shopping'], 'id', $x['id']) < 0) $d['shopping'][] = $x;
     $ch = true; return ['ok' => true, 'rest' => 0];
   }));
-  // Gekauftes mit einem Tipp einlagern (ohne Scannen, ohne MHD – das kann später am Posten nachgetragen werden)
+  // Gekauftes mit einem Tipp einlagern (ohne Scannen; das MHD wird geschätzt und kann später am Posten genau eingetragen werden)
   if ($p1 === 'inbox' && $p2 !== '' && ($parts[3] ?? '') === 'store' && $m === 'POST') {
     $b = body();
     out(db(function (&$d, &$ch) use ($p2, $b) {
       $k = findIdx($d['pantry_inbox'] ?? [], 'id', $p2); if ($k < 0) fail('Schon verräumt.', 404);
-      $x = $d['pantry_inbox'][$k];
-      // vorhandenes Produkt wiederverwenden (gleicher Code oder gleicher Name), sonst neu anlegen
-      $pi = -1;
-      foreach ($d['pantry_products'] as $i => $p)
-        if (($x['ean'] !== '' && $p['ean'] === $x['ean']) || mb_strtolower($p['name']) === mb_strtolower($x['name'])) { $pi = $i; break; }
-      if ($pi < 0) {
-        $d['pantry_products'][] = ['ean' => 'ohne-' . substr(uuid(), 0, 8), 'name' => $x['name'], 'brand' => '', 'quantity' => '', 'imageUrl' => '', 'photo' => '', 'createdAt' => now()];
-        $pi = count($d['pantry_products']) - 1;
-      }
-      $ean = $d['pantry_products'][$pi]['ean'];
-      $loc = in_array($b['location'] ?? '', LOCATIONS, true) ? $b['location'] : '';      // ohne Ort: später an der Packung wählen
-      $lot = ['id' => uuid(), 'ean' => $ean, 'bestBefore' => null, 'qty' => max(1, (int)$x['qty']), 'location' => $loc, 'createdAt' => now()];
-      $d['pantry_items'][] = $lot;
-      array_splice($d['pantry_inbox'], $k, 1);
-      $ch = true; return ['lot' => $lot, 'product' => $d['pantry_products'][$pi]];
+      $ch = true; return inboxStore($d, $k, in_array($b['location'] ?? '', LOCATIONS, true) ? $b['location'] : '');
     }));
   }
   // „Rückgängig“: Eingangs-Eintrag zurückholen (nach „Einlagern“ oder „Kommt nicht in den Vorrat“), ggf. die eben angelegte Packung wieder entfernen
@@ -1117,7 +1196,7 @@ if (($parts[0] ?? '') === 'pantry') {
     $b = $m === 'PUT' ? body() : [];
     if ($m === 'PUT') out(db(function (&$d, &$ch) use ($b, $p2) {
       $i = findIdx($d['pantry_items'], 'id', $p2); if ($i < 0) fail('Posten nicht gefunden.', 404);
-      if (array_key_exists('bestBefore', $b)) $d['pantry_items'][$i]['bestBefore'] = isoDate($b['bestBefore']);
+      if (array_key_exists('bestBefore', $b)) { $nd = isoDate($b['bestBefore']); if ($nd !== ($d['pantry_items'][$i]['bestBefore'] ?? null)) unset($d['pantry_items'][$i]['mhdGeschaetzt']); $d['pantry_items'][$i]['bestBefore'] = $nd; }
       if (array_key_exists('qty', $b)) $d['pantry_items'][$i]['qty'] = qty($b['qty']);
       if (in_array($b['location'] ?? '', LOCATIONS, true)) $d['pantry_items'][$i]['location'] = $b['location'];
       $ch = true; return $d['pantry_items'][$i];

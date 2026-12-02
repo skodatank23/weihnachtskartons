@@ -612,6 +612,7 @@ async function route() {
       else if (parts[1] === 'bon') await viewReceipt();
       else if (parts[1] === 'laden') await viewCart();
       else if (parts[1] === 'bilanz') await viewBalance();
+      else if (parts[1] === 'ausgaben') await viewSpending();
       else if (parts[1] === 'posten' && parts[2]) await viewPantryLot(parts[2]);
       else await viewPantry(query);
     } catch (err) { if (err.auth) { location.hash = '#/anmelden'; return; } app.innerHTML = errorState(err); }

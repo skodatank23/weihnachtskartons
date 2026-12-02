@@ -150,6 +150,17 @@ Fertig. Ab jetzt funktioniert es auf allen Echo-Geräten eures Kontos.
 - „Noch eine Idee“ oder „was anderes“ bringt den nächsten Vorschlag (bis zu drei). Ausführliche Rezepte gibt es in der App unter „Was kann ich kochen?“.
 - Gemeinsame Grenze mit der App: 20 Vorschläge pro Stunde.
 
+## Gekauftes verräumen
+Nach dem Einkauf (die Sachen stehen in der App unter „Noch verräumen“):
+
+- „Alexa, sag Inventar, was muss ich verräumen?“ → Alexa liest vor, was noch fehlt, und fragt: „Soll ich alles an den üblichen Platz räumen?“ Mit „ja“ landet Milch im Kühlschrank, Tiefkühlsachen in der Gefriertruhe, der Rest in der Vorratskammer.
+- „Milch in den Kühlschrank“ oder „Eier in die Vorratskammer“ → genau dieser Artikel an genau diesen Ort. Auch mehrere: „Milch und Joghurt in den Kühlschrank“.
+- „Ich habe Milch gekauft“ → Alexa fragt „Wohin kommt Milch?“, du antwortest „Kühlschrank“.
+- „Räum alles ein“ → alles an den üblichen Platz.
+- Das MHD schätzt die App nach üblicher Haltbarkeit (Milch 7 Tage, Brot 4 Tage, Tiefkühl 6 Monate). Das echte MHD kannst du in der App an der Packung nachtragen.
+
+**Einmalig nötig:** Damit Alexa diese Sätze kennt, die Datei `alexa/sprachmodell-de.json` neu laden: im Alexa-Entwicklerportal unter **Build → Interaction Model → JSON Editor** den Inhalt ersetzen, **Save** und **Build Skill**.
+
 ## Was mag wer? (Essensvorlieben)
 Alexa merkt sich pro Person, was sie nicht isst und was sie gern mag. Die Kochvorschläge in der App und bei Alexa
 lassen das Abgelehnte weg (auch als Beilage oder Soße) und planen Lieblingssachen gern ein.

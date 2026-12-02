@@ -209,6 +209,71 @@ function alexaAdd(array $items): string {
   return 'Okay, ich habe ' . alexaJoin($said) . ' auf die Einkaufsliste gesetzt.';
 }
 
+// ---------- Gekauftes verräumen („Milch in den Kühlschrank“, „alles einräumen“) ----------
+// üblicher Platz, wenn niemand einen Ort sagt (wie guessLocation() in docs/vorrat.js)
+function alexaGuessOrt(string $name, string $cat): string {
+  if ($cat === 'Tiefkühl' || str_starts_with($name, 'TK-')) return 'Gefriertruhe';
+  if ($cat === 'Milch & Käse' || $cat === 'Fleisch & Fisch') return 'Kühlschrank';
+  return 'Vorratskammer';
+}
+// $namen: Liste von Artikelnamen, oder null = alles aus „Noch verräumen“; $ort '' = üblicher Platz je Artikel
+function alexaVerraeumenTun(?array $namen, string $ort): string {
+  global $EMAIL;
+  $sagt = [];
+  db(function (&$d, &$ch) use ($namen, $ort, &$sagt, $EMAIL) {
+    $d['pantry_inbox'] = $d['pantry_inbox'] ?? [];
+    $ids = [];
+    if ($namen === null) foreach ($d['pantry_inbox'] as $e) $ids[] = $e['id'];
+    else foreach ($namen as $n) {
+      $hit = false;
+      foreach ($d['pantry_inbox'] as $e) if (alexaMatches($e['name'], $n)) { $ids[] = $e['id']; $hit = true; }
+      if (!$hit) {                                    // nicht auf „Noch verräumen“ (z. B. ohne Liste gekauft): trotzdem anlegen und einlagern
+        $e = ['id' => uuid(), 'name' => mb_substr($n, 0, 80), 'qty' => 1, 'spec' => '', 'ean' => '', 'cat' => alexaCatalogItem($n)[1] ?? '',
+          'addedAt' => null, 'boughtAt' => now(), 'boughtBy' => $EMAIL];
+        array_unshift($d['pantry_inbox'], $e); $ids[] = $e['id'];
+      }
+    }
+    foreach (array_unique($ids) as $id) {
+      $k = findIdx($d['pantry_inbox'], 'id', $id); if ($k < 0) continue;
+      $x = $d['pantry_inbox'][$k];
+      $cat = (string)($x['cat'] ?? '') ?: (alexaCatalogItem((string)$x['name'])[1] ?? '');
+      $loc = $ort !== '' ? $ort : alexaGuessOrt((string)$x['name'], $cat);
+      inboxStore($d, $k, $loc);
+      $sagt[] = alexaMenge((int)$x['qty'], $x['name']) . ' ' . alexaOrt($loc);
+    }
+    $ch = true;
+  });
+  if (!$sagt) return 'Da gab es nichts zu verräumen.';
+  return 'Okay: ' . alexaJoin(array_slice($sagt, 0, 8)) . (count($sagt) > 8 ? ' und noch ' . (count($sagt) - 8) . ' weitere' : '') . '.';
+}
+function alexaVerraeumen(string $intent, string $slot, string $ortSlot, array $attrs): void {
+  $ort = alexaOrtSlot($ortSlot);
+  if (($attrs['frage'] ?? '') === 'raeumen') {
+    if ($intent === 'AMAZON.YesIntent') alexaSay(alexaVerraeumenTun(null, ''));
+    alexaSay('Okay, dann bleibt es unter „Noch verräumen“ in der App.');
+  }
+  if ($intent === 'OrtIntent') {                      // Antwort auf „Wohin kommt …?“
+    $namen = array_values(array_filter((array)($attrs['namen'] ?? []), 'is_string'));
+    if (($attrs['frage'] ?? '') !== 'ort' || !$namen) alexaSay('Was soll dorthin? Sag zum Beispiel: Milch in den Kühlschrank.');
+    if ($ort === '') alexaSay('Wohin damit? Kühlschrank, Vorratskammer oder Gefriertruhe?', false, 'Kühlschrank, Vorratskammer oder Gefriertruhe?', ['frage' => 'ort', 'namen' => $namen]);
+    alexaSay(alexaVerraeumenTun($namen, $ort));
+  }
+  if ($intent !== 'StoreIntent') alexaSay('Okay.');
+  $low = alexaKey($slot);
+  if ($slot === '') {                                  // „Was muss ich verräumen?“
+    $d = dbRead(); $inbox = $d['pantry_inbox'] ?? [];
+    if (!$inbox) alexaSay('Es ist alles verräumt.');
+    $namen = array_map(fn($e) => alexaMenge((int)$e['qty'], $e['name']), array_slice($inbox, 0, 8));
+    alexaSay('Noch zu verräumen: ' . alexaJoin($namen) . (count($inbox) > 8 ? ' und noch ' . (count($inbox) - 8) . ' weitere' : '') . '. Soll ich alles an den üblichen Platz räumen?', false,
+      'Soll ich alles einräumen? Sag ja oder nein.', ['frage' => 'raeumen']);
+  }
+  if (in_array($low, ['alles', 'allesandere', 'allessonst', 'allesein', 'alle'], true)) alexaSay(alexaVerraeumenTun(null, $ort));
+  $namen = array_values(array_filter(array_map(fn($x) => (string)$x['name'], alexaParse($slot))));
+  if (!$namen) alexaSay('Was soll ich verräumen?');
+  if ($ort === '') alexaSay('Wohin kommt ' . alexaJoin($namen) . '? Kühlschrank, Vorratskammer oder Gefriertruhe?', false, 'Kühlschrank, Vorratskammer oder Gefriertruhe?', ['frage' => 'ort', 'namen' => $namen]);
+  alexaSay(alexaVerraeumenTun($namen, $ort));
+}
+
 // ---------- Vorrat ----------
 const ALEXA_ORTE = ['Vorratskammer' => 'in der Vorratskammer', 'Kühlschrank' => 'im Kühlschrank', 'Gefriertruhe' => 'in der Gefriertruhe'];
 function alexaOrt(string $loc): string { return ALEXA_ORTE[$loc] ?? ($loc === '' ? 'ohne festen Platz' : 'bei ' . $loc); }
@@ -623,6 +688,9 @@ function alexaHandle(string $raw, bool $verify = true): void {
       'fehlt' => array_values(array_filter((array)($g['fehlt'] ?? []), 'is_string'))];
     alexaGerichtSagen(($intent === 'AMAZON.NoIntent' ? 'Okay. ' : '') . 'Oder: ', $g, array_slice($rest, 1));
   }
+  // Gekauftes verräumen: „Milch in den Kühlschrank“, „was muss ich verräumen?“, Antwort auf „Wohin?“ und „Soll ich alles einräumen?“
+  if (in_array($intent, ['StoreIntent', 'OrtIntent'], true) || (($attrs['frage'] ?? '') === 'raeumen' && in_array($intent, ['AMAZON.YesIntent', 'AMAZON.NoIntent'], true)))
+    alexaVerraeumen($intent, $slot, $ortSlot, $attrs);
   // Antwort auf „Soll ich … auf die Einkaufsliste setzen?“
   if ($intent === 'AMAZON.YesIntent') {
     $names = array_values(array_filter((array)($attrs['angebot'] ?? []), 'is_string'));

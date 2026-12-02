@@ -164,7 +164,8 @@ const addSpec = (spec, sorte) => {
 
 async function viewShop() {
   document.title = 'Einkaufsliste';
-  app.innerHTML = `<div id="shop-root"><div class="page-head"><div><h1 class="page-title">Einkaufsliste</h1><p class="sub" id="shop-count">&nbsp;</p></div><div class="actions"><a class="btn btn-sm" href="#/vorrat/laden">Im Laden scannen</a></div></div>
+  app.innerHTML = `<div id="shop-root"><div class="page-head"><div><h1 class="page-title">Einkaufsliste</h1><p class="sub" id="shop-count">&nbsp;</p></div><div class="actions"><button class="btn btn-sm btn-quiet" type="button" id="shop-sort" aria-pressed="false">Nach Gängen</button><a class="btn btn-sm" href="#/vorrat/laden">Im Laden scannen</a></div></div>
+    <p class="shop-live" id="shop-live" role="status" hidden></p>
     <form class="shop-add" id="shop-add" autocomplete="off">
       <label class="visually-hidden" for="shop-q">Was braucht ihr?</label>
       <input id="shop-q" type="search" placeholder="Was braucht ihr? z. B. Milch" enterkeyhint="done" maxlength="80">
@@ -172,14 +173,16 @@ async function viewShop() {
     <div id="shop-push" class="shop-push" hidden></div>
     <div id="shop-suggest" class="shop-section" hidden></div>
     <div id="shop-list" aria-live="polite">${skeletonList(2)}</div>
+    <div id="shop-stamm" class="shop-section"></div>
     <div id="shop-recent" class="shop-section"></div>
     <div class="sheet-backdrop" id="sheet-backdrop" hidden></div>
     <section class="sheet" id="shop-sheet" role="dialog" aria-labelledby="sheet-title" hidden></section></div>`;
   const root = app.querySelector('#shop-root');
   const qEl = app.querySelector('#shop-q'), listEl = app.querySelector('#shop-list'),
-    recentEl = app.querySelector('#shop-recent'), sugEl = app.querySelector('#shop-suggest'),
+    recentEl = app.querySelector('#shop-recent'), stammEl = app.querySelector('#shop-stamm'), liveEl = app.querySelector('#shop-live'), sortBtn = app.querySelector('#shop-sort'), sugEl = app.querySelector('#shop-suggest'),
     sheetEl = app.querySelector('#shop-sheet'), backdropEl = app.querySelector('#sheet-backdrop');
-  let state = { items: [], recent: [], products: [], images: {} }, editing = null, pending = 0;
+  let state = { items: [], recent: [], products: [], images: {}, stamm: [], laden: null }, editing = null, pending = 0;
+  let nachGaengen = false; try { nachGaengen = localStorage.getItem('shop-gaenge') === '1'; } catch { /* ohne Speicher: alphabetisch */ }
   // Bild zum Artikel: eigenes Foto der Familie, sonst Foto des gescannten Vorratsprodukts
   function imgFor(x) {
     const own = state.images[shopKey(x.name)];
@@ -204,8 +207,22 @@ async function viewShop() {
       // Alle Artikel nebeneinander, ohne Überschriften, nach dem Alphabet (Ä wie A, Groß/Klein egal)
       const abc = new Intl.Collator('de', { sensitivity: 'base', numeric: true });
       const sorted = state.items.slice().sort((a, b) => abc.compare(a.name, b.name));
-      listEl.innerHTML = `<ul class="tiles">${sorted.map(x => tile(x, 'need')).join('')}</ul>`;
+      if (nachGaengen) {      // in der Reihenfolge, in der man durch den Laden geht (Obst & Gemüse zuerst, Tiefkühl zuletzt)
+        const gruppen = new Map(SHOP_CATS.map(c => [c, []]));
+        for (const x of sorted) { const c = x.cat || catOf(x.name) || 'Sonstiges'; (gruppen.get(c) || gruppen.get('Sonstiges')).push(x); }
+        listEl.innerHTML = [...gruppen].filter(([, l]) => l.length).map(([c, l]) => `<div class="shop-cat-row"><h2 class="shop-cat">${esc(c)}</h2></div><ul class="tiles">${l.map(x => tile(x, 'need')).join('')}</ul>`).join('');
+      } else listEl.innerHTML = `<ul class="tiles">${sorted.map(x => tile(x, 'need')).join('')}</ul>`;
     }
+    sortBtn.setAttribute('aria-pressed', String(nachGaengen)); sortBtn.textContent = nachGaengen ? 'Alphabetisch' : 'Nach Gängen';
+    // Wer gerade im Laden ist
+    const wer = state.laden && String(state.laden.by).toLowerCase() !== String(Store.email() || '').toLowerCase() ? state.laden : null;
+    liveEl.hidden = !wer; liveEl.textContent = wer ? `${displayName(wer.by)} ist gerade einkaufen. Was abgehakt wird, siehst du sofort.` : '';
+    // Was ihr oft kauft und gerade nicht auf der Liste steht
+    const aufListe = new Set(state.items.map(x => x.name.toLowerCase()));
+    const stamm = (state.stamm || []).filter(x => !aufListe.has(x.name.toLowerCase()));
+    stammEl.innerHTML = stamm.length ? `<div class="shop-cat-row"><h2 class="shop-cat">Meistens dabei</h2>
+      <span class="shop-cat-hint">was ihr oft kauft</span><button class="btn btn-quiet btn-sm" type="button" data-stamm-all>Alle auf die Liste</button></div>
+      <ul class="tiles">${stamm.map(x => tile(x, 'had').replace('data-add="', 'data-stamm="')).join('')}</ul>` : '';
     const onList = new Set(state.items.map(x => x.name.toLowerCase()));
     const recent = state.recent.filter(r => !onList.has(r.name.toLowerCase())).slice(0, 24);
     recentEl.innerHTML = recent.length ? `<div class="shop-cat-row"><h2 class="shop-cat">Zuletzt gekauft</h2>
@@ -376,6 +393,17 @@ async function viewShop() {
     if (longPressed && pressTarget(e)) { longPressed = false; e.preventDefault(); return; }   // nach langem Drücken nicht auch noch abhaken/hinzufügen
     if (e.target.closest('[data-recent-clear]')) {
       if (confirm('Alle Artikel unter „Zuletzt gekauft“ entfernen? Auf der Einkaufsliste und im Vorrat ändert sich nichts.')) removeRecent([], true);
+      return;
+    }
+    if (e.target.closest('#shop-sort')) { nachGaengen = !nachGaengen; try { localStorage.setItem('shop-gaenge', nachGaengen ? '1' : '0'); } catch { /* egal */ } render(); return; }
+    const st = e.target.closest('[data-stamm]'), stAll = e.target.closest('[data-stamm-all]');
+    if (st || stAll) {            // Stammartikel direkt auf die Liste, ohne Detailfenster
+      const von = stAll ? (state.stamm || []) : (state.stamm || []).filter(x => x.name === st.dataset.stamm);
+      const neu = von.filter(x => !state.items.some(i => i.name.toLowerCase() === x.name.toLowerCase()));
+      if (!neu.length) return;
+      state.items = [...state.items, ...neu.map(x => ({ id: 'neu-' + x.name, name: x.name, spec: '', cat: x.cat || catOf(x.name), ean: '', at: new Date().toISOString() }))]; render();
+      send(() => api('/shop', { method: 'POST', json: { items: neu.map(x => ({ name: x.name, cat: x.cat || catOf(x.name) })) } }));
+      toast(neu.length === 1 ? `${neu[0].name} auf der Liste` : `${neu.length} Artikel auf der Liste`);
       return;
     }
     const done = e.target.closest('[data-done]'), add = e.target.closest('[data-add]'), rm = e.target.closest('[data-remove]');

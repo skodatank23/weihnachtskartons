@@ -135,7 +135,7 @@ async function viewPantry(query) {
       </nav>
     </div>
     <div id="pantry-list">${skeletonList(4)}</div>
-    <p class="pantry-foot"><a href="#/vorrat/bilanz">Monatsbilanz: verbraucht und weggeworfen</a></p>`;
+    <p class="pantry-foot"><a href="#/vorrat/bilanz">Monatsbilanz: verbraucht und weggeworfen</a> · <a href="#/vorrat/ausgaben">Ausgaben aus den Kassenbons</a></p>`;
   const { products, items, inbox = [] } = await api('/pantry');
   app.querySelector('#cook-link').hidden = !items.length;
   // Gekauft, noch verräumen: kommt von der Einkaufsliste, sobald dort etwas abgehakt wird
@@ -392,6 +392,32 @@ async function viewBalance() {
   }).join('')}</ul>`;
 }
 
+// ---------- Ausgaben (aus den gespeicherten Kassenbons) ----------
+async function viewSpending() {
+  document.title = 'Ausgaben';
+  app.innerHTML = `<a class="back" href="#/vorrat">Vorrat</a>
+    <div class="page-head"><div><h1 class="page-title">Ausgaben</h1>
+      <p class="sub">Was auf den Kassenbons stand, die ihr übernommen habt. Das Foto vom Bon wird nicht gespeichert.</p></div>
+      <div class="actions"><a class="btn btn-sm" href="#/vorrat/bon">Bon scannen</a></div></div>
+    <div id="spend">${skeletonList(3)}</div>`;
+  const months = await api('/pantry/ausgaben');
+  const el = app.querySelector('#spend');
+  if (!months.some(m => m.bons)) {
+    el.innerHTML = `<div class="state"><h2>Noch keine Bons</h2><p>Fotografiert nach dem Einkauf den Kassenbon. Danach seht ihr hier, wie viel ihr pro Monat ausgebt und wo.</p><a class="btn btn-primary" href="#/vorrat/bon">Bon scannen</a></div>`;
+    return;
+  }
+  const eur = n => n.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+  const name = k => new Date(k + '-01T12:00:00').toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
+  const max = Math.max(...months.map(m => m.summe), 1);
+  el.innerHTML = `<ul class="bal-list">${months.map(m => `<li class="bal">
+    <div class="bal-head"><h2>${name(m.month)}</h2><span class="lot-meta">${m.bons ? `${m.bons} ${m.bons === 1 ? 'Einkauf' : 'Einkäufe'}` : 'kein Bon'}</span></div>
+    ${m.bons ? `<div class="bal-bar" role="img" aria-label="${eur(m.summe)}"><span class="bal-used" style="flex-grow:${m.summe}"></span><span style="flex-grow:${Math.max(0, max - m.summe)}"></span></div>
+    <p class="bal-nums"><span><b>${eur(m.summe)}</b> ausgegeben</span><span>Ø ${eur(m.summe / m.bons)} pro Einkauf</span></p>
+    ${m.laeden.length ? `<p class="lot-meta">Geschäfte: ${m.laeden.slice(0, 4).map(l => `${esc(l.name)} ${eur(l.summe)}`).join(' · ')}</p>` : ''}
+    ${m.artikel.length ? `<p class="lot-meta">Teuerste Posten: ${m.artikel.map(a => `${esc(a.name)} ${eur(a.summe)}`).join(' · ')}</p>` : ''}` : ''}
+  </li>`).join('')}</ul>`;
+}
+
 // ---------- Einlagern / Entnehmen mit Scanner ----------
 async function viewPantryScan(mode, query) {
   const take = mode === 'out';
@@ -578,7 +604,7 @@ async function viewPantryLot(id) {
     <div class="product-card">
       <span class="lot-img big">${productImg(p)}</span>
       <div><h1 class="page-title">${esc(p.name)}</h1><p class="lot-meta">${productLine(p)}</p>
-        <span class="badges"><span class="badge ${st.cls}">${st.text}</span>${lot.openedAt ? `<span class="badge opened">${openedText(lot.openedAt)}</span>` : ''}</span></div>
+        <span class="badges"><span class="badge ${st.cls}">${st.text}${lot.mhdGeschaetzt ? ' (geschätzt)' : ''}</span>${lot.openedAt ? `<span class="badge opened">${openedText(lot.openedAt)}</span>` : ''}</span></div>
     </div>
     ${p.photo ? `<div class="actions photo-actions">
       <button class="btn btn-quiet" type="button" data-photo="original">Original-Foto zurückholen</button>
@@ -605,6 +631,7 @@ async function viewPantryLot(id) {
     <form class="form" id="lot" novalidate>
       <h2 class="section-title">Haltbarkeit und Menge</h2>
       <label class="field"><span>Mindesthaltbar bis</span><input type="date" name="bestBefore" value="${lot.bestBefore || ''}"></label>
+      ${lot.mhdGeschaetzt ? '<p class="field-hint">Geschätzt nach üblicher Haltbarkeit. Trag das echte MHD von der Packung ein, wenn du es ablesen kannst.</p>' : ''}
       <label class="field" style="max-width: 10rem"><span>Menge</span><input type="number" name="qty" min="1" max="9999" inputmode="numeric" value="${lot.qty}"></label>
       <div class="actions"><button class="btn btn-primary" type="submit">Speichern</button></div>
     </form>
@@ -771,6 +798,10 @@ async function viewCart() {
     <section class="cart" id="cart" hidden></section>`;
   const video = app.querySelector('#cam'), msg = app.querySelector('#scan-msg'), cartEl = app.querySelector('#cart'), neuEl = app.querySelector('#cart-new');
   let busy = false;
+  // Die anderen sehen auf der Einkaufsliste, dass jemand im Laden ist (endet beim Verlassen der Seite, spätestens nach 3 Stunden)
+  const imLaden = an => api('/shop/laden', { method: 'POST', json: { aktiv: an } }).catch(() => {});
+  imLaden(true);
+  window.addEventListener('hashchange', () => imLaden(false), { once: true });
   const render = () => {
     cartEl.hidden = !korb.length;
     const n = korb.reduce((s, x) => s + x.qty, 0);
