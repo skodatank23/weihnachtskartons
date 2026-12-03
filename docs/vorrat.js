@@ -140,48 +140,78 @@ async function viewPantry(query) {
   app.querySelector('#cook-link').hidden = !items.length;
   // Gekauft, noch verräumen: kommt von der Einkaufsliste, sobald dort etwas abgehakt wird
   const inboxEl = app.querySelector('#inbox');
-  const INBOX_KURZ = 4;                  // mehr erst auf Wunsch zeigen, damit der Vorrat darunter sichtbar bleibt
-  let inboxAlle = false;
-  // eine Zeile pro Artikel: ein Knopf „Einlagern“, Scannen und „Nicht einlagern“ als kleine Links
+  const INBOX_KURZ = 6;                  // mehr erst auf Wunsch zeigen, damit der Vorrat darunter sichtbar bleibt
+  const ORT_IN = { Vorratskammer: 'in die Vorratskammer', Kühlschrank: 'in den Kühlschrank', Gefriertruhe: 'in die Gefriertruhe' };
+  let inboxAlle = false, inboxOffen = null;
+  // nach üblichem Platz gruppiert; pro Artikel ein Knopf „Einräumen“, alles Weitere hinter „…“
   const renderInbox = () => {
     inboxEl.hidden = !inbox.length;
-    const shown = inboxAlle ? inbox : inbox.slice(0, INBOX_KURZ);
-    inboxEl.innerHTML = inbox.length ? `<div class="inbox-head"><h2 class="section-title">Noch verräumen <span class="count">${inbox.length}</span></h2>
-        ${inbox.length > 1 ? '<button class="btn btn-quiet btn-sm" type="button" data-all>Alle einlagern</button>' : ''}</div>
-      <ul class="lot-list">${shown.map(x => `<li class="lot inbox-row">
+    if (!inbox.length) { inboxEl.innerHTML = ''; return; }
+    const sortiert = Store.LOCATIONS.flatMap(l => inbox.filter(x => guessLocation(x) === l));
+    const shown = new Set(inboxAlle ? sortiert : sortiert.slice(0, INBOX_KURZ));
+    const zeile = (x, ort) => {
+      const offen = inboxOffen === x.id;
+      return `<li class="lot inbox-row inbox-item">
         <span class="lot-img">${inboxImg(x, products)}</span>
         <span class="lot-info"><span class="lot-name">${x.qty > 1 ? `${x.qty}× ` : ''}${esc(x.name)}</span>
-          <span class="lot-meta">${x.spec ? esc(x.spec) + ' · ' : ''}${esc(shortDate(x.boughtAt))}${x.boughtBy ? `, ${esc(displayName(x.boughtBy))}` : ''}</span>
-          <span class="inbox-links"><a href="#/vorrat/neu?verraeumen=${encodeURIComponent(x.id)}">Scannen</a>
-            <button type="button" data-skip="${esc(x.id)}" aria-label="${esc(x.name)} kommt nicht in den Vorrat">Nicht einlagern</button></span></span>
-        <span class="inbox-orte" role="group" aria-label="${esc(x.name)} einlagern in">${Store.LOCATIONS.map(l => `<button class="btn btn-sm ${l === guessLocation(x) ? 'btn-primary' : ''}" type="button" data-quick="${esc(x.id)}" data-ort="${esc(l)}">${esc(l)}</button>`).join('')}</span>
-      </li>`).join('')}</ul>
-      ${inbox.length > INBOX_KURZ ? `<button class="btn btn-quiet btn-sm inbox-more" type="button" data-more>${inboxAlle ? 'Weniger zeigen' : `Alle ${inbox.length} zeigen`}</button>` : ''}` : '';
+          <span class="lot-meta">${x.spec ? esc(x.spec) + ' · ' : ''}${esc(shortDate(x.boughtAt))}${x.boughtBy ? `, ${esc(displayName(x.boughtBy))}` : ''}</span></span>
+        <span class="inbox-acts">
+          <button class="btn btn-sm" type="button" data-quick="${esc(x.id)}" data-ort="${esc(ort)}" aria-label="${esc(x.name)} ${esc(ORT_IN[ort] || ort)} räumen">Einräumen</button>
+          <button class="btn btn-sm btn-quiet inbox-mehr" type="button" data-mehr="${esc(x.id)}" aria-expanded="${offen}" aria-label="Weitere Möglichkeiten für ${esc(x.name)}">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></span>
+        ${offen ? `<div class="inbox-anders">
+          <span class="inbox-anders-label">Woandershin:</span>
+          <span class="inbox-anders-orte">${Store.LOCATIONS.filter(l => l !== ort).map(l => `<button class="btn btn-sm" type="button" data-quick="${esc(x.id)}" data-ort="${esc(l)}">${esc(l)}</button>`).join('')}</span>
+          <span class="inbox-links"><a href="#/vorrat/neu?verraeumen=${encodeURIComponent(x.id)}">Scannen, mit MHD</a>
+            <button type="button" data-skip="${esc(x.id)}" aria-label="${esc(x.name)} kommt nicht in den Vorrat">Nicht einlagern</button></span></div>` : ''}
+      </li>`;
+    };
+    const gruppen = Store.LOCATIONS.map(l => {
+      const alle = inbox.filter(x => guessLocation(x) === l), sicht = alle.filter(x => shown.has(x));
+      if (!sicht.length) return '';
+      return `<div class="inbox-group"><div class="inbox-group-head"><h3 class="inbox-ort">${esc(l)} <span class="inbox-n">${alle.length}</span></h3>
+          ${alle.length > 1 ? `<button class="btn btn-quiet btn-sm" type="button" data-group="${esc(l)}">Alle ${esc(ORT_IN[l] || l)}</button>` : ''}</div>
+        <ul class="lot-list">${sicht.map(x => zeile(x, l)).join('')}</ul></div>`;
+    }).join('');
+    inboxEl.innerHTML = `<div class="inbox-head"><h2 class="section-title">Noch verräumen <span class="count">${inbox.length}</span></h2>
+        ${inbox.length > 1 ? '<button class="btn btn-primary btn-sm" type="button" data-all>Alle einräumen</button>' : ''}</div>
+      ${gruppen}
+      ${inbox.length > INBOX_KURZ ? `<button class="btn btn-quiet btn-sm inbox-more" type="button" data-more>${inboxAlle ? 'Weniger zeigen' : `Alle ${inbox.length} zeigen`}</button>` : ''}`;
   };
   renderInbox();
+  // mehrere auf einmal an ihren üblichen Platz (MHD wird geschätzt und lässt sich an der Packung nachtragen)
+  const einraeumen = async (liste, knopf) => {
+    knopf.disabled = true;
+    const done = [];
+    try {
+      for (const x of liste) done.push({ x, r: await api(`/pantry/inbox/${encodeURIComponent(x.id)}/store`, { method: 'POST', json: { location: guessLocation(x) } }) });
+    } catch (err) { toast(err.message, true); }
+    toast(`${done.length} Artikel eingeräumt`, false, async () => {
+      for (const { x, r } of done) await api('/pantry/inbox/restore', { method: 'POST', json: { entry: x, lot: r.lot.id, qty: r.lot.qty } });
+      viewPantry(query);
+    });
+    viewPantry(query);
+  };
   inboxEl.addEventListener('click', async e => {
     if (e.target.closest('[data-more]')) { inboxAlle = !inboxAlle; renderInbox(); return; }
-    const all = e.target.closest('[data-all]');
-    if (all) {        // alles auf einmal einlagern (ohne Ort und MHD – lässt sich an der Packung nachtragen)
-      all.disabled = true;
-      const done = [];
-      try {
-        for (const x of inbox.slice()) done.push({ x, r: await api(`/pantry/inbox/${encodeURIComponent(x.id)}/store`, { method: 'POST', json: { location: guessLocation(x) } }) });
-      } catch (err) { toast(err.message, true); }
-      toast(`${done.length} ${done.length === 1 ? 'Artikel' : 'Artikel'} eingelagert`, false, async () => {
-        for (const { x, r } of done) await api('/pantry/inbox/restore', { method: 'POST', json: { entry: x, lot: r.lot.id, qty: r.lot.qty } });
-        viewPantry(query);
-      });
-      viewPantry(query);
+    const mehr = e.target.closest('[data-mehr]');
+    if (mehr) {
+      inboxOffen = inboxOffen === mehr.dataset.mehr ? null : mehr.dataset.mehr;
+      renderInbox();
+      inboxEl.querySelector(`[data-mehr="${CSS.escape(mehr.dataset.mehr)}"]`)?.focus();
       return;
     }
+    const all = e.target.closest('[data-all]');
+    if (all) { await einraeumen(inbox.slice(), all); return; }
+    const grp = e.target.closest('[data-group]');
+    if (grp) { await einraeumen(inbox.filter(x => guessLocation(x) === grp.dataset.group), grp); return; }
     const q = e.target.closest('[data-quick]');
     if (q) {        // ein Tipp: einlagern ohne Scan und ohne MHD
       const x = inbox.find(i => i.id === q.dataset.quick); if (!x) return;
       q.disabled = true;
       try {
         const r = await api(`/pantry/inbox/${encodeURIComponent(x.id)}/store`, { method: 'POST', json: { location: q.dataset.ort || guessLocation(x) } });
-        toast(`${x.name} eingelagert (${q.dataset.ort || guessLocation(x)})`, false, async () => {
+        toast(`${x.name} eingeräumt (${q.dataset.ort || guessLocation(x)})`, false, async () => {
           await api('/pantry/inbox/restore', { method: 'POST', json: { entry: x, lot: r.lot.id, qty: r.lot.qty } }); viewPantry(query);
         });
         viewPantry(query);

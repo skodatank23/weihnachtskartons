@@ -310,6 +310,22 @@ body { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
 .inbox-links a, .inbox-links button { display: inline-flex; align-items: center; line-height: inherit; padding: 0; border: 0; background: none; font: inherit; color: var(--color-ink-2); text-decoration: underline; text-underline-offset: 0.2em; text-decoration-color: var(--color-rule); cursor: pointer; min-height: 28px; }
 .inbox-links a:hover, .inbox-links button:hover { color: var(--color-ink); text-decoration-color: currentColor; }
 .inbox-more { margin-top: var(--space-2xs); }
+/* Noch verräumen: nach Ort gruppiert, pro Zeile ein Knopf, Rest hinter „…“ */
+.inbox-group + .inbox-group { margin-top: var(--space-md); }
+.inbox-group-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-xs); min-height: 36px; padding-block: var(--space-3xs); }
+.inbox-ort { margin: 0; font-family: var(--font-body); font-size: var(--text-md); font-weight: 700; color: var(--color-ink); display: flex; align-items: baseline; gap: var(--space-2xs); }
+.inbox-n { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--color-ink-2); opacity: 0.8; }
+.inbox-group-head .btn-sm { flex: none; }
+.inbox-item { grid-template-columns: 3rem minmax(0, 1fr) auto; align-items: center; }
+.inbox-acts { display: flex; align-items: center; gap: var(--space-3xs); }
+.inbox-mehr { min-width: 36px; padding-inline: var(--space-2xs); }
+.inbox-mehr svg { fill: currentColor; display: block; }
+.inbox-mehr[aria-expanded="true"] { background: var(--color-paper); }
+.inbox-anders { grid-column: 1 / -1; display: grid; gap: var(--space-xs); padding-top: var(--space-xs); }
+.inbox-anders-label { font-size: var(--text-sm); color: var(--color-ink-2); }
+.inbox-anders-orte { display: flex; gap: var(--space-2xs); }
+.inbox-anders-orte .btn { flex: 1 1 0; min-width: 0; }
+.inbox-anders .inbox-links { justify-content: space-between; }
 /* kleine Knöpfe (Zeilenaktionen, Kopfzeilen) */
 .btn-sm { min-height: 36px; padding-inline: var(--space-sm); font-size: var(--text-sm); }
 
@@ -473,9 +489,6 @@ input[type="date"]:focus-visible { outline: 2px solid var(--color-focus); outlin
 /* lange Wörter auf Kacheln sauber trennen („Grill-anzünder“ statt „Grillanzün der“) */
 .tile-name, .lot-name { hyphens: auto; -webkit-hyphens: auto; }
 
-/* Noch verräumen: Ort direkt wählen; Im Laden: Korb */
-.inbox-orte { grid-column: 1 / -1; display: flex; gap: var(--space-2xs); flex-wrap: wrap; margin-top: var(--space-2xs); }
-.inbox-orte .btn { flex: 1 1 0; min-width: 0; padding-inline: var(--space-xs); }
 .cart { margin-top: var(--space-lg); }
 .cart .actions { margin-top: var(--space-md); }
 #cart-new { margin-top: var(--space-md); }
