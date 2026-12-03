@@ -164,7 +164,7 @@ const addSpec = (spec, sorte) => {
 
 async function viewShop() {
   document.title = 'Einkaufsliste';
-  app.innerHTML = `<div id="shop-root"><div class="page-head"><div><h1 class="page-title">Einkaufsliste</h1><p class="sub" id="shop-count">&nbsp;</p></div><div class="actions"><button class="btn btn-sm btn-quiet" type="button" id="shop-sort" aria-pressed="false">Nach Gängen</button><button class="btn btn-sm btn-quiet" type="button" id="shop-view" aria-pressed="false">Als Liste</button><a class="btn btn-sm" href="#/vorrat/laden">Im Laden scannen</a></div></div>
+  app.innerHTML = `<div id="shop-root"><div class="page-head"><div><h1 class="page-title">Einkaufsliste</h1><p class="sub" id="shop-count">&nbsp;</p></div><div class="actions"><a class="btn btn-sm" href="#/vorrat/laden">Im Laden scannen</a></div></div>
     <p class="shop-live" id="shop-live" role="status" hidden></p>
     <form class="shop-add" id="shop-add" autocomplete="off">
       <label class="visually-hidden" for="shop-q">Was braucht ihr?</label>
@@ -172,6 +172,7 @@ async function viewShop() {
     </form>
     <div id="shop-push" class="shop-push" hidden></div>
     <div id="shop-suggest" class="shop-section" hidden></div>
+    <div class="shop-view-bar" id="shop-view-bar" role="group" aria-label="Ansicht der Liste"><button class="btn btn-sm btn-quiet" type="button" id="shop-sort" aria-pressed="false">Nach Gängen</button><button class="btn btn-sm btn-quiet" type="button" id="shop-view" aria-pressed="false">Als Liste</button></div>
     <div id="shop-list" aria-live="polite">${skeletonList(2)}</div>
     <div id="shop-stamm" class="shop-section"></div>
     <div id="shop-recent" class="shop-section"></div>
@@ -215,6 +216,7 @@ async function viewShop() {
         listEl.innerHTML = [...gruppen].filter(([, l]) => l.length).map(([c, l]) => `<div class="shop-cat-row"><h2 class="shop-cat">${esc(c)}</h2></div><ul class="tiles${alsListe ? ' rows' : ''}">${l.map(x => tile(x, 'need')).join('')}</ul>`).join('');
       } else listEl.innerHTML = `<ul class="tiles${alsListe ? ' rows' : ''}">${sorted.map(x => tile(x, 'need')).join('')}</ul>`;
     }
+    app.querySelector('#shop-view-bar').hidden = !n;
     sortBtn.setAttribute('aria-pressed', String(nachGaengen)); sortBtn.textContent = nachGaengen ? 'Alphabetisch' : 'Nach Gängen';
     viewBtn.setAttribute('aria-pressed', String(alsListe)); viewBtn.textContent = alsListe ? 'Als Kacheln' : 'Als Liste';
     // Wer gerade im Laden ist
