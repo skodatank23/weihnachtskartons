@@ -494,5 +494,5 @@ input[type="date"]:focus-visible { outline: 2px solid var(--color-focus); outlin
 #cart-new { margin-top: var(--space-md); }
 
 /* Einkaufsliste: jemand ist im Laden */
-.shop-live { margin: 0 0 var(--space-sm); padding: var(--space-xs) var(--space-sm); background: var(--color-paper-2); border-left: 3px solid var(--color-accent); font-weight: 600; }
+.shop-live { margin: 0 0 var(--space-sm); padding: var(--space-xs) var(--space-sm); background: var(--color-paper-2); border-top: var(--rule-ink) solid var(--color-accent); font-weight: 600; }
 .shop-live[hidden] { display: none; }
