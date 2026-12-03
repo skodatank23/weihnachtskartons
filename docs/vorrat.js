@@ -112,10 +112,12 @@ function guessLocation(x, fallback = 'Vorratskammer') {
   if (cat === 'Milch & Käse' || cat === 'Fleisch & Fisch') return 'Kühlschrank';
   return cat ? 'Vorratskammer' : fallback;
 }
+// ohne Foto: Anfangsbuchstabe statt leerem Kästchen
+const ersatzBild = name => `<span class="ph-initial" aria-hidden="true">${esc(String(name || '?').trim().charAt(0).toUpperCase() || '?')}</span>`;
 function inboxImg(x, products) {
   const p = products.find(p => (x.ean && p.ean === x.ean) || p.name.toLowerCase() === x.name.toLowerCase());
   if (p && (p.photo || p.imageUrl)) return productImg(p);
-  return catalogImg(x.name);
+  return catalogImg(x.name) || ersatzBild(x.name);
 }
 
 // ---------- Übersicht ----------
@@ -125,7 +127,7 @@ async function viewPantry(query) {
   const ort = params.get('ort') || '', q = params.get('q') || '';
   app.innerHTML = `<div class="page-head"><div><h1 class="page-title">Vorrat</h1><p class="sub" id="pantry-count">&nbsp;</p></div>
       <div class="actions"><a class="btn" href="#/vorrat/entnehmen">Entnehmen</a><a class="btn btn-primary" href="#/vorrat/neu">Einlagern</a></div></div>
-    <div class="pantry-tools"><a class="btn" href="#/vorrat/bon">Kassenbon einlesen</a><a class="btn cook-btn" href="#/vorrat/kochen" id="cook-link" hidden>Was kann ich kochen?</a></div>
+    <div class="pantry-tools"><a class="btn btn-quiet" href="#/vorrat/bon">Kassenbon einlesen</a><a class="btn btn-quiet cook-btn" href="#/vorrat/kochen" id="cook-link" hidden>Was kann ich kochen?</a></div>
     <section class="inbox" id="inbox" hidden></section>
     <div class="pantry-filter">
       <label class="visually-hidden" for="pq">Im Vorrat suchen</label>
@@ -229,6 +231,7 @@ async function viewPantry(query) {
   });
   const byEan = Object.fromEntries(products.map(p => [p.ean, p]));
   const listEl = app.querySelector('#pantry-list');
+  const pantryOffen = new Set();        // aufgeklappte Produkte (Packungen einzeln sehen)
   const render = () => {
     const term = app.querySelector('#pq').value.trim().toLowerCase();
     const words = term.split(/\s+/).filter(Boolean);
@@ -245,19 +248,34 @@ async function viewPantry(query) {
       return;
     }
     if (!rows.length) { listEl.innerHTML = `<div class="state"><h2>Nichts gefunden</h2><p>${term ? `Nichts passt zu „${esc(term)}“` : 'An diesem Ort ist nichts eingelagert'}.</p></div>`; return; }
-    listEl.innerHTML = `<ul class="lot-list">${rows.map(it => {
-      const p = byEan[it.ean], st = status(it.bestBefore);
+    // gleiches Produkt = eine Zeile; die Packung mit dem frühesten MHD bestimmt Hinweis und Knopf
+    const gruppen = [], nachEan = new Map();
+    for (const it of rows) {
+      let g = nachEan.get(it.ean);
+      if (!g) { g = { ean: it.ean, p: byEan[it.ean], lots: [] }; nachEan.set(it.ean, g); gruppen.push(g); }
+      g.lots.push(it);
+    }
+    for (const g of gruppen) g.lots.sort((a, b) => (a.bestBefore || '9999').localeCompare(b.bestBefore || '9999'));
+    listEl.innerHTML = `<ul class="lot-list">${gruppen.map(g => {
+      const { p, lots } = g, first = lots[0], st = status(first.bestBefore);
+      const qty = lots.reduce((s, l) => s + l.qty, 0), mehrere = lots.length > 1, offen = pantryOffen.has(g.ean);
+      const orte = [...new Set(lots.map(l => l.location || 'Ort offen'))].map(esc).join(', ');
+      const geoeffnet = lots.find(l => l.openedAt);
+      const inhalt = `<span class="lot-img">${productImg(p) || ersatzBild(p.name)}</span>
+          <span class="lot-info"><span class="lot-name">${qty > 1 ? `${qty}× ` : ''}${esc(p.name)}</span>
+            <span class="lot-meta">${productLine(p) ? productLine(p) + '. ' : ''}${orte}${mehrere ? ` · ${lots.length} Packungen` : ''}</span>
+            ${st.cls !== 'none' || geoeffnet ? `<span class="badges">${st.cls !== 'none' ? `<span class="badge ${st.cls}">${st.text}</span>` : ''}${geoeffnet ? `<span class="badge opened">${openedText(geoeffnet.openedAt)}</span>` : ''}</span>` : ''}</span>`;
       return `<li class="lot ${st.cls}">
-        <a class="lot-main" href="#/vorrat/posten/${it.id}">
-          <span class="lot-img">${productImg(p)}</span>
-          <span class="lot-info"><span class="lot-name">${esc(p.name)}</span>
-            <span class="lot-meta">${productLine(p) ? productLine(p) + '. ' : ''}${it.location ? esc(it.location) : 'Ort offen'}</span>
-            ${st.cls !== 'none' || it.openedAt ? `<span class="badges">${st.cls !== 'none' ? `<span class="badge ${st.cls}">${st.text}</span>` : ''}${it.openedAt ? `<span class="badge opened">${openedText(it.openedAt)}</span>` : ''}</span>` : ''}</span>
-          <span class="lot-qty" aria-label="${it.qty} Stück">${it.qty}×</span>
-        </a>
+        ${mehrere
+          ? `<button class="lot-main" type="button" data-open="${esc(g.ean)}" aria-expanded="${offen}">${inhalt}
+              <span class="lot-more" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></button>`
+          : `<a class="lot-main" href="#/vorrat/posten/${first.id}">${inhalt}<span></span></a>`}
         ${st.cls === 'expired'
-          ? `<button class="btn btn-quiet lot-take" type="button" data-take="${it.id}" data-kind="wasted" aria-label="Eine Packung ${esc(p.name)} wegwerfen">Weg</button>`
-          : `<button class="btn btn-quiet lot-take" type="button" data-take="${it.id}" aria-label="Eine Packung ${esc(p.name)} entnehmen">−1</button>`}
+          ? `<button class="btn btn-sm lot-take" type="button" data-take="${first.id}" data-kind="wasted" aria-label="Eine Packung ${esc(p.name)} wegwerfen">Wegwerfen</button>`
+          : `<button class="btn btn-sm lot-take" type="button" data-take="${first.id}" aria-label="Eine Packung ${esc(p.name)} entnehmen">1 nehmen</button>`}
+        ${mehrere && offen ? `<ul class="lot-sub">${lots.map(l => { const s = status(l.bestBefore); return `<li><a href="#/vorrat/posten/${l.id}">
+            <span class="lot-sub-qty">${l.qty}×</span><span>${l.location ? esc(l.location) : 'Ort offen'}</span>
+            ${s.cls !== 'none' ? `<span class="badge ${s.cls}">${s.text}</span>` : '<span class="lot-meta">ohne MHD</span>'}${l.openedAt ? `<span class="badge opened">${openedText(l.openedAt)}</span>` : ''}</a></li>`; }).join('')}</ul>` : ''}
       </li>`;
     }).join('')}</ul>`;
   };
@@ -271,6 +289,11 @@ async function viewPantry(query) {
     }, 150);
   });
   listEl.addEventListener('click', async e => {
+    const auf = e.target.closest('[data-open]');
+    if (auf) {
+      const k = auf.dataset.open; pantryOffen.has(k) ? pantryOffen.delete(k) : pantryOffen.add(k);
+      render(); listEl.querySelector(`[data-open="${CSS.escape(k)}"]`)?.focus(); return;
+    }
     const b = e.target.closest('[data-take]'); if (!b) return;
     b.disabled = true;
     try {
@@ -278,7 +301,8 @@ async function viewPantry(query) {
       const it = items.find(i => i.id === lot.id);
       if (lot.qty === 0) items.splice(items.indexOf(it), 1); else it.qty = lot.qty;
       const before = items.find(i => i.id === lot.id) || { ...lot };
-      toast(`${byEan[lot.ean].name} ${b.dataset.kind === 'wasted' ? 'weggeworfen' : 'entnommen'}${lot.qty ? `, noch ${lot.qty}` : ', alle aufgebraucht'}`, false, async () => {
+      const rest = items.filter(i => i.ean === lot.ean).reduce((s, i) => s + i.qty, 0);     // über alle Packungen des Produkts
+      toast(`${byEan[lot.ean].name} ${b.dataset.kind === 'wasted' ? 'weggeworfen' : 'entnommen'}${rest ? `, noch ${rest}` : ', alle aufgebraucht'}`, false, async () => {
         await api('/pantry/untake', { method: 'POST', json: { lot: { ...before, ...lot } } }); viewPantry(query);
       });
       render();
@@ -322,7 +346,7 @@ async function viewCook() {
     const n = stock.length - off.size;
     stockEl.innerHTML = `<h2 class="section-title">Das habt ihr da <span class="lot-meta">${n} von ${stock.length} ausgewählt. Antippen zum Abwählen.</span></h2>
       <ul class="stock-grid">${stock.map(s => { const st = status(s.mhd); return `<li><button class="stock-item${off.has(s.ean) ? ' off' : ''}" type="button" data-ean="${esc(s.ean)}" aria-pressed="${!off.has(s.ean)}">
-        <span class="lot-img">${productImg(s.p)}</span>
+        <span class="lot-img">${productImg(s.p) || ersatzBild(s.p.name)}</span>
         <span class="stock-info"><span class="lot-name">${s.qty > 1 ? s.qty + '× ' : ''}${esc(s.p.name)}</span>${s.mhd ? `<span class="badge ${st.cls}">${st.text}</span>` : ''}</span>
       </button></li>`; }).join('')}</ul>`;
     form.querySelector('[type=submit]').disabled = n === 0;
@@ -853,7 +877,7 @@ async function viewCart() {
     const n = korb.reduce((s, x) => s + x.qty, 0);
     cartEl.innerHTML = korb.length ? `<div class="inbox-head"><h2 class="section-title">Im Korb <span class="count">${n}</span></h2></div>
       <ul class="lot-list">${korb.map(x => `<li class="lot inbox-row">
-        <span class="lot-img">${x.img || ''}</span>
+        <span class="lot-img">${x.img || ersatzBild(x.name)}</span>
         <span class="lot-info"><span class="lot-name">${x.qty > 1 ? x.qty + '× ' : ''}${esc(x.name)}</span>
           <span class="lot-meta">${x.liste ? 'von der Einkaufsliste abgehakt' : 'nicht auf der Liste'}</span></span>
         <button class="btn btn-quiet btn-sm" type="button" data-weg="${esc(x.id)}" aria-label="${esc(x.name)} wieder aus dem Korb nehmen">${x.qty > 1 ? '−1' : 'Entfernen'}</button>
