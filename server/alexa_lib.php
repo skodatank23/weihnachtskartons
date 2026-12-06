@@ -158,13 +158,41 @@ function alexaTiefkuehl(string $text): ?array {
   return ['TK-' . mb_convert_case($base, MB_CASE_TITLE), '', 'Tiefkühl'];
 }
 
+// „milch eier butter“ (Alexa schreibt Aufzählungen oft ohne Komma und ohne „und“): in einzelne Artikel teilen,
+// aber nur, wenn jedes Stück ein bekannter Artikel ist. Sonst bleibt der Text unverändert („Orangensaft“, „Pizza Salami“).
+function alexaTrennen(string $part, array $byKey): array {
+  $w = preg_split('/\s+/u', trim($part), -1, PREG_SPLIT_NO_EMPTY); $n = count($w);
+  if ($n < 2 || isset($byKey[alexaKey($part)])) return [$part];
+  $seg = [0 => []];
+  for ($i = 1; $i <= $n; $i++) {
+    for ($len = min(4, $i); $len >= 1; $len--) {
+      $j = $i - $len; if (!isset($seg[$j])) continue;
+      $s = implode(' ', array_slice($w, $j, $len));
+      if (isset($byKey[alexaKey($s)])) { $seg[$i] = [...$seg[$j], $s]; break; }
+    }
+  }
+  return isset($seg[$n]) && count($seg[$n]) > 1 ? $seg[$n] : [$part];
+}
+// Eine Zahl mitten im Satz beginnt einen neuen Artikel („milch zwei eier drei butter“), danach wird ohne Trennwort geteilt.
+function alexaAufteilen(string $raw, array $byKey, string $units): array {
+  $raw = trim($raw);
+  if ($raw === '' || alexaTiefkuehl($raw) || alexaSorte($raw)) return [$raw];
+  $stuecke = preg_split('/(?<=\p{L})\s+(?=(?:\d+|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|zwölf)\s+(?:' . $units . '\s+)?+\p{L}{3,})/u', $raw) ?: [$raw];
+  $out = [];
+  foreach ($stuecke as $s) foreach (alexaTrennen($s, $byKey) as $t) $out[] = $t;
+  return $out;
+}
+
 // „milch und zwei packungen eier sowie brot“ -> [[Milch,1],[Eier,2],[Brot,1]]
 function alexaParse(string $text): array {
   $num = ['ein' => 1, 'eine' => 1, 'einen' => 1, 'eins' => 1, 'zwei' => 2, 'drei' => 3, 'vier' => 4, 'fünf' => 5, 'sechs' => 6, 'sieben' => 7, 'acht' => 8,
     'neun' => 9, 'zehn' => 10, 'elf' => 11, 'zwölf' => 12, 'zwanzig' => 20, 'dreißig' => 30];
   $units = '(?:packung(?:en)?|pack(?:ungen)?|flasche(?:n)?|dose(?:n)?|stück|beutel|tüte(?:n)?|kiste(?:n)?|kasten|kästen|glas|gläser|becher|liter|rolle(?:n)?|mal|x)';
   $cat = alexaCatalog(); $out = [];
-  foreach (preg_split('/\s*(?:,|\bund\b|\bsowie\b|\bplus\b|\bauch\b)\s*/iu', mb_strtolower(trim($text))) as $part) {
+  $teile = [];
+  foreach (preg_split('/\s*(?:,|\bund\b|\bsowie\b|\bplus\b|\bauch\b)\s*/iu', mb_strtolower(trim($text))) as $roh)
+    foreach (alexaAufteilen($roh, $cat['byKey'], $units) as $t) $teile[] = $t;
+  foreach ($teile as $part) {
     $part = trim(preg_replace('/^(?:noch|bitte|etwas|ein bisschen|neue[ns]?|frische[ns]?)\s+/u', '', trim($part)));
     $part = trim(preg_replace('/\s+(?:bitte|noch)$/u', '', $part));
     if ($part === '') continue;

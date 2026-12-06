@@ -117,6 +117,7 @@ Fertig. Ab jetzt funktioniert es auf allen Echo-Geräten eures Kontos.
 
 **Auf die Einkaufsliste**
 - „Alexa, sag Inventar, Brot.“ · „… setz Milch und zwei Packungen Eier auf die Liste.“ · „… füge Milch hinzu.“ · „… wir brauchen Milch.“ · „… Milch ist alle.“
+- Mehrere auf einmal: „Alexa, sag Inventar, setz Milch, Eier, zwei Packungen Butter und Bananen auf die Liste.“ Auch ohne „und“ und Komma („Milch Eier Butter“) trennt die App, sobald jedes Wort ein bekannter Artikel ist. Eine Zahl dazwischen („Milch zwei Eier drei Butter“) beginnt immer einen neuen Artikel. Ein unbekanntes Wort ohne Trennung („Quarkspeise Eier“) bleibt zur Sicherheit ein Artikel.
 
 **Von der Liste nehmen**
 - „Alexa, sag Inventar, nimm Brot von der Liste.“ · „… streich Brot.“ · „… lösch Brot.“ · „… Brot brauchen wir nicht mehr.“
