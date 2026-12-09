@@ -1,8 +1,8 @@
-// Offline-Fähigkeit: Die App-Dateien werden auf dem Handy zwischengespeichert.
-// Bei jeder Änderung an den Dateien VERSION hochzählen, damit Handys die neue Fassung holen.
-const VERSION = 'kartons-v64';
-const SHARE = 'inventar-share';      // geteilte Bons (Android „Teilen“), bleibt über Updates hinweg bestehen
-const SHELL = ['./', './index.html', './app.css', './tokens.css', './base.css', './config.js', './store.js', './vorrat.js', './katalog.js', './einkauf.js', './app.js',
+// Offline-FÃ¤higkeit: Die App-Dateien werden auf dem Handy zwischengespeichert.
+// Bei jeder Ã„nderung an den Dateien VERSION hochzÃ¤hlen, damit Handys die neue Fassung holen.
+const VERSION = 'kartons-v66';
+const SHARE = 'inventar-share';      // geteilte Bons (Android â€žTeilenâ€œ), bleibt Ã¼ber Updates hinweg bestehen
+const SHELL = ['./', './index.html', './app.css', './tokens.css', './base.css', './config.js', './store.js', './vorrat.js', './vorrat-kochen.js', './vorrat-scan.js', './vorrat-bon.js', './katalog.js', './einkauf.js', './app.js',
   './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './badge-96.png'];
 
 self.addEventListener('install', e => {
@@ -12,8 +12,8 @@ self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION && k !== SHARE).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
-// Android „Teilen -> Inventar“: PDF oder Screenshot eines digitalen Bons kommt per POST an, wird kurz zwischengespeichert
-// und die App öffnet die Bon-Seite, die ihn von dort holt.
+// Android â€žTeilen -> Inventarâ€œ: PDF oder Screenshot eines digitalen Bons kommt per POST an, wird kurz zwischengespeichert
+// und die App Ã¶ffnet die Bon-Seite, die ihn von dort holt.
 async function bonAnnehmen(req) {
   try {
     const f = (await req.formData()).get('bon');
@@ -36,7 +36,7 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (url.origin !== location.origin) return;
-  // Daten und Fotos vom Server nie zwischenspeichern (immer aktuell, kein unnötiger Speicher auf dem Handy)
+  // Daten und Fotos vom Server nie zwischenspeichern (immer aktuell, kein unnÃ¶tiger Speicher auf dem Handy)
   if (url.pathname.endsWith('/api.php')) return;
   // Eigene Dateien: zuerst aus dem Netz (damit Updates ankommen), offline aus dem Zwischenspeicher
   e.respondWith(fetch(req).then(r => {
@@ -45,12 +45,12 @@ self.addEventListener('fetch', e => {
   }).catch(async () => (await caches.match(req)) || caches.match('./index.html')));
 });
 
-// Benachrichtigungen vom Server: MHD-Erinnerung (täglich) und neue Sachen auf der Einkaufsliste
+// Benachrichtigungen vom Server: MHD-Erinnerung (tÃ¤glich) und neue Sachen auf der Einkaufsliste
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : '' }; }
   e.waitUntil(self.registration.showNotification(d.title || 'Inventar', {
-    body: d.body || '', tag: d.tag || 'inventar', renotify: !!d.renotify, icon: './icon-192.png', badge: './badge-96.png',   // badge: einfarbige Silhouette (Android färbt sie), sonst weißes Viereck
+    body: d.body || '', tag: d.tag || 'inventar', renotify: !!d.renotify, icon: './icon-192.png', badge: './badge-96.png',   // badge: einfarbige Silhouette (Android fÃ¤rbt sie), sonst weiÃŸes Viereck
     data: { url: d.url || '#/vorrat' },
   }));
 });
@@ -59,7 +59,7 @@ self.addEventListener('notificationclick', e => {
   const target = new URL('./' + (e.notification.data?.url || ''), self.registration.scope).href;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
     const win = list.find(c => c.url.startsWith(self.registration.scope));
-    // App läuft schon: ihr sagen, welche Seite – das hat Vorrang vor „zurück zur Einkaufsliste“
+    // App lÃ¤uft schon: ihr sagen, welche Seite â€“ das hat Vorrang vor â€žzurÃ¼ck zur Einkaufslisteâ€œ
     if (win) { win.postMessage({ type: 'open', hash: new URL(target).hash || '#/einkauf' }); return win.focus(); }
     return self.clients.openWindow(target);
   }));

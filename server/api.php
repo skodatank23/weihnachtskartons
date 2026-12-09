@@ -361,6 +361,37 @@ if (($parts[0] ?? '') === 'alexa-voices') {
   }
   fail('Nicht gefunden.', 404);
 }
+// Was Alexa verstanden hat, aber nicht im Katalog steht: ansehen, einem Artikel zuordnen (wird zum Alias) oder verwerfen
+if (($parts[0] ?? '') === 'alexa-unbekannt') {
+  require_once __DIR__ . '/alexa_lib.php';
+  $file = $DATA . '/alexa_unbekannt.json';
+  if ($m === 'GET' && count($parts) === 1) {
+    $r = []; foreach (readFileJson($file, []) as $k => $x) $r[] = ['key' => (string)$k] + $x;
+    out($r);
+  }
+  if ($m === 'POST' && ($parts[1] ?? '') === 'zuordnen') {
+    $b = body(); $k = str($b['key'] ?? '', 80); $ziel = str($b['artikel'] ?? '', 80);
+    $cat = alexaCatalog(); $canon = $cat['lower'][mb_strtolower($ziel)] ?? null;
+    if ($canon === null) fail('Diesen Artikel gibt es im Katalog nicht.');
+    $u = readFileJson($file, []); $heard = (string)($u[$k]['name'] ?? ''); if ($heard === '') fail('Nicht gefunden.', 404);
+    withFile($DATA . '/alias_eigene.json', function (&$a, &$ch) use ($heard, $canon) { $a[$heard] = $canon; $ch = true; }, []);
+    withFile($file, function (&$u, &$ch) use ($k) { unset($u[$k]); $ch = true; }, []);
+    db(function (&$d, &$ch) use ($heard, $canon, $cat) {   // schon auf der Liste: auf den richtigen Namen umstellen
+      foreach ($d['shopping'] ?? [] as $i => $s) if (mb_strtolower($s['name']) === mb_strtolower($heard)) {
+        $d['shopping'][$i]['name'] = $canon; $d['shopping'][$i]['cat'] = $cat['catOf'][$canon] ?? ''; $ch = true;
+        foreach ($d['shopping'] as $j => $o) if ($j !== $i && mb_strtolower($o['name']) === mb_strtolower($canon)) { array_splice($d['shopping'], $i, 1); break; }
+        break;
+      }
+    });
+    out(['ok' => true, 'artikel' => $canon]);
+  }
+  if ($m === 'DELETE' && count($parts) === 2) {
+    $k = (string)$parts[1];
+    withFile($file, function (&$u, &$ch) use ($k) { unset($u[$k]); $ch = true; }, []);
+    out(['ok' => true]);
+  }
+  fail('Nicht gefunden.', 404);
+}
 if (($parts[0] ?? '') === 'food-prefs') {
   if ($m === 'GET' && count($parts) === 1) out(array_values(foodPrefsAll(dbRead())));
   // PUT /food-prefs/<email> {mag:[], magNicht:[]} – ganze Listen ersetzen (die Familie darf auch für Kinder eintragen)

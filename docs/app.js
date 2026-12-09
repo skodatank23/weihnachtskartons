@@ -201,6 +201,38 @@ async function setupVoices(el) {
   });
 }
 
+// ---------- Alexa hat nicht erkannt: Wörter dem richtigen Katalogartikel zuordnen ----------
+async function setupUnbekannt(box) {
+  let list;
+  try { list = await Store.api('/alexa-unbekannt'); } catch { return; }
+  const ul = box.querySelector('ul');
+  const render = () => {
+    box.hidden = !list.length;
+    ul.innerHTML = list.map(x => `<li class="unbekannt-row" data-key="${esc(x.key)}">
+      <div><span class="voice-name">${esc(x.name)}</span> <span class="voice-state">${x.anzahl > 1 ? x.anzahl + ' mal gesagt, ' : ''}zuletzt ${esc(new Date(x.zuletzt).toLocaleDateString('de-DE'))}</span></div>
+      <div class="unbekannt-acts"><input type="text" list="katalog-namen" placeholder="Artikel wählen …" aria-label="Artikel für ${esc(x.name)}" autocomplete="off">
+        <button class="btn" type="button" data-zuordnen>Zuordnen</button><button class="btn btn-quiet" type="button" data-weg>Lassen</button></div></li>`).join('');
+  };
+  if (!document.getElementById('katalog-namen')) {
+    const dl = document.createElement('datalist'); dl.id = 'katalog-namen';
+    dl.innerHTML = SHOP_ITEMS.map(i => `<option value="${esc(i.name)}">`).join(''); document.body.append(dl);
+  }
+  render();
+  ul.addEventListener('click', async e => {
+    const b = e.target.closest('button'); const row = b && b.closest('.unbekannt-row'); if (!row) return;
+    const key = row.dataset.key, x = list.find(v => v.key === key);
+    try {
+      if (b.hasAttribute('data-weg')) { await Store.api('/alexa-unbekannt/' + encodeURIComponent(key), { method: 'DELETE' }); toast('Okay, bleibt so'); }
+      else {
+        const wahl = row.querySelector('input').value.trim(); if (!wahl) return toast('Erst einen Artikel wählen.', true);
+        const r = await Store.api('/alexa-unbekannt/zuordnen', { method: 'POST', json: { key, artikel: wahl } });
+        toast(`${x.name} heißt jetzt ${r.artikel}`);
+      }
+      list = list.filter(v => v.key !== key); render();
+    } catch (err) { toast(err.message, true); }
+  });
+}
+
 // ---------- Benachrichtigungen (MHD-Erinnerung, Einkaufsliste) ----------
 const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 // Benachrichtigungen auf diesem Handy einschalten (fragt einmal um Erlaubnis)
@@ -295,6 +327,11 @@ async function viewSettings() {
       <h2 class="section-title">Alexa erkennt</h2>
       <p>Wer sich am Echo mit „Alexa, sag Inventar, ich bin …“ gemeldet hat, wird an der Stimme erkannt. Eine Stimme gehört fest zu einer Person; umstellen lässt sich das nur hier.</p>
       <ul id="alexa-voices" class="voice-list" aria-live="polite"><li class="sub">Wird geladen …</li></ul>
+      <div id="alexa-unbekannt" hidden>
+        <h2 class="section-title">Alexa hat nicht erkannt</h2>
+        <p>Das hat Alexa verstanden, aber im Katalog gibt es nichts dazu. Ordne es dem richtigen Artikel zu, dann klappt es beim nächsten Mal. Oder lass es, wie es ist.</p>
+        <ul class="voice-list unbekannt-list" aria-live="polite"></ul>
+      </div>
       <h2 class="section-title">Sicherungsdatei</h2>
       <p>Alles liegt online in eurer Familien-Datenbank. Zur Sicherheit kannst du trotzdem ab und zu eine Datei mit allen Kartons und Fotos speichern, z. B. auf dem PC.</p>
       <p class="sub">${last ? `Letzte Sicherung auf diesem Gerät: ${new Date(last).toLocaleString('de-DE')}` : 'Auf diesem Gerät noch keine Sicherung gemacht.'}</p>
@@ -307,6 +344,7 @@ async function viewSettings() {
   setupPush();
   setupFoodPrefs(app.querySelector('#food-prefs'));
   setupVoices(app.querySelector('#alexa-voices'));
+  setupUnbekannt(app.querySelector('#alexa-unbekannt'));
   app.querySelector('#theme-choice').addEventListener('change', e => {
     if (e.target.name !== 'theme') return;
     e.target.value === 'auto' ? localStorage.removeItem('theme') : localStorage.setItem('theme', e.target.value);

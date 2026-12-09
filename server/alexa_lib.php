@@ -63,9 +63,12 @@ function alexaVerify(string $raw): array {
 // ---------- Katalog (aus katalog.js) für saubere Namen und Kategorien ----------
 function alexaCatalog(): array {
   static $c = null; if ($c) return $c;
-  $js = (string)@file_get_contents(__DIR__ . '/katalog.js');
+  $js = (string)@file_get_contents(is_file(__DIR__ . '/katalog.js') ? __DIR__ . '/katalog.js' : dirname(__DIR__) . '/docs/katalog.js');   // Server: daneben, im Repo: docs/
   $kat = preg_match('/const SHOP_KATALOG = (\{.*?\});\n/s', $js, $m) ? json_decode($m[1], true) : [];
   $ali = preg_match('/const SHOP_ALIASE = (\{.*?\});\n/s', $js, $m) ? json_decode($m[1], true) : [];
+  global $DATA;
+  $eigen = [];
+  foreach (readFileJson($DATA . '/alias_eigene.json', []) as $a => $t) if (is_string($a) && is_string($t)) { $ali[$a] = $t; $eigen[alexaKey($a)] = $t; }   // in der App zugeordnet („Alexa hat nicht erkannt“)
   $byKey = []; $catOf = [];
   foreach ($kat as $cat => $names) foreach ($names as $n) { $byKey[alexaKey($n)] = $n; $catOf[$n] = $cat; }
   foreach ($ali as $a => $target) if (!isset($byKey[alexaKey($a)])) $byKey[alexaKey($a)] = $a;
@@ -77,7 +80,7 @@ function alexaCatalog(): array {
   $aliKey = []; foreach ($ali as $a => $t) if (isset($lower[mb_strtolower($t)]) && !isset($aliKey[alexaKey($a)])) $aliKey[alexaKey($a)] = $lower[mb_strtolower($t)];
   $sorten = preg_match('/const SHOP_SORTEN = (\{.*?\});\n/s', $js, $m) ? (json_decode($m[1], true) ?: []) : [];
   $namen = preg_match('/const SHOP_SORTEN_NAMEN = (\{.*?\});\n/s', $js, $m) ? (json_decode($m[1], true) ?: []) : [];
-  return $c = ['byKey' => $byKey, 'catOf' => $catOf, 'items' => $items, 'aliases' => $aliases, 'lower' => $lower, 'aliKey' => $aliKey, 'sorten' => $sorten, 'namen' => $namen];
+  return $c = ['byKey' => $byKey, 'catOf' => $catOf, 'items' => $items, 'aliases' => $aliases, 'lower' => $lower, 'aliKey' => $aliKey, 'sorten' => $sorten, 'namen' => $namen, 'eigen' => $eigen];
 }
 function alexaWords(string $s): array {
   $s = strtr(mb_strtolower($s), ['ä' => 'a', 'ö' => 'o', 'ü' => 'u', 'ß' => 'ss', 'é' => 'e', 'è' => 'e', 'á' => 'a', 'à' => 'a']);
@@ -193,7 +196,7 @@ function alexaParse(string $text): array {
   foreach (preg_split('/\s*(?:,|\bund\b|\bsowie\b|\bplus\b|\bauch\b)\s*/iu', mb_strtolower(trim($text))) as $roh)
     foreach (alexaAufteilen($roh, $cat['byKey'], $units) as $t) $teile[] = $t;
   foreach ($teile as $part) {
-    $part = trim(preg_replace('/^(?:noch|bitte|etwas|ein bisschen|neue[ns]?|frische[ns]?)\s+/u', '', trim($part)));
+    $part = trim(preg_replace('/^(?:(?:noch|bitte|etwas|ein bisschen|neue[ns]?|frische[ns]?)\s+)+/u', '', trim($part)));
     $part = trim(preg_replace('/\s+(?:bitte|noch)$/u', '', $part));
     if ($part === '') continue;
     $qty = 1;
@@ -205,7 +208,7 @@ function alexaParse(string $text): array {
       $out[] = ['name' => $tk[0], 'spec' => $tk[1], 'qty' => max(1, min(99, $qty)), 'cat' => $tk[2]];
       continue;
     }
-    $known = $cat['byKey'][alexaKey($part)] ?? null;
+    $known = $cat['eigen'][alexaKey($part)] ?? $cat['byKey'][alexaKey($part)] ?? null;   // selbst zugeordnete Wörter -> richtiger Artikelname
     $name = $known ?? mb_convert_case($part, MB_CASE_TITLE);
     $spec = '';
     if ($sp = alexaSorte($part)) { [$name, $spec] = $sp; }               // „Waldfruchtmarmelade“ -> Marmelade, Waldfrucht
@@ -219,9 +222,24 @@ function alexaJoin(array $names): string {
 }
 
 // ---------- Einkaufsliste ----------
+// merkt sich, was Alexa verstanden hat, aber nicht im Katalog steht (Einstellungen -> „Alexa hat nicht erkannt“)
+function alexaUnbekannt(array $items): void {
+  global $DATA, $EMAIL;
+  $neu = array_values(array_filter($items, fn($x) => ($x['cat'] ?? '') === '' && !str_starts_with($x['name'], 'TK-')));
+  if (!$neu) return;
+  withFile($DATA . '/alexa_unbekannt.json', function (&$u, &$ch) use ($neu, $EMAIL) {
+    foreach ($neu as $x) {
+      $k = alexaKey($x['name']); if ($k === '') continue;
+      $u[$k] = ['name' => $x['name'], 'anzahl' => (int)($u[$k]['anzahl'] ?? 0) + 1, 'zuletzt' => now(), 'wer' => $EMAIL];
+    }
+    uasort($u, fn($a, $b) => strcmp($b['zuletzt'], $a['zuletzt']));
+    $u = array_slice($u, 0, 100, true); $ch = true;
+  }, []);
+}
 // fügt die Artikel hinzu, schickt die Push-Nachricht und gibt den Satz für Alexa zurück
 function alexaAdd(array $items): string {
   $added = []; $said = [];
+  try { alexaUnbekannt($items); } catch (Throwable $e) { error_log('Alexa unbekannt: ' . $e->getMessage()); }
   db(function (&$d, &$ch) use ($items, &$added, &$said) {
     foreach ($items as $x) {
       $before = count($d['shopping'] ?? []);

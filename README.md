@@ -11,7 +11,7 @@ Produktsuche bei Open Food Facts (dorthin geht nur die Strichcode-Nummer).
 
 - `docs/` – die App (statische Dateien)
   - `store.js` – Anmeldung, Verbindung zum Server, Sicherung, Übernahme alter Handy-Daten
-  - `app.js` – Kartons, Anmeldung, Einstellungen · `vorrat.js` – Vorrat mit Scanner
+  - `app.js` – Kartons, Anmeldung, Einstellungen · `vorrat.js` (+ `vorrat-kochen.js`, `vorrat-scan.js`, `vorrat-bon.js`) – Vorrat mit Scanner
   - `sw.js` – App-Dateien offline zwischenspeichern. **Bei jeder Änderung `VERSION` hochzählen.**
 - `server/api.php` – der Server-Teil, liegt im Web-Ordner neben `index.html`
 - `server/user.php` – Familienmitglieder anlegen (nur in der Konsole)
@@ -77,3 +77,11 @@ und einer `kartons-config.php` daneben.
 ## Im Laden scannen
 
 Auf der Einkaufsliste „Im Laden scannen“: Packungen beim Einlegen in den Korb scannen (oder Namen eintippen). Stand der Artikel auf der Liste, wird er abgehakt; sonst kommt er trotzdem nach „Noch verräumen“. Zuhause im Vorrat nur noch den Ort antippen (Vorschlag nach Art des Artikels).
+
+## Werkzeuge
+
+- `powershell -File tools\deploy.ps1` – prüft Syntax und Alexa-Testsätze, erhöht die Cache-Version in `sw.js` und lädt App und Server-Teil hoch (`-NurPruefen` lädt nichts hoch).
+- `php tools\test_alexa.php` – prüft, wie gesprochene Sätze ausgewertet werden. Neuer Alexa-Fehler: Satz und erwartetes Ergebnis in die Liste eintragen.
+- `tools\sicherung.ps1` – wöchentliche Sicherung auf den PC (geplante Aufgabe „Inventar-Sicherung“); der Server legt zusätzlich täglich eine Kopie der Datenbank an.
+- Einstellungen → „Alexa hat nicht erkannt“: Wörter, die Alexa verstanden hat, aber nicht im Katalog stehen, lassen sich einem Artikel zuordnen (landet in `alias_eigene.json` auf dem Server).
+- `DESIGN.md` beschreibt Farben, Schrift, Abstände und Bausteine.

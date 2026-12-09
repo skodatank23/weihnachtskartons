@@ -455,6 +455,10 @@ input[type="date"]:focus-visible { outline: 2px solid var(--color-focus); outlin
 .voice-list { list-style: none; margin: var(--space-sm) 0 0; padding: 0; display: grid; }
 .voice-row { display: grid; grid-template-columns: 6.5rem 1fr auto; align-items: center; gap: var(--space-xs); min-height: var(--control-h); border-top: var(--rule-hair) solid var(--color-rule); }
 .voice-row:first-child { border-top: 0; }
+.unbekannt-row { display: grid; gap: var(--space-xs); padding-block: var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule); }
+.unbekannt-row:first-child { border-top: 0; }
+.unbekannt-acts { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.unbekannt-acts input { flex: 1 1 11rem; min-width: 0; min-height: var(--control-h); }
 .voice-name { font-weight: 600; }
 .voice-state { font-size: var(--text-sm); color: var(--color-muted); }
 
