@@ -198,7 +198,7 @@ function alexaParse(string $text): array {
   foreach ($teile as $part) {
     $part = trim(preg_replace('/^(?:(?:noch|bitte|etwas|ein bisschen|neue[ns]?|frische[ns]?)\s+)+/u', '', trim($part)));
     $part = trim(preg_replace('/\s+(?:bitte|noch)$/u', '', $part));
-    if ($part === '') continue;
+    if ($part === '' || preg_match('/^(?:was|etwas|sachen|was neues)$/u', $part)) continue;   // „ich will was auf die Liste setzen“: nachfragen, nicht „Was“ eintragen
     $qty = 1;
     if (preg_match('/^(\d+|' . implode('|', array_keys($num)) . ')\s+(?:' . $units . '\s+)?(.+)$/u', $part, $m)) {
       $qty = ctype_digit($m[1]) ? (int)$m[1] : $num[$m[1]]; $part = $m[2];

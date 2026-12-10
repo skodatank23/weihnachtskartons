@@ -22,6 +22,8 @@ $FAELLE = [
   'cinnamon toast crunch'                  => ['1 Cinnamon Toast Crunch'],
   'bitte noch milch'                       => ['1 Milch'],
   'orangensaft'                            => ['1 Orangensaft'],
+  'was'                                    => [],
+  'etwas'                                  => [],
 ];
 
 $fehler = 0;
