@@ -85,3 +85,4 @@ Auf der Einkaufsliste „Im Laden scannen“: Packungen beim Einlegen in den Kor
 - `tools\sicherung.ps1` – wöchentliche Sicherung auf den PC (geplante Aufgabe „Inventar-Sicherung“); der Server legt zusätzlich täglich eine Kopie der Datenbank an.
 - Einstellungen → „Alexa hat nicht erkannt“: Wörter, die Alexa verstanden hat, aber nicht im Katalog stehen, lassen sich einem Artikel zuordnen (landet in `alias_eigene.json` auf dem Server).
 - `DESIGN.md` beschreibt Farben, Schrift, Abstände und Bausteine.
+- `node tools\alexa_slots.js` – trägt alle Katalog- und Alias-Wörter in das Alexa-Sprachmodell ein (nötig, weil Alexa Wörter außerhalb der Liste gern als falsche Absicht versteht, z. B. „Butterkäse“ als Kochfrage). Danach Modell hochladen und „Build skill“.

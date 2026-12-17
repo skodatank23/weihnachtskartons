@@ -1,0 +1,41 @@
+// Gleicht die Artikelliste im Alexa-Sprachmodell (Slot-Typ ARTIKEL) mit dem Katalog ab.
+// Alexa erkennt als Artikel nur Wörter, die im Sprachmodell stehen; alles andere rät sie gern als falsche Absicht
+// (z. B. „Butterkäse“ -> Kochfrage). Darum kommen alle Katalognamen und Alias-Wörter aus docs/katalog.js hinein.
+// Aufruf:  node tools/alexa_slots.js     (danach das Sprachmodell in der Alexa-Konsole hochladen und „Build skill“)
+const fs = require('fs');
+const path = require('path');
+const root = path.resolve(__dirname, '..');
+const modelFile = path.join(root, 'alexa', 'sprachmodell-de.json');
+
+const raw = fs.readFileSync(modelFile, 'utf8');
+const crlf = raw.includes('\r\n');
+const model = JSON.parse(raw);
+const typ = model.interactionModel.languageModel.types.find(t => t.name === 'ARTIKEL');
+
+const js = fs.readFileSync(path.join(root, 'docs', 'katalog.js'), 'utf8');
+const lesen = name => JSON.parse(js.match(new RegExp('const ' + name + ' = (\\{.*?\\});\\n', 's'))[1]);
+const kat = lesen('SHOP_KATALOG'), ali = lesen('SHOP_ALIASE');
+
+const vorhanden = new Set();
+for (const v of typ.values) {
+  vorhanden.add(v.name.value.toLowerCase());
+  for (const s of v.name.synonyms || []) vorhanden.add(s.toLowerCase());
+}
+// Alexa mag keine Klammern, reine Zahlen oder Sonderzeichen in Slot-Werten
+const ok = s => /^\p{L}[\p{L}\p{N} '&.\-]*$/u.test(s) && s.length <= 60;
+let neu = 0;
+for (const n of [...Object.values(kat).flat(), ...Object.keys(ali)]) {
+  const k = n.toLowerCase();
+  if (vorhanden.has(k) || !ok(n)) continue;
+  typ.values.push({ name: { value: n } });
+  vorhanden.add(k); neu++;
+}
+
+// Ein Wert pro Zeile, damit die Datei lesbar und klein bleibt
+let text = JSON.stringify(model, null, 1);
+text = text.replace(/\{\n\s*"name": \{\n\s*"value": ("(?:[^"\\]|\\.)*")(?:,\n\s*"synonyms": (\[[^\]]*\]))?\n\s*\}\n\s*\}/g,
+  (_, v, syn) => `{"name": {"value": ${v}${syn ? ', "synonyms": ' + syn.replace(/\s*\n\s*/g, '') : ''}}}`);
+text += '\n';
+fs.writeFileSync(modelFile, crlf ? text.replace(/\n/g, '\r\n') : text);
+JSON.parse(fs.readFileSync(modelFile, 'utf8'));   // muss weiter gültig sein
+console.log(`${neu} neue Wörter, jetzt ${typ.values.length} Werte, Datei ${(fs.statSync(modelFile).size / 1024).toFixed(0)} KB`);
