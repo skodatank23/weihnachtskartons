@@ -1118,6 +1118,14 @@ if (($parts[0] ?? '') === 'pantry') {
     if ($x && findIdx($d['shopping'], 'id', $x['id']) < 0) $d['shopping'][] = $x;
     $ch = true; return ['ok' => true, 'rest' => 0];
   }));
+  // Anzahl im Korb direkt setzen (1 bis 99); weniger als 1 geht nicht, dafür gibt es „Entfernen“
+  if ($p1 === 'cart' && $p2 !== '' && $m === 'PUT') {
+    $b = body(); $n = max(1, min(99, (int)($b['qty'] ?? 1)));
+    out(db(function (&$d, &$ch) use ($p2, $n) {
+      $k = findIdx($d['pantry_inbox'] ?? [], 'id', $p2); if ($k < 0) fail('Nicht mehr im Korb.', 404);
+      $d['pantry_inbox'][$k]['qty'] = $n; $ch = true; return ['ok' => true, 'qty' => $n];
+    }));
+  }
   // Gekauftes mit einem Tipp einlagern (ohne Scannen; das MHD wird geschätzt und kann später am Posten genau eingetragen werden)
   if ($p1 === 'inbox' && $p2 !== '' && ($parts[3] ?? '') === 'store' && $m === 'POST') {
     $b = body();

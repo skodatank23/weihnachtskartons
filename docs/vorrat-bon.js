@@ -115,19 +115,37 @@ async function viewCart() {
     cartEl.innerHTML = korb.length ? `<div class="inbox-head"><h2 class="section-title">Im Korb <span class="count">${n}</span></h2></div>
       <ul class="lot-list">${korb.map(x => `<li class="lot inbox-row">
         <span class="lot-img">${x.img || ersatzBild(x.name)}</span>
-        <span class="lot-info"><span class="lot-name">${x.qty > 1 ? x.qty + '× ' : ''}${esc(x.name)}</span>
+        <span class="lot-info"><span class="lot-name">${esc(x.name)}</span>
           <span class="lot-meta">${x.liste ? 'von der Einkaufsliste abgehakt' : 'nicht auf der Liste'}</span></span>
-        <button class="btn btn-quiet btn-sm" type="button" data-weg="${esc(x.id)}" aria-label="${esc(x.name)} wieder aus dem Korb nehmen">${x.qty > 1 ? '−1' : 'Entfernen'}</button>
+        <span class="cart-acts"><span class="qty-step" role="group" aria-label="Anzahl ${esc(x.name)}">
+          <button class="btn btn-quiet btn-sm" type="button" data-minus="${esc(x.id)}" aria-label="eins weniger" ${x.qty <= 1 ? 'disabled' : ''}>−</button>
+          <input type="number" inputmode="numeric" min="1" max="99" value="${x.qty}" data-qty="${esc(x.id)}" aria-label="Anzahl">
+          <button class="btn btn-quiet btn-sm" type="button" data-plus="${esc(x.id)}" aria-label="eins mehr" ${x.qty >= 99 ? 'disabled' : ''}>+</button></span>
+        <button class="btn btn-quiet btn-sm" type="button" data-weg="${esc(x.id)}" aria-label="${esc(x.name)} wieder aus dem Korb nehmen">Entfernen</button></span>
       </li>`).join('')}</ul>
       <div class="actions"><a class="btn btn-primary" href="#/vorrat">Fertig, zuhause einlagern</a></div>` : '';
   };
+  // Anzahl setzen (Tippen ins Feld oder − / +)
+  const setQty = async (x, n) => {
+    n = Math.max(1, Math.min(99, Math.round(Number(n)) || 1)); if (n === x.qty) { render(); return; }
+    const alt = x.qty; x.qty = n; render();
+    try { await api('/pantry/cart/' + encodeURIComponent(x.id), { method: 'PUT', json: { qty: n } }); }
+    catch (err) { x.qty = alt; render(); toast(err.message, true); }
+  };
+  cartEl.addEventListener('change', e => {
+    const f = e.target.closest('[data-qty]'); if (!f) return;
+    const x = korb.find(k => k.id === f.dataset.qty); if (x) setQty(x, f.value);
+  });
   cartEl.addEventListener('click', async e => {
+    const pm = e.target.closest('[data-plus],[data-minus]');
+    if (pm) { const x = korb.find(k => k.id === (pm.dataset.plus || pm.dataset.minus)); if (x) setQty(x, x.qty + (pm.dataset.plus ? 1 : -1)); return; }
     const b = e.target.closest('[data-weg]'); if (!b) return;
     const x = korb.find(k => k.id === b.dataset.weg); if (!x) return;
     b.disabled = true;
     try {
-      await api('/pantry/cart/' + encodeURIComponent(x.id), { method: 'DELETE' });
-      if (x.qty > 1) x.qty--; else korb.splice(korb.indexOf(x), 1);
+      // ganz entfernen: so oft zurücknehmen, bis nichts mehr übrig ist (stand es auf der Liste, kommt es dorthin zurück)
+      for (let i = x.qty; i > 0; i--) await api('/pantry/cart/' + encodeURIComponent(x.id), { method: 'DELETE' });
+      korb.splice(korb.indexOf(x), 1);
       render();
     } catch (err) { toast(err.message, true); b.disabled = false; }
   });
