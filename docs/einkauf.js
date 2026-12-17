@@ -423,6 +423,7 @@ async function viewShop() {
       });
     } else if (add) {
       let name = add.dataset.add, sorte = add.dataset.spec || '';
+      if (typeof SHOP_ERSATZ !== 'undefined') { const e = Object.entries(SHOP_ERSATZ).find(([a]) => compact(a) === compact(name)); if (e) name = e[1]; }   // „Anni Wasser“ -> der Artikel dazu
       if (!sorte) { const sp = splitSorte(name); if (sp) { name = sp.name; sorte = sp.sorte; } }    // „Waldfruchtmarmelade“
       const cat = add.dataset.cat || catOf(name), ean = add.dataset.ean || '';
       const had = state.items.find(i => i.name.toLowerCase() === name.toLowerCase());

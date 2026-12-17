@@ -118,7 +118,7 @@ KATALOG = {
   'Schokoküsse': 'a few chocolate coated marshmallow treats', 'Torte': 'a slice of cream layer cake with berries', 'Eis am Stiel': 'a chocolate coated ice cream bar on a stick', 'Eiscreme': 'a plain tub of vanilla ice cream without text with a scoop',
  },
  'Getränke': {
-  'Wasser': 'a clear plastic water bottle without label', 'Sprudel': 'a glass bottle of sparkling water without label', 'Apfelsaft': 'a glass bottle of apple juice without label', 'Orangensaft': 'a glass of orange juice', 'Saft': 'a glass bottle of fruit juice without label',
+  'Wasser': 'a clear plastic water bottle without label', 'Mineralwasser Still - Quelle Löningen': 'a clear plastic water bottle without label', 'Saskia Mineralwasser Medium': 'a clear plastic water bottle without label', 'Sprudel': 'a glass bottle of sparkling water without label', 'Apfelsaft': 'a glass bottle of apple juice without label', 'Orangensaft': 'a glass of orange juice', 'Saft': 'a glass bottle of fruit juice without label',
   'Apfelschorle': 'a glass of apple spritzer with bubbles', 'Cola': 'a glass bottle of cola without label', 'Limonade': 'a glass of lemonade with a lemon slice', 'Bier': 'a brown beer bottle without label',
   'Wein': 'a bottle of red wine without label', 'Sekt': 'a bottle of sparkling wine without label',
   'Energydrink': 'a slim tall aluminum energy drink can without any logo or text, silver and blue', 'Eistee': 'a glass of iced tea with ice and a lemon slice', 'Tonic Water': 'a small glass bottle of tonic water without label', 'Multivitaminsaft': 'a glass of orange-yellow multivitamin juice',
@@ -166,8 +166,16 @@ KATALOG = {
  },
 }
 
+# Zusätzliche Wörter (Zimt-/Churros-Cerealien anderer Hersteller u. a.), kommen zu ALIASE und MARKEN dazu
+EXTRA = {'Schoko-Müsli':['Cini Minis Churros','Nestlé Cini Minis','Nestle Cini Minis','Nestlé Cini Minis Churros','Nestle Cini Minis Churros','Cini Minis Cerealien','Zimt Cerealien','Zimtcerealien','Zimt Chips','Zimtchips','Zimties','Zimt Flakes','Zimt Knusper','Zimtknusper','Zimt Churros','Churros Cerealien','Cinnamon Churros','Cinnamon Toast Crunch','Zimt Toasties']}
+
+# Persönliche Wörter der Familie: werden beim Eintragen gleich durch den richtigen Artikel ersetzt (ERSATZ, siehe katalog.js)
+ERSATZ = {'Anni Wasser': 'Mineralwasser Still - Quelle Löningen', 'Annis Wasser': 'Mineralwasser Still - Quelle Löningen', 'Hase Wasser': 'Mineralwasser Still - Quelle Löningen', 'Hasen Wasser': 'Mineralwasser Still - Quelle Löningen', 'Annett Wasser': 'Mineralwasser Still - Quelle Löningen', 'Annetts Wasser': 'Mineralwasser Still - Quelle Löningen', 'Lilli Wasser': 'Saskia Mineralwasser Medium', 'Lillis Wasser': 'Saskia Mineralwasser Medium', 'Lillien Wasser': 'Saskia Mineralwasser Medium', 'Lilliens Wasser': 'Saskia Mineralwasser Medium', 'Lilly Wasser': 'Saskia Mineralwasser Medium'}
+
 # Markennamen und andere Wörter -> Katalogartikel (für Bild und Kategorie). Angezeigt wird, was getippt wurde.
 ALIASE = {
+ 'Mineralwasser Still - Quelle Löningen': ['Anni Wasser','Annis Wasser','Hase Wasser','Hasen Wasser','Annett Wasser','Annetts Wasser','Quelle Löningen'],
+ 'Saskia Mineralwasser Medium': ['Lilli Wasser','Lillis Wasser','Lillien Wasser','Lilliens Wasser','Lilly Wasser','Saskia Wasser','Saskia Medium'],
  'Energydrink': ['Red Bull', 'RedBull', 'Monster', 'Monster Energy', 'Rockstar', 'Energy', 'Energy Drink', 'Effect'],
  'Cola': ['Coca-Cola', 'Coca Cola', 'Coke', 'Pepsi', 'Spezi', 'Mezzo Mix', 'Fritz-Kola', 'Afri Cola'],
  'Limonade': ['Fanta', 'Sprite', '7up', 'Bionade', 'Club-Mate', 'Mate', 'Brause', 'Zitronenlimonade'],
@@ -340,6 +348,8 @@ if __name__ == '__main__':
     keys = [key(n) for n in names]; dk = {k for k in keys if keys.count(k) > 1}; assert not dk, dk
     import sys; sys.path.insert(0, here)
     from marken import MARKEN                            # große Markenliste (tools/marken.py)
+    for target, al in EXTRA.items():
+        ALIASE[target] = ALIASE.get(target, []) + [m for m in al if m not in ALIASE.get(target, [])]
     for target, al in MARKEN.items():
         ALIASE.setdefault(target, [])
         ALIASE[target] = ALIASE[target] + [m for m in al if m not in ALIASE[target]]
@@ -355,6 +365,7 @@ if __name__ == '__main__':
           '// Katalog der Einkaufsliste, Markennamen/Synonyme und welche Artikel ein Katalogbild haben (photos/katalog/<schluessel>.jpg).\n'
           'const SHOP_KATALOG = ' + json.dumps({c: list(v) for c, v in KATALOG.items()}, ensure_ascii=False) + ';\n'
           'const SHOP_ALIASE = ' + json.dumps(alias_keys, ensure_ascii=False) + ';\n'
+          'const SHOP_ERSATZ = ' + json.dumps(ERSATZ, ensure_ascii=False) + ';\n'
           'const SHOP_BILDER = new Set(' + json.dumps(bilder) + ');\n'
           'const SHOP_SORTEN = ' + json.dumps({k: v for k, v in SORTEN.items() if k in names}, ensure_ascii=False) + ';\n'
           'const SHOP_SORTEN_NAMEN = ' + json.dumps(SORTEN_NAMEN, ensure_ascii=False) + ';\n')

@@ -68,6 +68,7 @@ function alexaCatalog(): array {
   $ali = preg_match('/const SHOP_ALIASE = (\{.*?\});\n/s', $js, $m) ? json_decode($m[1], true) : [];
   global $DATA;
   $eigen = [];
+  if (preg_match('/const SHOP_ERSATZ = (\{.*?\});\n/s', $js, $m) && is_array($er = json_decode($m[1], true))) foreach ($er as $a => $t) $eigen[alexaKey((string)$a)] = (string)$t;   // Familien-Wörter aus katalog.js
   foreach (readFileJson($DATA . '/alias_eigene.json', []) as $a => $t) if (is_string($a) && is_string($t)) { $ali[$a] = $t; $eigen[alexaKey($a)] = $t; }   // in der App zugeordnet („Alexa hat nicht erkannt“)
   $byKey = []; $catOf = [];
   foreach ($kat as $cat => $names) foreach ($names as $n) { $byKey[alexaKey($n)] = $n; $catOf[$n] = $cat; }
