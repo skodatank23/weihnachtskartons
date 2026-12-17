@@ -50,9 +50,24 @@ for (const b of traeger) for (const p1 of ['{menge} {artikel}', '{menge} {einhei
   for (const p3 of ['{menge_c} {artikel_c}', '{menge_c} {einheit_c} {artikel_c}']) neu.add(b.replace('{artikel}', `${p1} und ${p2} und ${p3}`));
 add.samples = [...basis, ...[...neu].filter(s => !basis.includes(s))];
 
+// --- UseItemIntent: Stück oder Gramm/Liter aus dem Vorrat abbuchen („streiche 1 Hase Wasser“, „ziehe 200 Gramm Mehl ab“) ---
+const mit = ['{menge} {artikel}', '{menge} {einheit} {artikel}'];
+const use = new Set();
+for (const m of mit) {
+  for (const v of ['streich', 'streiche', 'buch', 'buche', 'verbrauch', 'verbrauche']) use.add(`${v} ${m}`);
+  for (const v of ['zieh', 'ziehe', 'buch', 'buche']) use.add(`${v} ${m} ab`);
+  use.add(`${m} abziehen`); use.add(`nimm ${m} aus dem vorrat`); use.add(`nimm ${m} aus dem inventar`); use.add(`nimm ${m} raus`);
+  for (const v of ['genommen', 'verbraucht', 'benutzt', 'rausgenommen', 'gebraucht']) use.add(`ich habe ${m} ${v}`);
+}
+for (const v of ['genommen', 'verbraucht', 'rausgenommen', 'aufgebraucht']) use.add(`ich habe {artikel} ${v}`);
+use.add('ich habe {artikel} aus dem vorrat genommen');
+lm.intents = lm.intents.filter(i => i.name !== 'UseItemIntent');
+lm.intents.push({ name: 'UseItemIntent', slots: [slot('artikel', 'ARTIKEL'), slot('menge', 'AMAZON.NUMBER'), slot('einheit', 'EINHEIT')], samples: [...use] });
+
 let text = JSON.stringify(model, null, 1);
 text = text.replace(/\{\n\s*"name": \{\n\s*"value": ("(?:[^"\\]|\\.)*")(?:,\n\s*"synonyms": (\[[^\]]*\]))?\n\s*\}\n\s*\}/g,
   (_, v, syn) => `{"name": {"value": ${v}${syn ? ', "synonyms": ' + syn.replace(/\s*\n\s*/g, '') : ''}}}`) + '\n';
 fs.writeFileSync(modelFile, crlf ? text.replace(/\n/g, '\r\n') : text);
 JSON.parse(fs.readFileSync(modelFile, 'utf8'));
+console.log(`UseItemIntent: ${use.size} Sätze`);
 console.log(`AddItemsIntent: ${basis.length} Grundsätze + ${add.samples.length - basis.length} mit Mengen; ${Object.keys(einheiten).length} Einheiten`);

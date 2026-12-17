@@ -1087,6 +1087,68 @@
       "{artikel} habe ich",
       "{artikel} hab ich"
      ]
+    },
+    {
+     "name": "UseItemIntent",
+     "slots": [
+      {
+       "name": "artikel",
+       "type": "ARTIKEL"
+      },
+      {
+       "name": "menge",
+       "type": "AMAZON.NUMBER"
+      },
+      {
+       "name": "einheit",
+       "type": "EINHEIT"
+      }
+     ],
+     "samples": [
+      "streich {menge} {artikel}",
+      "streiche {menge} {artikel}",
+      "buch {menge} {artikel}",
+      "buche {menge} {artikel}",
+      "verbrauch {menge} {artikel}",
+      "verbrauche {menge} {artikel}",
+      "zieh {menge} {artikel} ab",
+      "ziehe {menge} {artikel} ab",
+      "buch {menge} {artikel} ab",
+      "buche {menge} {artikel} ab",
+      "{menge} {artikel} abziehen",
+      "nimm {menge} {artikel} aus dem vorrat",
+      "nimm {menge} {artikel} aus dem inventar",
+      "nimm {menge} {artikel} raus",
+      "ich habe {menge} {artikel} genommen",
+      "ich habe {menge} {artikel} verbraucht",
+      "ich habe {menge} {artikel} benutzt",
+      "ich habe {menge} {artikel} rausgenommen",
+      "ich habe {menge} {artikel} gebraucht",
+      "streich {menge} {einheit} {artikel}",
+      "streiche {menge} {einheit} {artikel}",
+      "buch {menge} {einheit} {artikel}",
+      "buche {menge} {einheit} {artikel}",
+      "verbrauch {menge} {einheit} {artikel}",
+      "verbrauche {menge} {einheit} {artikel}",
+      "zieh {menge} {einheit} {artikel} ab",
+      "ziehe {menge} {einheit} {artikel} ab",
+      "buch {menge} {einheit} {artikel} ab",
+      "buche {menge} {einheit} {artikel} ab",
+      "{menge} {einheit} {artikel} abziehen",
+      "nimm {menge} {einheit} {artikel} aus dem vorrat",
+      "nimm {menge} {einheit} {artikel} aus dem inventar",
+      "nimm {menge} {einheit} {artikel} raus",
+      "ich habe {menge} {einheit} {artikel} genommen",
+      "ich habe {menge} {einheit} {artikel} verbraucht",
+      "ich habe {menge} {einheit} {artikel} benutzt",
+      "ich habe {menge} {einheit} {artikel} rausgenommen",
+      "ich habe {menge} {einheit} {artikel} gebraucht",
+      "ich habe {artikel} genommen",
+      "ich habe {artikel} verbraucht",
+      "ich habe {artikel} rausgenommen",
+      "ich habe {artikel} aufgebraucht",
+      "ich habe {artikel} aus dem vorrat genommen"
+     ]
     }
    ],
    "types": [

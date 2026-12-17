@@ -602,10 +602,8 @@ function alexaUnterbegriffe(string $q): array {
 
 // „Haben wir Nudeln?“ → „Ja, in der Vorratskammer.“ / „Nein.“ (+ Rückfrage im Handler); $missing sammelt, was fehlt.
 // $nennen: bei mehreren gefragten Artikeln den Namen voranstellen („Milch: ja, im Kühlschrank.“)
-function alexaCheckOne(array $d, string $q, string $ort, array &$missing, bool $nennen = false): string {
-  $name = alexaParse($q)[0]['name'] ?? $q;
-  $pre = $nennen ? "$name: " : '';
-  $ja = $nennen ? 'ja' : 'Ja'; $nein = $nennen ? 'nein' : 'Nein';
+// Passt ein Vorratsartikel zu dem, wonach gefragt wurde? Gibt [direkt, passt] zurück (zwei Prüf-Funktionen für Einträge aus alexaStock)
+function alexaStockMatcher(string $q): array {
   $unter = alexaUnterbegriffe($q);
   // Treffer im Namen; steckt der Begriff nur mitten in einem Wort („Alpenmilch“), zählt er nur,
   // wenn der Katalog nichts anderes sagt (Milka Alpenmilch ist Schokolade, keine Milch)
@@ -626,6 +624,91 @@ function alexaCheckOne(array $d, string $q, string $ort, array &$missing, bool $
     foreach ($unter as $u) if (alexaMatches($e['name'], $u) || ($kat !== '' && alexaMatches($kat, $u))) return true;
     return false;
   };
+  return [$direct, $match];
+}
+// Packungsgröße aus dem Produkt („1000g“, „0,5 l“, „750 ml“, „200 gram“) -> ['g'|'ml', Menge] oder null
+function alexaPackGroesse(string $q): ?array {
+  if (!preg_match('/^\s*([\d.,]+)\s*(kg|g|gr|gram|gramm|l|ml|cl)\b/iu', $q, $m)) return null;
+  $v = (float)str_replace(',', '.', $m[1]); $u = mb_strtolower($m[2]);
+  $f = ['kg' => ['g', 1000], 'g' => ['g', 1], 'gr' => ['g', 1], 'gram' => ['g', 1], 'gramm' => ['g', 1], 'l' => ['ml', 1000], 'ml' => ['ml', 1], 'cl' => ['ml', 10]][$u];
+  return $v > 0 ? [$f[0], $v * $f[1]] : null;
+}
+function alexaMasseSagen(float $v, string $basis): string {
+  if ($basis === 'g') return $v >= 1000 ? alexaZahlText($v / 1000) . ' Kilo' : alexaZahlText($v) . ' Gramm';
+  return $v >= 1000 ? alexaZahlText($v / 1000) . ' Liter' : alexaZahlText($v) . ' Milliliter';
+}
+// „Streiche 1 Hase Wasser“ / „ziehe 200 Gramm Mehl ab“ / „ich habe eine Cola genommen“:
+// Stück aus dem Vorrat abbuchen (älteste Packung zuerst), bei Gramm/Liter den Rest der angebrochenen Packung merken
+function alexaVorratNehmen(string $slot, float $menge, string $einheit = ''): void {
+  $x = alexaParse($slot)[0] ?? null;
+  if (!$x) alexaSay('Was hast du genommen?', false, 'Sag zum Beispiel: streiche eine Cola.');
+  $name = $x['name'];
+  $mass = ALEXA_MASSE[mb_strtolower(trim($einheit))] ?? null;
+  if (!$mass && trim($einheit) !== '' && preg_match('/^(halb|viertel|anderthalb|eineinhalb|dreiviertel)/iu', $einheit)) {   // „halbes Kilo“
+    $r = alexaMengeLesen('ein ' . $einheit . ' x');
+    if ($r && preg_match('/^([\d,.]+)\s*(g|ml|kg|l)$/', (string)$r['spec'], $mm)) { $mass = [in_array($mm[2], ['kg', 'g'], true) ? 'g' : 'ml', in_array($mm[2], ['kg', 'l'], true) ? 1000 : 1]; $menge = (float)str_replace(',', '.', $mm[1]); }
+  }
+  $n = max(1, min((int)round($menge), 99));
+  $d = dbRead(); [$direct, $match] = alexaStockMatcher($name);
+  $hits = array_values(array_filter(alexaStock($d), $match));
+  if (count($hits) > 1) {       // ein genau passender Name gewinnt, sonst nachfragen
+    $exact = array_values(array_filter($hits, fn($e) => alexaKey($e['name']) === alexaKey($name)));
+    if (count($exact) === 1) $hits = $exact;
+  }
+  if (!$hits) alexaSay($name . ' ist nicht im Vorrat.');
+  if (count($hits) > 1) alexaSay('Da passen mehrere: ' . alexaJoin(array_map(fn($e) => $e['name'], array_slice($hits, 0, 4))) . '. Sag es bitte genauer.', false, 'Welches meinst du?');
+  $e = $hits[0]; $prod = null;
+  foreach ($d['pantry_products'] ?? [] as $p) if (trim((string)($p['name'] ?? '')) === $e['name'] && (string)($p['brand'] ?? '') === $e['brand']) { $prod = $p; break; }
+  $ean = $prod['ean'] ?? '';
+  // Ende: wie viel ist noch da, bei Leer Angebot für die Einkaufsliste
+  $ende = function (string $satz, bool $leer) use ($d, $e): void {
+    if (!$leer) alexaSay($satz);
+    foreach ($d['shopping'] ?? [] as $s) if (alexaKey($s['name']) === alexaKey($e['name'])) alexaSay($satz . ' Das war das letzte. Es steht schon auf der Einkaufsliste.');
+    alexaSay($satz . ' Das war das letzte. Soll ich ' . $e['name'] . ' auf die Einkaufsliste setzen?', false, 'Soll ich es auf die Einkaufsliste setzen? Sag ja oder nein.', ['angebot' => [$e['name']]]);
+  };
+
+  if ($mass) {                  // Gramm/Liter von einer Packung abziehen
+    $size = alexaPackGroesse((string)($prod['quantity'] ?? ''));
+    if (!$size || $size[0] !== $mass[0]) alexaSay('Von ' . $e['name'] . ' kenne ich die Packungsgröße in ' . ($mass[0] === 'g' ? 'Gramm' : 'Litern') . ' nicht. Sag einfach: streiche eine ' . $e['name'] . '.');
+    $amount = $menge * $mass[1]; $left = $amount; $rest = 0.0; $packs = 0;
+    db(function (&$dd, &$ch) use ($ean, $size, &$left, &$rest, &$packs) {
+      while ($left > 0) {
+        $c = array_values(array_filter($dd['pantry_items'], fn($l) => $l['ean'] === $ean));
+        if (!$c) break;
+        usort($c, fn($a, $b) => isset($b['rest']) <=> isset($a['rest']));       // angebrochene zuerst
+        if (!isset($c[0]['rest'])) { $c = array_values(array_filter($dd['pantry_items'], fn($l) => $l['ean'] === $ean)); lotSort($c); }
+        $i = findIdx($dd['pantry_items'], 'id', $c[0]['id']);
+        if ($dd['pantry_items'][$i]['qty'] > 1) $i = splitLot($dd, $i, 1);
+        $have = (float)($dd['pantry_items'][$i]['rest'] ?? $size[1]);
+        if ($left >= $have) { $left -= $have; array_splice($dd['pantry_items'], $i, 1); logUse($dd, $ean, 1, 'used'); $packs++; }
+        else { $dd['pantry_items'][$i]['rest'] = $have - $left; $left = 0; }
+        $ch = true;
+      }
+      checkMin($dd, $ean);
+      foreach ($dd['pantry_items'] as $l) if ($l['ean'] === $ean) $rest += isset($l['rest']) ? (float)$l['rest'] : $size[1] * $l['qty'];
+    });
+    $got = $amount - $left;
+    if ($got <= 0) alexaSay($e['name'] . ' ist nicht mehr da.');
+    $satz = 'Okay, ' . alexaMasseSagen($got, $mass[0]) . ' ' . $e['name'] . ' abgezogen.' . ($left > 0 ? ' Mehr war nicht da.' : '');
+    if ($rest > 0) $satz .= ' Es sind noch ' . alexaMasseSagen($rest, $mass[0]) . ' da.';
+    $ende($satz, $rest <= 0);
+  }
+
+  $got = 0; $rest = 0;
+  db(function (&$dd, &$ch) use ($ean, $n, &$got, &$rest) {
+    $before = stockOf($dd, $ean); takeFefo($dd, $ean, $n, 'used');
+    $rest = stockOf($dd, $ean); $got = $before - $rest; if ($got) $ch = true;
+  });
+  if (!$got) alexaSay($e['name'] . ' ist nicht mehr da.');
+  $satz = 'Okay, ' . alexaMenge($got, $e['name']) . ' rausgenommen.' . ($got < $n ? ' Mehr waren nicht da.' : '');
+  if ($rest > 0) $satz .= $rest === 1 ? ' Es ist noch eins da.' : " Es sind noch $rest da.";
+  $ende($satz, $rest <= 0);
+}
+function alexaCheckOne(array $d, string $q, string $ort, array &$missing, bool $nennen = false): string {
+  $name = alexaParse($q)[0]['name'] ?? $q;
+  $pre = $nennen ? "$name: " : '';
+  $ja = $nennen ? 'ja' : 'Ja'; $nein = $nennen ? 'nein' : 'Nein';
+  [$direct, $match] = alexaStockMatcher($q);
   $all = array_values(array_filter(alexaStock($d), $match));
   $hits = $ort === '' ? $all : array_values(array_filter(alexaStock($d, $ort), $match));
   if ($hits) {
@@ -948,6 +1031,11 @@ function alexaHandle(string $raw, bool $verify = true): void {
       $sentences[] = ucfirst(alexaOrt($o)) . ': ' . $say(array_slice($list, 0, 15)) . (count($list) > 15 ? ' und noch ' . (count($list) - 15) . ' weitere' : '') . '.';
     }
     alexaSay(implode(' ', $sentences) . $extra);
+  }
+  if ($intent === 'UseItemIntent') {
+    $sl = $req['request']['intent']['slots'] ?? [];
+    $m = trim((string)($sl['menge']['value'] ?? ''));
+    alexaVorratNehmen($slot, is_numeric($m) ? (float)$m : 1.0, trim((string)($sl['einheit']['value'] ?? '')));
   }
   if ($intent === 'RemoveItemIntent') {
     $items = alexaParse($slot); $gone = [];

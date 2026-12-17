@@ -86,4 +86,4 @@ Auf der Einkaufsliste „Im Laden scannen“: Packungen beim Einlegen in den Kor
 - Einstellungen → „Alexa hat nicht erkannt“: Wörter, die Alexa verstanden hat, aber nicht im Katalog stehen, lassen sich einem Artikel zuordnen (landet in `alias_eigene.json` auf dem Server).
 - `DESIGN.md` beschreibt Farben, Schrift, Abstände und Bausteine.
 - `node tools\alexa_slots.js` – trägt alle Katalog- und Alias-Wörter in das Alexa-Sprachmodell ein (nötig, weil Alexa Wörter außerhalb der Liste gern als falsche Absicht versteht, z. B. „Butterkäse“ als Kochfrage). Danach Modell hochladen und „Build skill“.
-- `node tools\alexa_mengen.js` – erzeugt im Sprachmodell die Sätze mit Mengen und Einheiten („setz zwei Liter Milch und 500 Gramm Mehl auf die Liste“). Ohne diese Felder wirft Alexa Zahlen weg. Danach Modell hochladen und „Build skill“.
+- `node tools\alexa_mengen.js` – erzeugt im Sprachmodell die Sätze mit Mengen und Einheiten sowie „streiche 1 Hase Wasser“ / „ziehe 200 Gramm Mehl ab“ (Vorrat abbuchen) („setz zwei Liter Milch und 500 Gramm Mehl auf die Liste“). Ohne diese Felder wirft Alexa Zahlen weg. Danach Modell hochladen und „Build skill“.
