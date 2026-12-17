@@ -180,39 +180,101 @@ function alexaTrennen(string $part, array $byKey): array {
 function alexaAufteilen(string $raw, array $byKey, string $units): array {
   $raw = trim($raw);
   if ($raw === '' || alexaTiefkuehl($raw) || alexaSorte($raw)) return [$raw];
-  $stuecke = preg_split('/(?<=\p{L})\s+(?=(?:\d+|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|zwölf)\s+(?:' . $units . '\s+)?+\p{L}{3,})/u', $raw) ?: [$raw];
+  $stuecke = preg_split('/(?<=\p{L})\s+(?=(?:\d+(?:\.\d+)?|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|zwölf)\s+(?:' . $units . '\s+)?+\p{L}{3,})/u', $raw) ?: [$raw];
   $out = [];
   foreach ($stuecke as $s) foreach (alexaTrennen($s, $byKey) as $t) $out[] = $t;
   return $out;
 }
 
+// ---------- Mengen und Einheiten ----------
+// Gewichte und Hohlmaße -> Grundeinheit (g, ml) und Faktor; Stückangaben zählen als Anzahl
+const ALEXA_MASSE = ['gramm' => ['g', 1], 'gr' => ['g', 1], 'g' => ['g', 1], 'kilo' => ['g', 1000], 'kilogramm' => ['g', 1000], 'kg' => ['g', 1000], 'pfund' => ['g', 500],
+  'liter' => ['ml', 1000], 'l' => ['ml', 1000], 'milliliter' => ['ml', 1], 'ml' => ['ml', 1], 'zentiliter' => ['ml', 10], 'cl' => ['ml', 10], 'deziliter' => ['ml', 100]];
+const ALEXA_STUECK = 'packung(?:en)?|pack(?:ungen|s)?|paket(?:e)?|flasche(?:n)?|dose(?:n)?|stück(?:e)?|stk|beutel|tüte(?:n)?|kiste(?:n)?|kasten|kästen|glas|gläser|becher|rolle(?:n)?|tafel(?:n)?|bund|bunde|kopf|köpfe|netz(?:e)?|schale(?:n)?|tube(?:n)?|riegel|sack|säcke|karton(?:s)?|stange(?:n)?|mal|x|dutzend';
+function alexaEinheiten(): string {
+  return '(?:' . implode('|', array_map(fn($k) => preg_quote((string)$k, '/'), array_keys(ALEXA_MASSE))) . '|scheibe(?:n)?|' . ALEXA_STUECK . ')';
+}
+// „fünfundzwanzig“ -> 25, „zweihundertfünfzig“ -> 250 (Alexa schreibt meist Ziffern, aber nicht immer)
+function alexaZahlWort(string $w): ?int {
+  static $z = ['null' => 0, 'ein' => 1, 'eins' => 1, 'eine' => 1, 'einen' => 1, 'einem' => 1, 'einer' => 1, 'zwei' => 2, 'drei' => 3, 'vier' => 4, 'fünf' => 5, 'sechs' => 6, 'sieben' => 7,
+    'acht' => 8, 'neun' => 9, 'zehn' => 10, 'elf' => 11, 'zwölf' => 12, 'dreizehn' => 13, 'vierzehn' => 14, 'fünfzehn' => 15, 'sechzehn' => 16, 'siebzehn' => 17, 'achtzehn' => 18,
+    'neunzehn' => 19, 'zwanzig' => 20, 'dreißig' => 30, 'dreissig' => 30, 'vierzig' => 40, 'fünfzig' => 50, 'sechzig' => 60, 'siebzig' => 70, 'achtzig' => 80, 'neunzig' => 90];
+  $w = mb_strtolower(trim($w)); if ($w === '') return null;
+  if (isset($z[$w])) return $z[$w];
+  if (($p = mb_strpos($w, 'hundert')) !== false) {
+    $l = mb_substr($w, 0, $p); $r = mb_substr($w, $p + 7);
+    $h = $l === '' ? 1 : ($z[$l] ?? null); if ($h === null || $h < 1 || $h > 9) return null;
+    $rest = $r === '' ? 0 : alexaZahlWort($r); if ($rest === null || $rest >= 100) return null;
+    return $h * 100 + $rest;
+  }
+  if (preg_match('/^(.+?)und(.+)$/u', $w, $m)) {
+    $e = $z[$m[1]] ?? null; $t = $z[$m[2]] ?? null;
+    if ($e !== null && $e >= 1 && $e <= 9 && $t !== null && $t >= 20 && $t % 10 === 0) return $e + $t;
+  }
+  return null;
+}
+function alexaZahlText(float $v): string { return rtrim(rtrim(number_format($v, 2, ',', ''), '0'), ','); }
+// Mengenangabe am Anfang lesen („zwei“, „500 Gramm“, „ein halbes Kilo“, „1,5 Liter“, „ein Dutzend“).
+// Rückgabe: ['qty' => Anzahl, 'spec' => Angabe für die Liste („500 g“), 'sag' => zum Vorlesen („500 Gramm“), 'rest' => der Artikel] oder null
+function alexaMengeLesen(string $p): ?array {
+  $e = alexaEinheiten(); $v = null; $unit = ''; $rest = '';
+  if (preg_match('/^(?:ein|eine|einen)\s+(halbe[rsn]?|viertel)\s+(?!' . $e . '\s)(.+)$/u', $p, $m)) {                // „eine halbe Gurke“ (ohne Einheit)
+    $t = str_starts_with($m[1], 'halb') ? 'eine halbe' : 'ein Viertel'; $k = str_starts_with($m[1], 'halb') ? '1/2' : '1/4';
+    return ['qty' => 1, 'spec' => $k, 'sag' => $t, 'rest' => trim($m[2])];
+  }
+  if (preg_match('/^(?:(ein|eine|einen|drei)\s+)?(halb\p{L}*|viertel|dreiviertel|anderthalb|\p{L}*einhalb)\s+(' . $e . ')(?=\s)\s+(.+)$/u', $p, $m)) {   // Brüche
+    $f = $m[2];
+    if (str_starts_with($f, 'halb')) $v = 0.5;
+    elseif ($f === 'viertel') $v = $m[1] === 'drei' ? 0.75 : 0.25;
+    elseif ($f === 'dreiviertel') $v = 0.75;
+    elseif ($f === 'anderthalb') $v = 1.5;
+    elseif (preg_match('/^(\p{L}+)einhalb$/u', $f, $q) && ($n = alexaZahlWort($q[1])) !== null) $v = $n + 0.5;
+    if ($v === null) return null;
+    $unit = $m[3]; $rest = $m[4];
+  } elseif (preg_match('/^(\d+(?:\.\d+)?)(?:\s*(' . $e . ')(?=\s)|\s)\s*(.+)$/u', $p, $m)) {                     // Ziffern
+    $v = (float)$m[1]; $unit = $m[2]; $rest = $m[3];
+  } elseif (preg_match('/^(\p{L}+)\s+(' . $e . ')(?=\s)\s+(.+)$/u', $p, $m) && ($n = alexaZahlWort($m[1])) !== null) {   // Zahlwort + Einheit
+    $v = (float)$n; $unit = $m[2]; $rest = $m[3];
+  } elseif (preg_match('/^(\p{L}+)\s+(.+)$/u', $p, $m) && ($n = alexaZahlWort($m[1])) !== null) {                // nur Zahlwort
+    $v = (float)$n; $rest = $m[2];
+  } else return null;
+  $rest = trim($rest); if ($rest === '' || $v <= 0) return null;
+  if (isset(ALEXA_MASSE[$unit])) {
+    [$base, $faktor] = ALEXA_MASSE[$unit]; $gesamt = $v * $faktor;
+    if ($base === 'g') { $gross = $gesamt >= 1000; $zahl = alexaZahlText($gross ? $gesamt / 1000 : $gesamt); $kurz = $zahl . ($gross ? ' kg' : ' g'); $lang = $zahl . ($gross ? ' Kilo' : ' Gramm'); }
+    else { $gross = $gesamt >= 1000; $zahl = alexaZahlText($gross ? $gesamt / 1000 : $gesamt); $kurz = $zahl . ($gross ? ' l' : ' ml'); $lang = $zahl . ($gross ? ' Liter' : ' Milliliter'); }
+    return ['qty' => 1, 'spec' => $kurz, 'sag' => $lang, 'rest' => $rest];
+  }
+  if (str_starts_with($unit, 'scheibe')) { $t = alexaZahlText($v) . ' Scheiben'; return ['qty' => 1, 'spec' => $t, 'sag' => $t, 'rest' => $rest]; }
+  if ($unit === 'dutzend') $v *= 12;
+  return ['qty' => max(1, min(99, (int)round($v))), 'spec' => '', 'sag' => '', 'rest' => $rest];
+}
+
 // „milch und zwei packungen eier sowie brot“ -> [[Milch,1],[Eier,2],[Brot,1]]
 function alexaParse(string $text): array {
-  $num = ['ein' => 1, 'eine' => 1, 'einen' => 1, 'eins' => 1, 'zwei' => 2, 'drei' => 3, 'vier' => 4, 'fünf' => 5, 'sechs' => 6, 'sieben' => 7, 'acht' => 8,
-    'neun' => 9, 'zehn' => 10, 'elf' => 11, 'zwölf' => 12, 'zwanzig' => 20, 'dreißig' => 30];
-  $units = '(?:packung(?:en)?|pack(?:ungen)?|flasche(?:n)?|dose(?:n)?|stück|beutel|tüte(?:n)?|kiste(?:n)?|kasten|kästen|glas|gläser|becher|liter|rolle(?:n)?|mal|x)';
+  $units = alexaEinheiten();
   $cat = alexaCatalog(); $out = [];
   $teile = [];
-  foreach (preg_split('/\s*(?:,|\bund\b|\bsowie\b|\bplus\b|\bauch\b)\s*/iu', mb_strtolower(trim($text))) as $roh)
+  $text = preg_replace('/(\d)\s*(?:,|komma)\s*(\d)/u', '$1.$2', mb_strtolower(trim($text)));
+  $text = preg_replace('/\b(\p{L}+)\s+hundert\b/u', '$1hundert', $text);                                    // „fünf hundert“ -> „fünfhundert“       // „1,5 Liter“: Komma ist keine Trennung
+  foreach (preg_split('/\s*(?:,|\bund\b|\bsowie\b|\bplus\b|\bauch\b)\s*/iu', $text) as $roh)
     foreach (alexaAufteilen($roh, $cat['byKey'], $units) as $t) $teile[] = $t;
   foreach ($teile as $part) {
     $part = trim(preg_replace('/^(?:(?:noch|bitte|etwas|ein bisschen|neue[ns]?|frische[ns]?)\s+)+/u', '', trim($part)));
     $part = trim(preg_replace('/\s+(?:bitte|noch)$/u', '', $part));
     if ($part === '' || preg_match('/^(?:was|etwas|sachen|was neues)$/u', $part)) continue;   // „ich will was auf die Liste setzen“: nachfragen, nicht „Was“ eintragen
-    $qty = 1;
-    if (preg_match('/^(\d+|' . implode('|', array_keys($num)) . ')\s+(?:' . $units . '\s+)?(.+)$/u', $part, $m)) {
-      $qty = ctype_digit($m[1]) ? (int)$m[1] : $num[$m[1]]; $part = $m[2];
-    }
+    $qty = 1; $mspec = ''; $msag = '';
+    if ($mg = alexaMengeLesen($part)) { $qty = $mg['qty']; $mspec = $mg['spec']; $msag = $mg['sag']; $part = $mg['rest']; }   // „500 Gramm Hack“, „zwei Liter Milch“
     $part = trim($part); if ($part === '') continue;
     if ($tk = alexaTiefkuehl($part)) {
-      $out[] = ['name' => $tk[0], 'spec' => $tk[1], 'qty' => max(1, min(99, $qty)), 'cat' => $tk[2]];
+      $out[] = ['name' => $tk[0], 'spec' => implode(', ', array_filter([$tk[1], $mspec])), 'sorte' => $tk[1], 'sag' => $msag, 'qty' => max(1, min(99, $qty)), 'cat' => $tk[2]];
       continue;
     }
     $known = $cat['eigen'][alexaKey($part)] ?? $cat['byKey'][alexaKey($part)] ?? null;   // selbst zugeordnete Wörter -> richtiger Artikelname
     $name = $known ?? mb_convert_case($part, MB_CASE_TITLE);
     $spec = '';
     if ($sp = alexaSorte($part)) { [$name, $spec] = $sp; }               // „Waldfruchtmarmelade“ -> Marmelade, Waldfrucht
-    $out[] = ['name' => mb_substr($name, 0, 80), 'spec' => $spec, 'qty' => max(1, min(99, $qty)), 'cat' => $cat['catOf'][$name] ?? (alexaCatalogItem($name)[1] ?? '')];
+    $out[] = ['name' => mb_substr($name, 0, 80), 'spec' => implode(', ', array_filter([$spec, $mspec])), 'sorte' => $spec, 'sag' => $msag, 'qty' => max(1, min(99, $qty)), 'cat' => $cat['catOf'][$name] ?? (alexaCatalogItem($name)[1] ?? '')];
   }
   return $out;
 }
@@ -247,8 +309,9 @@ function alexaAdd(array $items): string {
       $i = null; foreach ($d['shopping'] as $k => $s) if (mb_strtolower($s['name']) === mb_strtolower($x['name'])) { $i = $k; break; }
       if ($i !== null && $x['qty'] > 1) $d['shopping'][$i]['qty'] = $x['qty'];
       if (count($d['shopping']) > $before) $added[] = $x['name'];
-      $sag = str_starts_with($x['name'], 'TK-') ? 'Tiefkühl ' . (($x['spec'] ?? '') !== '' ? $x['spec'] : substr($x['name'], 3)) : $x['name'] . (($x['spec'] ?? '') !== '' ? ' ' . $x['spec'] : '');
-      $said[] = ($x['qty'] > 1 ? $x['qty'] . ' mal ' : '') . $sag;
+      $sorte = $x['sorte'] ?? ($x['spec'] ?? '');                                  // ohne die Mengenangabe („500 g“), die wird davor gesagt
+      $sag = str_starts_with($x['name'], 'TK-') ? 'Tiefkühl ' . ($sorte !== '' ? $sorte : substr($x['name'], 3)) : $x['name'] . ($sorte !== '' ? ' ' . $sorte : '');
+      $said[] = (($x['sag'] ?? '') !== '' ? $x['sag'] . ' ' : ($x['qty'] > 1 ? $x['qty'] . ' mal ' : '')) . $sag;
     }
     $ch = true;
   });
@@ -791,6 +854,12 @@ function alexaHandle(string $raw, bool $verify = true): void {
   $ortSlot = trim((string)($req['request']['intent']['slots']['ort']['value'] ?? ''));
 
   if ($intent === 'AddItemsIntent') {
+    // Menge und Einheit kommen in eigenen Feldern („zwei“, „Liter“, „Milch“); bis zu zwei Artikel mit eigener Menge
+    $sl = $req['request']['intent']['slots'] ?? [];
+    $sv = fn(string $n) => trim((string)($sl[$n]['value'] ?? ''));
+    $zahl = fn(string $n) => is_numeric($sv($n)) ? $sv($n) : '';
+    $zeilen = array_values(array_filter([trim($zahl('menge') . ' ' . $sv('einheit') . ' ' . $sv('artikel')), trim($zahl('menge_b') . ' ' . $sv('einheit_b') . ' ' . $sv('artikel_b'))], 'strlen'));
+    if ($zeilen) $slot = implode(' und ', $zeilen);
     $items = alexaParse($slot);
     if (!$items) alexaSay('Was soll auf die Liste?', false, 'Sag zum Beispiel: Milch und Brot.');
     $satz = alexaAdd($items);
