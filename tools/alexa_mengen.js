@@ -1,6 +1,6 @@
 // Erzeugt im Alexa-Sprachmodell die Sätze mit Mengen und Einheiten für AddItemsIntent.
 // Ohne eigene Felder wirft Alexa Zahlen weg: „setz zwei Eier auf die Liste“ kam bisher nur als „Eier“ an.
-// Neu: Felder menge (AMAZON.NUMBER) und einheit (EINHEIT, z. B. Gramm, Liter, Packung) plus ein zweiter Artikel mit eigener Menge.
+// Neu: Felder menge (AMAZON.NUMBER) und einheit (EINHEIT, z. B. Gramm, Liter, Packung), dazu bis zu drei Artikel mit eigener Menge.
 // Aufruf:  node tools/alexa_mengen.js     (mehrfach ausführbar; danach Modell in der Alexa-Konsole hochladen und „Build skill“)
 const fs = require('fs');
 const path = require('path');
@@ -28,10 +28,11 @@ lm.types.push({ name: 'EINHEIT', values: Object.entries(einheiten).map(([n, syn]
 // --- Slots ---
 const slot = (name, type) => ({ name, type });
 add.slots = [slot('artikel', 'ARTIKEL'), slot('menge', 'AMAZON.NUMBER'), slot('einheit', 'EINHEIT'),
-  slot('artikel_b', 'ARTIKEL'), slot('menge_b', 'AMAZON.NUMBER'), slot('einheit_b', 'EINHEIT')];
+  slot('artikel_b', 'ARTIKEL'), slot('menge_b', 'AMAZON.NUMBER'), slot('einheit_b', 'EINHEIT'),
+  slot('artikel_c', 'ARTIKEL'), slot('menge_c', 'AMAZON.NUMBER'), slot('einheit_c', 'EINHEIT')];
 
 // --- Sätze ---
-const basis = add.samples.filter(s => !/\{(menge|einheit)(_b)?\}|\{artikel_b\}|\{(menge|einheit|artikel)2\}/.test(s));
+const basis = add.samples.filter(s => !/\{(menge|einheit)(_[bc])?\}|\{artikel_[bc]\}|\{(menge|einheit|artikel)2\}/.test(s));
 const ohne = /\b(kein|keine|mehr|alle)\b/;            // „wir haben kein {artikel} mehr“, „{artikel} ist alle“: keine Mengen
 const neu = new Set();
 for (const b of basis) {
@@ -44,6 +45,9 @@ const traeger = ['setz {artikel} auf die liste', 'setze {artikel} auf die liste'
   '{artikel} auf die liste', '{artikel} auf die einkaufsliste'];
 for (const b of traeger) for (const p1 of ['{menge} {artikel}', '{menge} {einheit} {artikel}']) for (const p2 of ['{menge_b} {artikel_b}', '{menge_b} {einheit_b} {artikel_b}'])
   neu.add(b.replace('{artikel}', `${p1} und ${p2}`));
+// drei Artikel, jeder mit eigener Menge
+for (const b of traeger) for (const p1 of ['{menge} {artikel}', '{menge} {einheit} {artikel}']) for (const p2 of ['{menge_b} {artikel_b}', '{menge_b} {einheit_b} {artikel_b}'])
+  for (const p3 of ['{menge_c} {artikel_c}', '{menge_c} {einheit_c} {artikel_c}']) neu.add(b.replace('{artikel}', `${p1} und ${p2} und ${p3}`));
 add.samples = [...basis, ...[...neu].filter(s => !basis.includes(s))];
 
 let text = JSON.stringify(model, null, 1);

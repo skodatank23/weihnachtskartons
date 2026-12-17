@@ -854,11 +854,12 @@ function alexaHandle(string $raw, bool $verify = true): void {
   $ortSlot = trim((string)($req['request']['intent']['slots']['ort']['value'] ?? ''));
 
   if ($intent === 'AddItemsIntent') {
-    // Menge und Einheit kommen in eigenen Feldern („zwei“, „Liter“, „Milch“); bis zu zwei Artikel mit eigener Menge
+    // Menge und Einheit kommen in eigenen Feldern („zwei“, „Liter“, „Milch“); bis zu drei Artikel mit eigener Menge
     $sl = $req['request']['intent']['slots'] ?? [];
     $sv = fn(string $n) => trim((string)($sl[$n]['value'] ?? ''));
     $zahl = fn(string $n) => is_numeric($sv($n)) ? $sv($n) : '';
-    $zeilen = array_values(array_filter([trim($zahl('menge') . ' ' . $sv('einheit') . ' ' . $sv('artikel')), trim($zahl('menge_b') . ' ' . $sv('einheit_b') . ' ' . $sv('artikel_b'))], 'strlen'));
+    $zeilen = [];
+    foreach (['', '_b', '_c'] as $k) { $z = trim($zahl('menge' . $k) . ' ' . $sv('einheit' . $k) . ' ' . $sv('artikel' . $k)); if ($z !== '') $zeilen[] = $z; }
     if ($zeilen) $slot = implode(' und ', $zeilen);
     $items = alexaParse($slot);
     if (!$items) alexaSay('Was soll auf die Liste?', false, 'Sag zum Beispiel: Milch und Brot.');
