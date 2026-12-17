@@ -23,6 +23,10 @@ foreach ($f in Get-ChildItem server\*.php) { Pruefe $f.Name { php -l $f.FullName
 Schritt 'Alexa-Testsätze'
 Pruefe 'tools\test_alexa.php' { php tools\test_alexa.php }
 
+Schritt 'Alexa-Sprachmodell gegen Katalog prüfen'
+node tools\alexa_slots.js --pruefen | Out-Host
+if ($LASTEXITCODE -ne 0) { Write-Host 'Warnung: Sprachmodell ist nicht auf dem Stand des Katalogs (siehe oben).' -ForegroundColor Yellow }
+
 if ($NurPruefen) { Write-Host 'Alles in Ordnung (nichts hochgeladen).' -ForegroundColor Green; exit 0 }
 
 # Cache-Version nur hochzählen, wenn sich etwas in docs\ geändert hat (gegenüber dem letzten Commit)

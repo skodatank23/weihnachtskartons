@@ -1,6 +1,8 @@
 // Gleicht die Artikelliste im Alexa-Sprachmodell (Slot-Typ ARTIKEL) mit dem Katalog ab.
 // Alexa erkennt als Artikel nur Wörter, die im Sprachmodell stehen; alles andere rät sie gern als falsche Absicht
 // (z. B. „Butterkäse“ -> Kochfrage). Darum kommen alle Katalognamen und Alias-Wörter aus docs/katalog.js hinein.
+// Aufruf:  node tools/alexa_slots.js            (abgleichen)
+//          node tools/alexa_slots.js --pruefen  (nur prüfen: Code 1, wenn Wörter im Sprachmodell fehlen)
 // Aufruf:  node tools/alexa_slots.js     (danach das Sprachmodell in der Alexa-Konsole hochladen und „Build skill“)
 const fs = require('fs');
 const path = require('path');
@@ -23,6 +25,7 @@ for (const v of typ.values) {
 }
 // Alexa mag keine Klammern, reine Zahlen oder Sonderzeichen in Slot-Werten
 const ok = s => /^\p{L}[\p{L}\p{N} '&.\-]*$/u.test(s) && s.length <= 60;
+const pruefen = process.argv.includes('--pruefen');
 let neu = 0;
 for (const n of [...Object.values(kat).flat(), ...Object.keys(ali)]) {
   const k = n.toLowerCase();
@@ -31,6 +34,10 @@ for (const n of [...Object.values(kat).flat(), ...Object.keys(ali)]) {
   vorhanden.add(k); neu++;
 }
 
+if (pruefen) {
+  console.log(neu ? `Sprachmodell veraltet: ${neu} Katalogwörter fehlen. Bitte "node tools/alexa_slots.js" ausführen und das Modell in der Alexa-Konsole hochladen.` : 'Sprachmodell ist auf dem Stand des Katalogs.');
+  process.exit(neu ? 1 : 0);
+}
 // Ein Wert pro Zeile, damit die Datei lesbar und klein bleibt
 let text = JSON.stringify(model, null, 1);
 text = text.replace(/\{\n\s*"name": \{\n\s*"value": ("(?:[^"\\]|\\.)*")(?:,\n\s*"synonyms": (\[[^\]]*\]))?\n\s*\}\n\s*\}/g,
