@@ -283,6 +283,7 @@ body { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
 /* Packung: Umlagern, Geöffnet */
 .photo-actions { margin-top: var(--space-sm); }
 .badges { display: flex; flex-wrap: wrap; gap: var(--space-2xs); }
+.badge.rest { background: var(--color-paper-3); color: var(--color-ink); }
 .badge.opened { background: var(--color-accent); color: var(--color-accent-ink); }
 .lot-section { display: grid; gap: var(--space-sm); margin-top: var(--space-xl); max-width: 36rem; }
 .lot-section .section-title, #lot .section-title { margin: 0; }

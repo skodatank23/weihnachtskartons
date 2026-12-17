@@ -1,7 +1,7 @@
-// Offline-FÃƒÆ’Ã‚Â¤higkeit: Die App-Dateien werden auf dem Handy zwischengespeichert.
-// Bei jeder ÃƒÆ’Ã¢â‚¬Å¾nderung an den Dateien VERSION hochzÃƒÆ’Ã‚Â¤hlen, damit Handys die neue Fassung holen.
-const VERSION = 'kartons-v68';
-const SHARE = 'inventar-share';      // geteilte Bons (Android ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¾TeilenÃƒÂ¢Ã¢â€šÂ¬Ã…â€œ), bleibt ÃƒÆ’Ã‚Â¼ber Updates hinweg bestehen
+// Offline-FÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¤higkeit: Die App-Dateien werden auf dem Handy zwischengespeichert.
+// Bei jeder ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¾nderung an den Dateien VERSION hochzÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¤hlen, damit Handys die neue Fassung holen.
+const VERSION = 'kartons-v69';
+const SHARE = 'inventar-share';      // geteilte Bons (Android ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¾TeilenÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã¢â‚¬Å“), bleibt ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¼ber Updates hinweg bestehen
 const SHELL = ['./', './index.html', './app.css', './tokens.css', './base.css', './config.js', './store.js', './vorrat.js', './vorrat-kochen.js', './vorrat-scan.js', './vorrat-bon.js', './katalog.js', './einkauf.js', './app.js',
   './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './badge-96.png'];
 
@@ -12,8 +12,8 @@ self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION && k !== SHARE).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
-// Android ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¾Teilen -> InventarÃƒÂ¢Ã¢â€šÂ¬Ã…â€œ: PDF oder Screenshot eines digitalen Bons kommt per POST an, wird kurz zwischengespeichert
-// und die App ÃƒÆ’Ã‚Â¶ffnet die Bon-Seite, die ihn von dort holt.
+// Android ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¾Teilen -> InventarÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã¢â‚¬Å“: PDF oder Screenshot eines digitalen Bons kommt per POST an, wird kurz zwischengespeichert
+// und die App ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¶ffnet die Bon-Seite, die ihn von dort holt.
 async function bonAnnehmen(req) {
   try {
     const f = (await req.formData()).get('bon');
@@ -36,7 +36,7 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (url.origin !== location.origin) return;
-  // Daten und Fotos vom Server nie zwischenspeichern (immer aktuell, kein unnÃƒÆ’Ã‚Â¶tiger Speicher auf dem Handy)
+  // Daten und Fotos vom Server nie zwischenspeichern (immer aktuell, kein unnÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¶tiger Speicher auf dem Handy)
   if (url.pathname.endsWith('/api.php')) return;
   // Eigene Dateien: zuerst aus dem Netz (damit Updates ankommen), offline aus dem Zwischenspeicher
   e.respondWith(fetch(req).then(r => {
@@ -45,12 +45,12 @@ self.addEventListener('fetch', e => {
   }).catch(async () => (await caches.match(req)) || caches.match('./index.html')));
 });
 
-// Benachrichtigungen vom Server: MHD-Erinnerung (tÃƒÆ’Ã‚Â¤glich) und neue Sachen auf der Einkaufsliste
+// Benachrichtigungen vom Server: MHD-Erinnerung (tÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¤glich) und neue Sachen auf der Einkaufsliste
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : '' }; }
   e.waitUntil(self.registration.showNotification(d.title || 'Inventar', {
-    body: d.body || '', tag: d.tag || 'inventar', renotify: !!d.renotify, icon: './icon-192.png', badge: './badge-96.png',   // badge: einfarbige Silhouette (Android fÃƒÆ’Ã‚Â¤rbt sie), sonst weiÃƒÆ’Ã…Â¸es Viereck
+    body: d.body || '', tag: d.tag || 'inventar', renotify: !!d.renotify, icon: './icon-192.png', badge: './badge-96.png',   // badge: einfarbige Silhouette (Android fÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¤rbt sie), sonst weiÃƒÆ’Ã†â€™Ãƒâ€¦Ã‚Â¸es Viereck
     data: { url: d.url || '#/vorrat' },
   }));
 });
@@ -59,7 +59,7 @@ self.addEventListener('notificationclick', e => {
   const target = new URL('./' + (e.notification.data?.url || ''), self.registration.scope).href;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
     const win = list.find(c => c.url.startsWith(self.registration.scope));
-    // App lÃƒÆ’Ã‚Â¤uft schon: ihr sagen, welche Seite ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“ das hat Vorrang vor ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¾zurÃƒÆ’Ã‚Â¼ck zur EinkaufslisteÃƒÂ¢Ã¢â€šÂ¬Ã…â€œ
+    // App lÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¤uft schon: ihr sagen, welche Seite ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œ das hat Vorrang vor ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¾zurÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¼ck zur EinkaufslisteÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã¢â‚¬Å“
     if (win) { win.postMessage({ type: 'open', hash: new URL(target).hash || '#/einkauf' }); return win.focus(); }
     return self.clients.openWindow(target);
   }));

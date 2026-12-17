@@ -681,7 +681,7 @@ function alexaVorratNehmen(string $slot, float $menge, string $einheit = ''): vo
         if ($dd['pantry_items'][$i]['qty'] > 1) $i = splitLot($dd, $i, 1);
         $have = (float)($dd['pantry_items'][$i]['rest'] ?? $size[1]);
         if ($left >= $have) { $left -= $have; array_splice($dd['pantry_items'], $i, 1); logUse($dd, $ean, 1, 'used'); $packs++; }
-        else { $dd['pantry_items'][$i]['rest'] = $have - $left; $left = 0; }
+        else { $dd['pantry_items'][$i]['rest'] = $have - $left; $dd['pantry_items'][$i]['restEinheit'] = $size[0]; if (empty($dd['pantry_items'][$i]['openedAt'])) $dd['pantry_items'][$i]['openedAt'] = date('Y-m-d'); $left = 0; }
         $ch = true;
       }
       checkMin($dd, $ean);

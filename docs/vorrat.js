@@ -15,6 +15,8 @@ function addTo(iso, { days = 0, months = 0, years = 0 }) {
   if (months || years) { const day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + months + years * 12); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); }
   return toISO(d);
 }
+// Restmenge einer angebrochenen Packung („Rest 800 g“), von Alexa beim Abziehen von Gramm/Liter gesetzt
+const restBadge = l => { if (!l || !l.rest) return ''; const g = l.restEinheit !== 'ml', v = Number(l.rest), t = v >= 1000 ? `${+(v / 1000).toFixed(2)} ${g ? 'kg' : 'l'}` : `${+v.toFixed(1)} ${g ? 'g' : 'ml'}`; return `<span class="badge rest">Rest ${t.replace('.', ',')}</span>`; };
 const openedText = iso => { if (!iso) return ''; const n = -daysLeft(iso); return n <= 0 ? 'heute geöffnet' : n === 1 ? 'seit gestern offen' : `seit ${n} Tagen offen`; };
 function status(iso) {
   const n = daysLeft(iso);
@@ -264,7 +266,7 @@ async function viewPantry(query) {
       const inhalt = `<span class="lot-img">${productImg(p) || ersatzBild(p.name)}</span>
           <span class="lot-info"><span class="lot-name">${qty > 1 ? `${qty}× ` : ''}${esc(p.name)}</span>
             <span class="lot-meta">${productLine(p) ? productLine(p) + '. ' : ''}${orte}${mehrere ? ` · ${lots.length} Packungen` : ''}</span>
-            ${st.cls !== 'none' || geoeffnet ? `<span class="badges">${st.cls !== 'none' ? `<span class="badge ${st.cls}">${st.text}</span>` : ''}${geoeffnet ? `<span class="badge opened">${openedText(geoeffnet.openedAt)}</span>` : ''}</span>` : ''}</span>`;
+            ${st.cls !== 'none' || geoeffnet ? `<span class="badges">${st.cls !== 'none' ? `<span class="badge ${st.cls}">${st.text}</span>` : ''}${geoeffnet ? `<span class="badge opened">${openedText(geoeffnet.openedAt)}</span>` : ''}${restBadge(geoeffnet)}</span>` : ''}</span>`;
       return `<li class="lot ${st.cls}">
         ${mehrere
           ? `<button class="lot-main" type="button" data-open="${esc(g.ean)}" aria-expanded="${offen}">${inhalt}
@@ -275,7 +277,7 @@ async function viewPantry(query) {
           : `<button class="btn btn-sm lot-take" type="button" data-take="${first.id}" aria-label="Eine Packung ${esc(p.name)} entnehmen">1 nehmen</button>`}
         ${mehrere && offen ? `<ul class="lot-sub">${lots.map(l => { const s = status(l.bestBefore); return `<li><a href="#/vorrat/posten/${l.id}">
             <span class="lot-sub-qty">${l.qty}×</span><span>${l.location ? esc(l.location) : 'Ort offen'}</span>
-            ${s.cls !== 'none' ? `<span class="badge ${s.cls}">${s.text}</span>` : '<span class="lot-meta">ohne MHD</span>'}${l.openedAt ? `<span class="badge opened">${openedText(l.openedAt)}</span>` : ''}</a></li>`; }).join('')}</ul>` : ''}
+            ${s.cls !== 'none' ? `<span class="badge ${s.cls}">${s.text}</span>` : '<span class="lot-meta">ohne MHD</span>'}${l.openedAt ? `<span class="badge opened">${openedText(l.openedAt)}</span>` : ''}${restBadge(l)}</a></li>`; }).join('')}</ul>` : ''}
       </li>`;
     }).join('')}</ul>`;
   };
@@ -325,7 +327,7 @@ async function viewPantryLot(id) {
     <div class="product-card">
       <span class="lot-img big">${productImg(p)}</span>
       <div><h1 class="page-title">${esc(p.name)}</h1><p class="lot-meta">${productLine(p)}</p>
-        <span class="badges"><span class="badge ${st.cls}">${st.text}${lot.mhdGeschaetzt ? ' (geschätzt)' : ''}</span>${lot.openedAt ? `<span class="badge opened">${openedText(lot.openedAt)}</span>` : ''}</span></div>
+        <span class="badges"><span class="badge ${st.cls}">${st.text}${lot.mhdGeschaetzt ? ' (geschätzt)' : ''}</span>${lot.openedAt ? `<span class="badge opened">${openedText(lot.openedAt)}</span>` : ''}${restBadge(lot)}</span></div>
     </div>
     ${p.photo ? `<div class="actions photo-actions">
       <button class="btn btn-quiet" type="button" data-photo="original">Original-Foto zurückholen</button>
@@ -370,7 +372,7 @@ async function viewPantryLot(id) {
         <button class="btn" type="submit">Übernehmen</button></div>
     </form>
     ${others.length ? `<h2 class="section-title">Weitere Packungen davon</h2><ul class="lot-list">${others.map(o => `<li class="lot ${status(o.bestBefore).cls}"><a class="lot-main" href="#/vorrat/posten/${o.id}">
-      <span class="lot-info"><span class="lot-name">${o.qty}× ${o.location ? esc(o.location) : 'Ort offen'}</span><span class="badges"><span class="badge ${status(o.bestBefore).cls}">${status(o.bestBefore).text}</span>${o.openedAt ? `<span class="badge opened">${openedText(o.openedAt)}</span>` : ''}</span></span></a></li>`).join('')}</ul>` : ''}
+      <span class="lot-info"><span class="lot-name">${o.qty}× ${o.location ? esc(o.location) : 'Ort offen'}</span><span class="badges"><span class="badge ${status(o.bestBefore).cls}">${status(o.bestBefore).text}</span>${o.openedAt ? `<span class="badge opened">${openedText(o.openedAt)}</span>` : ''}${restBadge(o)}</span></span></a></li>`).join('')}</ul>` : ''}
     <p class="field-hint" style="margin-top: var(--space-lg)">${/^\d+$/.test(p.ean) ? `Strichcode ${esc(p.ean)}` : 'Ohne Strichcode'}</p>`;
   // Produktfoto: Original zurück oder neu freistellen (dauert ein paar Sekunden)
   app.querySelectorAll('[data-photo]').forEach(b => b.addEventListener('click', async () => {

@@ -638,7 +638,7 @@ function splitLot(array &$d, int $i, int $n): int {
 // Gleichartige Posten zusammenlegen (gleiches Produkt, MHD, Ort, ungeöffnet), damit nach dem Umlagern keine Splitter bleiben
 function mergeLot(array &$d, int $i): string {
   $a = $d['pantry_items'][$i];
-  if (!empty($a['openedAt'])) return $a['id'];
+  if (!empty($a['openedAt']) || !empty($a['rest'])) return $a['id'];
   foreach ($d['pantry_items'] as $k => $b)
     if ($k !== $i && $b['ean'] === $a['ean'] && ($b['bestBefore'] ?? null) === ($a['bestBefore'] ?? null) && ($b['location'] ?? '') === ($a['location'] ?? '') && empty($b['openedAt'])) {
       $d['pantry_items'][$k]['qty'] += $a['qty']; array_splice($d['pantry_items'], $i, 1); return $b['id'];
