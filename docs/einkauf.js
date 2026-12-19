@@ -186,7 +186,7 @@ async function viewShop() {
     recentEl = app.querySelector('#shop-recent'), stammEl = app.querySelector('#shop-stamm'), liveEl = app.querySelector('#shop-live'), sortBtn = app.querySelector('#shop-sort'), viewBtn = app.querySelector('#shop-view'), sugEl = app.querySelector('#shop-suggest'),
     sheetEl = app.querySelector('#shop-sheet'), backdropEl = app.querySelector('#sheet-backdrop');
   let state = { items: [], recent: [], products: [], images: {}, stamm: [], laden: null }, editing = null, pending = 0;
-  let nachGaengen = false; try { nachGaengen = localStorage.getItem('shop-gaenge') === '1'; } catch { /* ohne Speicher: alphabetisch */ }
+  let nachGaengen = true; try { nachGaengen = localStorage.getItem('shop-gaenge') !== '0'; } catch { /* ohne Speicher: nach Kategorien */ }
   // Kacheln (mit großen Bildern) oder kompakte Liste (eine Zeile pro Artikel, passt mehr auf den Bildschirm)
   let alsListe = false; try { alsListe = localStorage.getItem('shop-liste') === '1'; } catch { /* ohne Speicher: Kacheln */ }
   // Bild zum Artikel: eigenes Foto der Familie, sonst Foto des gescannten Vorratsprodukts
