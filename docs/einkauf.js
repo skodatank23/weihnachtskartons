@@ -172,6 +172,9 @@ async function viewShop() {
     </form>
     <div id="shop-push" class="shop-push" hidden></div>
     <div id="shop-suggest" class="shop-section" hidden></div>
+    <fieldset class="segmented shop-art" id="shop-art" hidden><legend class="visually-hidden">Art</legend>
+      ${PANTRY_ARTEN.map(([v, t]) => `<label><input type="radio" name="shop-art" value="${v}"><span>${esc(t)}</span></label>`).join('')}
+    </fieldset>
     <div class="shop-view-bar" id="shop-view-bar" role="group" aria-label="Ansicht der Liste"><button class="btn btn-sm btn-quiet" type="button" id="shop-sort" aria-pressed="false">Nach Gängen</button><button class="btn btn-sm btn-quiet" type="button" id="shop-view" aria-pressed="false">Als Liste</button></div>
     <div id="shop-list" aria-live="polite">${skeletonList(2)}</div>
     <div id="shop-stamm" class="shop-section"></div>
@@ -202,14 +205,23 @@ async function viewShop() {
       ${(img => img ? `<span class="tile-img">${img}</span>` : '')(imgFor(x))}${x.flag ? `<span class="tile-flag flag-${esc(x.flag)}">${esc((SHOP_FLAGS.find(f => f[0] === x.flag) || [])[1] || '')}</span>` : ''}<span class="tile-row"><span class="tile-name">${esc(x.name)}</span>${kind === 'need' ? `<span class="tile-qty" aria-hidden="true">${x.qty || 1}×</span>` : ''}</span>${x.spec ? `<span class="tile-spec">${esc(x.spec)}</span>` : ''}${kind === 'need' && x.at ? `<span class="tile-date">${shortDate(x.at)}</span>` : ''}</button>
 </li>`;
 
+  let art = sessionStorage.getItem('shop-art') || '';
+  const artEl = app.querySelector('#shop-art');
+  artEl.addEventListener('change', e => { art = e.target.value; sessionStorage.setItem('shop-art', art); render(); });
+  const artVon = x => NONFOOD_CATS.has(x.cat || catOf(x.name)) ? 'hygiene' : 'essen';
+
   function render() {
     const n = state.items.length;
-    app.querySelector('#shop-count').textContent = n ? `${n} Artikel · antippen = gekauft, lange drücken = Details` : '';
+    const sicht = art ? state.items.filter(x => artVon(x) === art) : state.items;
+    artEl.hidden = !n;
+    artEl.querySelector(`input[value="${art}"]`).checked = true;
+    app.querySelector('#shop-count').textContent = n ? `${art ? `${sicht.length} von ${n}` : n} Artikel · antippen = gekauft, lange drücken = Details` : '';
     if (!n) listEl.innerHTML = `<div class="state"><h2>Alles da</h2><p>Oben eintippen, was fehlt, oder unten bei „Zuletzt gekauft“ antippen. Was unter den Mindestbestand fällt, kommt von selbst auf die Liste.</p></div>`;
+    else if (!sicht.length) listEl.innerHTML = `<div class="state"><h2>Hier ist nichts offen</h2><p>Unter „${esc(PANTRY_ARTEN.find(a => a[0] === art)[1])}“ steht gerade nichts auf der Liste.</p></div>`;
     else {
       // Alle Artikel nebeneinander, ohne Überschriften, nach dem Alphabet (Ä wie A, Groß/Klein egal)
       const abc = new Intl.Collator('de', { sensitivity: 'base', numeric: true });
-      const sorted = state.items.slice().sort((a, b) => abc.compare(a.name, b.name));
+      const sorted = sicht.slice().sort((a, b) => abc.compare(a.name, b.name));
       if (nachGaengen) {      // in der Reihenfolge, in der man durch den Laden geht (Obst & Gemüse zuerst, Tiefkühl zuletzt)
         const gruppen = new Map(SHOP_CATS.map(c => [c, []]));
         for (const x of sorted) { const c = x.cat || catOf(x.name) || 'Sonstiges'; (gruppen.get(c) || gruppen.get('Sonstiges')).push(x); }

@@ -204,6 +204,9 @@ body { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
 .tabbar a:focus-visible { outline-offset: -4px; }
 .tabbar svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
 
+/* Art-Filter der Einkaufsliste */
+.segmented.shop-art { margin-bottom: var(--space-sm); }
+
 /* filter row */
 .pantry-filter { display: grid; gap: var(--space-sm); margin-bottom: var(--space-md); }
 .pantry-filter input { width: 100%; }
