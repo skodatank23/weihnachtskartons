@@ -175,7 +175,7 @@ async function viewShop() {
     <fieldset class="segmented shop-art" id="shop-art" hidden><legend class="visually-hidden">Art</legend>
       ${PANTRY_ARTEN.map(([v, t]) => `<label><input type="radio" name="shop-art" value="${v}"><span>${esc(t)}</span></label>`).join('')}
     </fieldset>
-    <div class="shop-view-bar" id="shop-view-bar" role="group" aria-label="Ansicht der Liste"><button class="btn btn-sm btn-quiet" type="button" id="shop-sort" aria-pressed="false">Nach Gängen</button><button class="btn btn-sm btn-quiet" type="button" id="shop-view" aria-pressed="false">Als Liste</button></div>
+    <div class="shop-view-bar" id="shop-view-bar" role="group" aria-label="Ansicht der Liste"><button class="btn btn-sm btn-quiet" type="button" id="shop-view" aria-pressed="false">Als Liste</button></div>
     <div id="shop-list" aria-live="polite">${skeletonList(2)}</div>
     <div id="shop-stamm" class="shop-section"></div>
     <div id="shop-recent" class="shop-section"></div>
@@ -183,10 +183,9 @@ async function viewShop() {
     <section class="sheet" id="shop-sheet" role="dialog" aria-labelledby="sheet-title" hidden></section></div>`;
   const root = app.querySelector('#shop-root');
   const qEl = app.querySelector('#shop-q'), listEl = app.querySelector('#shop-list'),
-    recentEl = app.querySelector('#shop-recent'), stammEl = app.querySelector('#shop-stamm'), liveEl = app.querySelector('#shop-live'), sortBtn = app.querySelector('#shop-sort'), viewBtn = app.querySelector('#shop-view'), sugEl = app.querySelector('#shop-suggest'),
+    recentEl = app.querySelector('#shop-recent'), stammEl = app.querySelector('#shop-stamm'), liveEl = app.querySelector('#shop-live'), viewBtn = app.querySelector('#shop-view'), sugEl = app.querySelector('#shop-suggest'),
     sheetEl = app.querySelector('#shop-sheet'), backdropEl = app.querySelector('#sheet-backdrop');
   let state = { items: [], recent: [], products: [], images: {}, stamm: [], laden: null }, editing = null, pending = 0;
-  let nachGaengen = true; try { nachGaengen = localStorage.getItem('shop-gaenge') !== '0'; } catch { /* ohne Speicher: nach Kategorien */ }
   // Kacheln (mit großen Bildern) oder kompakte Liste (eine Zeile pro Artikel, passt mehr auf den Bildschirm)
   let alsListe = false; try { alsListe = localStorage.getItem('shop-liste') === '1'; } catch { /* ohne Speicher: Kacheln */ }
   // Bild zum Artikel: eigenes Foto der Familie, sonst Foto des gescannten Vorratsprodukts
@@ -219,17 +218,15 @@ async function viewShop() {
     if (!n) listEl.innerHTML = `<div class="state"><h2>Alles da</h2><p>Oben eintippen, was fehlt, oder unten bei „Zuletzt gekauft“ antippen. Was unter den Mindestbestand fällt, kommt von selbst auf die Liste.</p></div>`;
     else if (!sicht.length) listEl.innerHTML = `<div class="state"><h2>Hier ist nichts offen</h2><p>Unter „${esc(PANTRY_ARTEN.find(a => a[0] === art)[1])}“ steht gerade nichts auf der Liste.</p></div>`;
     else {
-      // Alle Artikel nebeneinander, ohne Überschriften, nach dem Alphabet (Ä wie A, Groß/Klein egal)
+      // innerhalb der Kategorie nach dem Alphabet (Ä wie A, Groß/Klein egal)
       const abc = new Intl.Collator('de', { sensitivity: 'base', numeric: true });
       const sorted = sicht.slice().sort((a, b) => abc.compare(a.name, b.name));
-      if (nachGaengen) {      // in der Reihenfolge, in der man durch den Laden geht (Obst & Gemüse zuerst, Tiefkühl zuletzt)
-        const gruppen = new Map(SHOP_CATS.map(c => [c, []]));
-        for (const x of sorted) { const c = x.cat || catOf(x.name) || 'Sonstiges'; (gruppen.get(c) || gruppen.get('Sonstiges')).push(x); }
-        listEl.innerHTML = [...gruppen].filter(([, l]) => l.length).map(([c, l]) => `<div class="shop-cat-row"><h2 class="shop-cat">${esc(c)}</h2></div><ul class="tiles${alsListe ? ' rows' : ''}">${l.map(x => tile(x, 'need')).join('')}</ul>`).join('');
-      } else listEl.innerHTML = `<ul class="tiles${alsListe ? ' rows' : ''}">${sorted.map(x => tile(x, 'need')).join('')}</ul>`;
+      // immer nach Kategorien, in der Reihenfolge, in der man durch den Laden geht (Obst & Gemüse zuerst, Tiefkühl zuletzt)
+      const gruppen = new Map(SHOP_CATS.map(c => [c, []]));
+      for (const x of sorted) { const c = x.cat || catOf(x.name) || 'Sonstiges'; (gruppen.get(c) || gruppen.get('Sonstiges')).push(x); }
+      listEl.innerHTML = [...gruppen].filter(([, l]) => l.length).map(([c, l]) => `<div class="shop-cat-row"><h2 class="shop-cat">${esc(c)}</h2></div><ul class="tiles${alsListe ? ' rows' : ''}">${l.map(x => tile(x, 'need')).join('')}</ul>`).join('');
     }
     app.querySelector('#shop-view-bar').hidden = !n;
-    sortBtn.setAttribute('aria-pressed', String(nachGaengen)); sortBtn.textContent = nachGaengen ? 'Alphabetisch' : 'Nach Gängen';
     viewBtn.setAttribute('aria-pressed', String(alsListe)); viewBtn.textContent = alsListe ? 'Als Kacheln' : 'Als Liste';
     // Wer gerade im Laden ist
     const wer = state.laden && String(state.laden.by).toLowerCase() !== String(Store.email() || '').toLowerCase() ? state.laden : null;
@@ -412,7 +409,6 @@ async function viewShop() {
       if (confirm('Alle Artikel unter „Zuletzt gekauft“ entfernen? Auf der Einkaufsliste und im Vorrat ändert sich nichts.')) removeRecent([], true);
       return;
     }
-    if (e.target.closest('#shop-sort')) { nachGaengen = !nachGaengen; try { localStorage.setItem('shop-gaenge', nachGaengen ? '1' : '0'); } catch { /* egal */ } render(); return; }
     if (e.target.closest('#shop-view')) { alsListe = !alsListe; try { localStorage.setItem('shop-liste', alsListe ? '1' : '0'); } catch { /* egal */ } render(); return; }
     const st = e.target.closest('[data-stamm]'), stAll = e.target.closest('[data-stamm-all]');
     if (st || stAll) {            // Stammartikel direkt auf die Liste, ohne Detailfenster
