@@ -114,6 +114,11 @@ function guessLocation(x, fallback = 'Vorratskammer') {
   if (cat === 'Milch & Käse' || cat === 'Fleisch & Fisch') return 'Kühlschrank';
   return cat ? 'Vorratskammer' : fallback;
 }
+// Art für den Filter im Vorrat: nach der Kategorie der Einkaufsliste; Unbekanntes zählt als Lebensmittel
+const NONFOOD_CATS = new Set(['Haushalt', 'Drogerie', 'Baby', 'Tier']);
+const artOf = p => NONFOOD_CATS.has(typeof catOf === 'function' ? catOf([p.brand, p.name].filter(Boolean).join(' ')) : '') ? 'hygiene' : 'essen';
+const PANTRY_ARTEN = [['', 'Alles'], ['essen', 'Lebensmittel'], ['hygiene', 'Hygiene & Haushalt']];
+
 // ohne Foto: Anfangsbuchstabe statt leerem Kästchen
 const ersatzBild = name => `<span class="ph-initial" aria-hidden="true">${esc(String(name || '?').trim().charAt(0).toUpperCase() || '?')}</span>`;
 function inboxImg(x, products) {
@@ -127,6 +132,7 @@ async function viewPantry(query) {
   document.title = 'Vorrat';
   const params = new URLSearchParams(query || '');
   const ort = params.get('ort') || '', q = params.get('q') || '';
+  let art = sessionStorage.getItem('pantry-art') || '';
   app.innerHTML = `<div class="page-head"><div><h1 class="page-title">Vorrat</h1><p class="sub" id="pantry-count">&nbsp;</p></div>
       <div class="actions"><a class="btn" href="#/vorrat/entnehmen">Entnehmen</a><a class="btn btn-primary" href="#/vorrat/neu">Einlagern</a></div></div>
     <div class="pantry-tools"><a class="btn btn-quiet" href="#/vorrat/bon">Kassenbon einlesen</a><a class="btn btn-quiet cook-btn" href="#/vorrat/kochen" id="cook-link" hidden>Was kann ich kochen?</a></div>
@@ -134,6 +140,9 @@ async function viewPantry(query) {
     <div class="pantry-filter">
       <label class="visually-hidden" for="pq">Im Vorrat suchen</label>
       <input id="pq" type="search" placeholder="Im Vorrat suchen, z. B. Nudeln" value="${esc(q)}" autocomplete="off" enterkeyhint="search">
+      <fieldset class="segmented" id="part"><legend class="visually-hidden">Art</legend>
+        ${PANTRY_ARTEN.map(([v, t]) => `<label><input type="radio" name="part" value="${v}"${v === art ? ' checked' : ''}><span>${esc(t)}</span></label>`).join('')}
+      </fieldset>
       <nav class="chips" aria-label="Ort">
         ${['', ...Store.LOCATIONS].map(l => `<a class="chip" href="#/vorrat${l ? '?ort=' + encodeURIComponent(l) : ''}"${l === ort ? ' aria-current="true"' : ''}>${l || 'Alle'}</a>`).join('')}
       </nav>
@@ -237,7 +246,7 @@ async function viewPantry(query) {
   const render = () => {
     const term = app.querySelector('#pq').value.trim().toLowerCase();
     const words = term.split(/\s+/).filter(Boolean);
-    const rows = items.filter(it => (!ort || it.location === ort) && byEan[it.ean] &&
+    const rows = items.filter(it => (!ort || it.location === ort) && byEan[it.ean] && (!art || artOf(byEan[it.ean]) === art) &&
       words.every(w => `${byEan[it.ean].name} ${byEan[it.ean].brand} ${it.ean}`.toLowerCase().includes(w)));
     const expired = rows.filter(r => daysLeft(r.bestBefore) !== null && daysLeft(r.bestBefore) < 0).length;
     const soon = rows.filter(r => { const n = daysLeft(r.bestBefore); return n !== null && n >= 0 && n <= 7; }).length;
@@ -249,7 +258,7 @@ async function viewPantry(query) {
         <a class="btn btn-primary" href="#/vorrat/neu">Erste Packung einlagern</a></div>`;
       return;
     }
-    if (!rows.length) { listEl.innerHTML = `<div class="state"><h2>Nichts gefunden</h2><p>${term ? `Nichts passt zu „${esc(term)}“` : 'An diesem Ort ist nichts eingelagert'}.</p></div>`; return; }
+    if (!rows.length) { listEl.innerHTML = `<div class="state"><h2>Nichts gefunden</h2><p>${term ? `Nichts passt zu „${esc(term)}“` : art ? `Unter „${esc(PANTRY_ARTEN.find(a => a[0] === art)[1])}“ ist ${ort ? 'an diesem Ort ' : ''}nichts eingelagert` : 'An diesem Ort ist nichts eingelagert'}.</p></div>`; return; }
     // gleiches Produkt = eine Zeile; die Packung mit dem frühesten MHD bestimmt Hinweis und Knopf
     const gruppen = [], nachEan = new Map();
     for (const it of rows) {
@@ -282,6 +291,7 @@ async function viewPantry(query) {
     }).join('')}</ul>`;
   };
   render();
+  app.querySelector('#part').addEventListener('change', e => { art = e.target.value; sessionStorage.setItem('pantry-art', art); render(); });
   let t;
   app.querySelector('#pq').addEventListener('input', e => {
     clearTimeout(t);
