@@ -1,0 +1,32 @@
+name: Prüfung
+on: [push, pull_request]
+permissions:
+  contents: read
+concurrency:
+  group: pruefung-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  geheimnisse:
+    name: Passwörter und Schlüssel
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - run: |
+          curl -sSfL -o /tmp/g.tgz https://github.com/gitleaks/gitleaks/releases/download/v8.28.0/gitleaks_8.28.0_linux_x64.tar.gz
+          echo "a65b5253807a68ac0cafa4414031fd740aeb55f54fb7e55f386acb52e6a840eb  /tmp/g.tgz" | sha256sum -c
+          tar xzf /tmp/g.tgz -C /tmp gitleaks
+          /tmp/gitleaks git . --redact --no-banner
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: PHP- und JavaScript-Syntax
+        run: |
+          git ls-files -z '*.php' | xargs -0 -n1 php -l
+          git ls-files -z '*.js' | xargs -0 -n1 node --check
+      - run: php tools/test_alexa.php
