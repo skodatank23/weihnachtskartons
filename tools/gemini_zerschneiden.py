@@ -50,7 +50,7 @@ def object_box(cell, bg, thr=22):
     return diff.getbbox()
 
 def main(only):
-    sheets = json.load(open(os.path.join(ROOT, 'boegen.json'), encoding='utf-8'))
+    sheets = json.load(open(os.path.join(ROOT, os.environ.get('BOEGEN', 'boegen.json')), encoding='utf-8'))
     out = os.path.join(ROOT, 'einzeln'); os.makedirs(out, exist_ok=True)
     font = ImageFont.truetype('arialbd.ttf', 22)
     for k, sh in enumerate(sheets, 1):
@@ -100,7 +100,7 @@ def main(only):
             t = canvas.copy(); t.thumbnail((THUMB, THUMB), Image.LANCZOS); t.save(base + '_t.jpg', 'JPEG', quality=80, optimize=True)
             p = canvas.copy(); p.thumbnail((294, 294)); sheet.paste(p, (c * 300 + 3, r * 300 + 3))
             d.text((c * 300 + 8, r * 300 + 270), name, fill='black', font=font)
-        sheet.save(os.path.join(ROOT, f'pruefung-{k:02d}.jpg'), quality=80)
+        sheet.save(os.path.join(ROOT, f'{os.environ.get("PRUEFUNG", "pruefung")}-{k:02d}.jpg'), quality=80)
         print(f'Bogen {k:02d}: {len(sh["items"])} Bilder')
 
 if __name__ == '__main__':
