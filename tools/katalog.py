@@ -49,6 +49,7 @@ KATALOG = {
   'Croutons': 'a small bowl of croutons',
  },
  'Milch & Käse': {
+  'Protein Pudding': 'a plain cup of chocolate pudding with a spoon, without label', 'Obatzda': 'a small bowl of orange bavarian cheese spread with onion rings',
   'Kochkäse': 'a small glass jar of soft cooked cheese spread without label', 'Fondue': 'a plain cheese fondue pot with a fork holding a bread cube',
   'Milch': 'a plain white milk carton without text', 'Käse': 'a wedge of cheese', 'Hafermilch': 'a plain beige oat milk carton without text', 'Butter': 'a block of butter in plain gold foil, partly opened',
   'Margarine': 'a plain tub of margarine without text', 'Sahne': 'a small plain cream carton without text', 'Schmand': 'a small plain tub of sour cream without text', 'Saure Sahne': 'a small glass of sour cream',
@@ -66,6 +67,7 @@ KATALOG = {
   'Rahmkäse': 'a wedge of soft creamy cheese',
  },
  'Fleisch & Fisch': {
+  'Sushi': 'a small tray of assorted sushi', 'Vegane Wurst': 'two plant based sausages with a few green leaves', 'Fleischersatz': 'a small bowl of plant based minced meat substitute',
   'Filet': 'a raw beef fillet with one slice cut', 'Bierschinken': 'a fanned stack of ham sausage slices with chunks of ham',
   'Schmalz': 'a small stoneware pot of lard spread', 'Rouladen': 'two raw beef roulades tied with string', 'Haxe': 'a roasted pork knuckle', 'Knacker': 'two smoked knacker sausages', 'Kaviar': 'a small open glass jar of black caviar without label',
   'Fleisch': 'a raw beef steak on butcher paper', 'Wurst': 'a ring of sausage', 'Aufschnitt': 'a fanned arrangement of cold cuts', 'Hackfleisch': 'raw minced meat on butcher paper',
@@ -94,6 +96,7 @@ KATALOG = {
   'Dorade': 'a whole sea bream',
  },
  'Nudeln, Reis & Konserven': {
+  'Ingwer eingelegt': 'a small glass jar of pink pickled ginger without label', 'Tahini': 'an open glass jar of tahini sesame paste without label',
   'Bohnen': 'an open tin can filled with white beans, without label', 'Suppe': 'a white bowl of vegetable soup', 'Ananas in Dosen': 'an open tin can with pineapple rings, without label', 'Pfirsiche in Dosen': 'an open tin can with peach halves, without label',
   'Fond': 'a glass jar of brown meat stock without label',
   'Spaghetti': 'a bundle of dry spaghetti', 'Penne': 'a small pile of dry penne', 'Fusilli': 'a small pile of dry fusilli', 'Lasagneplatten': 'a stack of dry lasagna sheets',
@@ -255,6 +258,7 @@ KATALOG = {
   'Milchshake': 'a milkshake glass',
  },
  'Tiefkühl': {
+  'Süßkartoffelpommes': 'a small pile of sweet potato fries', 'Börek': 'a few rolled turkish boerek pastries', 'Piroggen': 'a small plate of pierogi dumplings',
   'Pizza': 'a frozen pizza', 'Pommes': 'a small pile of french fries', 'TK-Gemüse': 'a small heap of frozen mixed vegetables with frost', 'TK-Spinat': 'a few frozen spinach portions with frost',
   'Erbsen': 'a small bowl of green peas', 'Kroketten': 'a few potato croquettes', 'Fischfilet': 'a breaded fish fillet', 'Eiswürfel': 'a few ice cubes',
   'TK-Beeren': 'frozen mixed berries with frost', 'Lasagne': 'a portion of baked lasagna', 'Blätterteig': 'a sheet of puff pastry partly unrolled', 'Pizzateig': 'a rolled out pizza dough',
@@ -266,6 +270,7 @@ KATALOG = {
   'TK-Burger': 'a few frozen burger patties',
  },
  'Haushalt': {
+  'Camping Gas': 'a small plain blue camping gas cartridge', 'Frostschutzmittel': 'a plain blue antifreeze canister without label', 'Scheibenwischwasser': 'a plain transparent jug of blue windscreen washer fluid without label', 'Mausefalle': 'an empty wooden mouse trap', 'Ameisenköder': 'two small round plastic ant bait boxes', 'Fliegengitter': 'a folded roll of fine mesh fly screen', 'Nähgarn': 'a few spools of colorful sewing thread', 'Sicherheitsnadeln': 'a few safety pins', 'Reißzwecken': 'a small pile of colorful push pins', 'Bleistift': 'two sharpened pencils', 'Schulheft': 'a plain school exercise book', 'Wunderkerzen': 'a bundle of sparklers, one of them burning', 'Luftballons': 'a few inflated colorful balloons', 'Partyhüte': 'two colorful paper party hats', 'Konfetti': 'a small heap of colorful confetti', 'Weihnachtsbaum': 'a small undecorated fir christmas tree in a stand', 'Lametta': 'a bunch of silver tinsel strands', 'Silvesterböller': 'a few plain red firecrackers and a rocket', 'Grußkarte': 'a folded greeting card with an envelope, without writing', 'Sonnenbrille': 'a pair of sunglasses', 'Regenschirm': 'a folded umbrella', 'Socken': 'a folded pair of socks', 'Strumpfhose': 'a folded pair of tights', 'Sand': 'a small heap of fine play sand', 'Erde': 'a small heap of dark garden soil', 'Saatgut': 'a few plain paper seed packets with loose seeds', 'Vogelhäuschen': 'a small wooden bird house',
   'Blumen': 'a small bouquet of colorful fresh flowers wrapped in plain paper', 'Zeitung': 'a folded newspaper with blurred unreadable print',
   'Schuhcreme': 'an open round tin of black shoe polish without label',
   'Spülmittel': 'a plain green dish soap bottle without text', 'Spülmaschinentabs': 'a few dishwasher tablets', 'Waschmittel': 'a plain laundry detergent bottle without text', 'Weichspüler': 'a plain light blue fabric softener bottle without text',

@@ -1,0 +1,60 @@
+[
+ {
+  "file": "neu/neu-14.jpg",
+  "rows": 4,
+  "cols": 4,
+  "items": [
+   "Protein Pudding",
+   "Obatzda",
+   "Sushi",
+   "Vegane Wurst",
+   "Fleischersatz",
+   "Ingwer eingelegt",
+   "Tahini",
+   "Süßkartoffelpommes",
+   "Börek",
+   "Piroggen",
+   "Camping Gas",
+   "Frostschutzmittel",
+   "Scheibenwischwasser",
+   "Mausefalle",
+   "Ameisenköder",
+   "Fliegengitter"
+  ]
+ },
+ {
+  "file": "neu/neu-15.jpg",
+  "rows": 4,
+  "cols": 4,
+  "items": [
+   "Nähgarn",
+   "Sicherheitsnadeln",
+   "Reißzwecken",
+   "Bleistift",
+   "Schulheft",
+   "Wunderkerzen",
+   "Luftballons",
+   "Partyhüte",
+   "Konfetti",
+   "Weihnachtsbaum",
+   "Lametta",
+   "Silvesterböller",
+   "Grußkarte",
+   "Sonnenbrille",
+   "Regenschirm",
+   "Socken"
+  ]
+ },
+ {
+  "file": "neu/neu-16.jpg",
+  "rows": 2,
+  "cols": 4,
+  "items": [
+   "Strumpfhose",
+   "Sand",
+   "Erde",
+   "Saatgut",
+   "Vogelhäuschen"
+  ]
+ }
+]
