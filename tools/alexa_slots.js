@@ -18,6 +18,18 @@ const js = fs.readFileSync(path.join(root, 'docs', 'katalog.js'), 'utf8');
 const lesen = name => JSON.parse(js.match(new RegExp('const ' + name + ' = (\\{.*?\\});\\n', 's'))[1]);
 const kat = lesen('SHOP_KATALOG'), ali = lesen('SHOP_ALIASE');
 
+// Zusammengesetzte Sortennamen („Waldfruchtmarmelade“): der Server zerlegt sie in Artikel + Sorte,
+// Alexa versteht sie aber nur, wenn das ganze Wort im Sprachmodell steht.
+const KOMPOSITA = {
+  marmelade: 'Erdbeer Himbeer Kirsch Aprikosen Waldfrucht Pflaumen Orangen Johannisbeer Heidelbeer Brombeer Mehrfrucht Quitten Hagebutten Pfirsich Stachelbeer',
+  konfitüre: 'Erdbeer Himbeer Kirsch Aprikosen Waldfrucht Pflaumen Johannisbeer Heidelbeer Brombeer Pfirsich',
+  joghurt: 'Natur Erdbeer Kirsch Pfirsich Heidelbeer Himbeer Waldfrucht Vanille Stracciatella Bananen Mango Frucht',
+  pudding: 'Vanille Schoko Karamell Grieß Sahne',
+  tee: 'Pfefferminz Kamillen Fenchel Früchte Schwarz Grün Ingwer Rooibos Salbei',
+  saft: 'Apfel Orangen Multivitamin Trauben Kirsch Ananas Mango Maracuja Grapefruit Birnen Pfirsich Rhabarber Johannisbeer Karotten Tomaten',
+};
+const komposita = Object.entries(KOMPOSITA).flatMap(([art, sorten]) => sorten.split(' ').map(s => s + art));
+
 const vorhanden = new Set();
 for (const v of typ.values) {
   vorhanden.add(v.name.value.toLowerCase());
@@ -27,7 +39,7 @@ for (const v of typ.values) {
 const ok = s => /^\p{L}[\p{L}\p{N} '&.\-]*$/u.test(s) && s.length <= 60;
 const pruefen = process.argv.includes('--pruefen');
 let neu = 0;
-for (const n of [...Object.values(kat).flat(), ...Object.keys(ali)]) {
+for (const n of [...Object.values(kat).flat(), ...Object.keys(ali), ...komposita]) {
   const k = n.toLowerCase();
   if (vorhanden.has(k) || !ok(n)) continue;
   typ.values.push({ name: { value: n } });

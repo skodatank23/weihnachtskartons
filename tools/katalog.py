@@ -503,7 +503,7 @@ SORTEN = {
 }
 
 # Weitere Namen, unter denen ein Artikel mit Sorten genannt wird („gelbe Säcke“ -> Müllbeutel · Gelb)
-SORTEN_NAMEN = {'Müllbeutel': ['Müllsäcke', 'Müllsack', 'Mülltüten', 'Mülltüte', 'Säcke', 'Sack']}
+SORTEN_NAMEN = {'Müllbeutel': ['Müllsäcke', 'Müllsack', 'Mülltüten', 'Mülltüte', 'Säcke', 'Sack'], 'Marmelade': ['Konfitüre']}
 
 if __name__ == '__main__':
     import json, os, re, unicodedata

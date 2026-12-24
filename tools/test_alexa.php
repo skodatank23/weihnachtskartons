@@ -49,6 +49,8 @@ $FAELLE = [
   'zwei lilli wasser'                      => ['2 Saskia Mineralwasser Medium'],
   '0,5kg butter'                           => ['1 Butter (500 g)'],   // so liefert Alexa „ein halbes Kilo“
   '1,5l milch'                             => ['1 Milch (1,5 l)'],
+  'waldfruchtmarmelade'                    => ['1 Marmelade (Waldfrucht)'],
+  'erdbeerkonfitüre'                       => ['1 Marmelade (Erdbeere)'],
   'was'                                    => [],
   'etwas'                                  => [],
 ];

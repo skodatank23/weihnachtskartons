@@ -31,7 +31,7 @@ if ($NurPruefen) { Write-Host 'Alles in Ordnung (nichts hochgeladen).' -Foregrou
 
 # Cache-Version nur hochzählen, wenn sich etwas in docs\ geändert hat (gegenüber dem letzten Commit)
 $geaendert = git status --porcelain -- docs | Where-Object { $_ -notmatch 'sw\.js$' }
-$sw = Get-Content docs\sw.js -Raw
+$sw = Get-Content docs\sw.js -Raw -Encoding UTF8
 if ($geaendert -and $sw -match "kartons-v(\d+)") {
   $neu = [int]$Matches[1] + 1
   [IO.File]::WriteAllText("$Repo\docs\sw.js", ($sw -replace "kartons-v\d+", "kartons-v$neu"))
