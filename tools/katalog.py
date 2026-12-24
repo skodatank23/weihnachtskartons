@@ -49,6 +49,7 @@ KATALOG = {
   'Croutons': 'a small bowl of croutons',
  },
  'Milch & Käse': {
+  'Kochkäse': 'a small glass jar of soft cooked cheese spread without label', 'Fondue': 'a plain cheese fondue pot with a fork holding a bread cube',
   'Milch': 'a plain white milk carton without text', 'Käse': 'a wedge of cheese', 'Hafermilch': 'a plain beige oat milk carton without text', 'Butter': 'a block of butter in plain gold foil, partly opened',
   'Margarine': 'a plain tub of margarine without text', 'Sahne': 'a small plain cream carton without text', 'Schmand': 'a small plain tub of sour cream without text', 'Saure Sahne': 'a small glass of sour cream',
   'Crème fraîche': 'a small bowl of crème fraîche', 'Joghurt': 'a plain fruit yogurt cup without text', 'Naturjoghurt': 'a glass jar of plain yogurt', 'Quark': 'a plain tub of quark without text',
@@ -65,6 +66,7 @@ KATALOG = {
   'Rahmkäse': 'a wedge of soft creamy cheese',
  },
  'Fleisch & Fisch': {
+  'Schmalz': 'a small stoneware pot of lard spread', 'Rouladen': 'two raw beef roulades tied with string', 'Haxe': 'a roasted pork knuckle', 'Knacker': 'two smoked knacker sausages', 'Kaviar': 'a small open glass jar of black caviar without label',
   'Fleisch': 'a raw beef steak on butcher paper', 'Wurst': 'a ring of sausage', 'Aufschnitt': 'a fanned arrangement of cold cuts', 'Hackfleisch': 'raw minced meat on butcher paper',
   'Hähnchenbrust': 'two raw chicken breasts on butcher paper', 'Hähnchenschenkel': 'two raw chicken legs on butcher paper', 'Putenbrust': 'raw turkey breast slices on butcher paper', 'Schnitzel': 'two raw pork cutlets on butcher paper',
   'Bratwurst': 'two raw bratwurst sausages', 'Wiener Würstchen': 'a pair of thin frankfurter sausages', 'Salami': 'a salami with a few slices', 'Schinken': 'a piece of cured ham with slices',
@@ -91,6 +93,7 @@ KATALOG = {
   'Dorade': 'a whole sea bream',
  },
  'Nudeln, Reis & Konserven': {
+  'Fond': 'a glass jar of brown meat stock without label',
   'Spaghetti': 'a bundle of dry spaghetti', 'Penne': 'a small pile of dry penne', 'Fusilli': 'a small pile of dry fusilli', 'Lasagneplatten': 'a stack of dry lasagna sheets',
   'Spätzle': 'a small bowl of egg spaetzle', 'Reis': 'a small bowl of uncooked white rice', 'Basmatireis': 'a small pile of uncooked basmati rice', 'Couscous': 'a small bowl of couscous',
   'Linsen': 'a small bowl of dry brown lentils', 'Kichererbsen': 'a small bowl of chickpeas', 'Kidneybohnen': 'a small bowl of red kidney beans', 'Mais (Dose)': 'an opened plain can of sweet corn without label',
@@ -212,6 +215,7 @@ KATALOG = {
   'Rübenkraut': 'a jar of sugar beet syrup without label',
  },
  'Süßes & Knabbern': {
+  'Nougat': 'a block of nougat with two cut cubes', 'Marzipankartoffeln': 'a small pile of marzipan potatoes dusted with cocoa', 'Ostereier': 'a few colorful foil wrapped chocolate easter eggs',
   'Schokolade': 'a bar of dark chocolate, partly unwrapped, plain wrapper without text', 'Kekse': 'a small stack of round cookies', 'Gummibärchen': 'a small pile of colorful gummy bears', 'Chips': 'a small bowl of potato chips',
   'Salzstangen': 'a bundle of salted pretzel sticks', 'Nüsse': 'a small bowl of mixed nuts', 'Popcorn': 'a small bowl of popcorn', 'Eis': 'a waffle cone with two scoops of ice cream', 'Kuchen': 'a slice of marble cake',
   'Pralinen': 'a small open box of assorted chocolates', 'Schokoriegel': 'a few chocolate bars, one broken to show caramel', 'Weiße Schokolade': 'a bar of white chocolate, partly unwrapped', 'Vollmilchschokolade': 'a bar of milk chocolate, partly unwrapped, plain wrapper without text',
@@ -228,6 +232,7 @@ KATALOG = {
   'Energieriegel': 'an energy bar',
  },
  'Getränke': {
+  'Federweißer': 'a bottle of cloudy young white wine with a loose cap, without label',
   'Wasser': 'a clear plastic water bottle without label', 'Mineralwasser Still - Quelle Löningen': 'a clear plastic water bottle without label', 'Saskia Mineralwasser Medium': 'a clear plastic water bottle without label', 'Sprudel': 'a glass bottle of sparkling water without label', 'Apfelsaft': 'a glass bottle of apple juice without label', 'Orangensaft': 'a glass of orange juice', 'Saft': 'a glass bottle of fruit juice without label',
   'Apfelschorle': 'a glass of apple spritzer with bubbles', 'Cola': 'a glass bottle of cola without label', 'Limonade': 'a glass of lemonade with a lemon slice', 'Bier': 'a brown beer bottle without label',
   'Wein': 'a bottle of red wine without label', 'Sekt': 'a bottle of sparkling wine without label',
@@ -259,6 +264,7 @@ KATALOG = {
   'TK-Burger': 'a few frozen burger patties',
  },
  'Haushalt': {
+  'Schuhcreme': 'an open round tin of black shoe polish without label',
   'Spülmittel': 'a plain green dish soap bottle without text', 'Spülmaschinentabs': 'a few dishwasher tablets', 'Waschmittel': 'a plain laundry detergent bottle without text', 'Weichspüler': 'a plain light blue fabric softener bottle without text',
   'Küchenrolle': 'two rolls of kitchen paper towels', 'Toilettenpapier': 'a stack of three toilet paper rolls', 'Taschentücher': 'a plain box of tissues without text', 'Müllbeutel': 'a roll of black garbage bags',
   'Alufolie': 'a roll of aluminum foil, partly unrolled', 'Frischhaltefolie': 'a roll of cling film', 'Backpapier': 'a roll of baking paper, partly unrolled', 'Gefrierbeutel': 'a few clear freezer bags',
@@ -289,6 +295,7 @@ KATALOG = {
   'Kohlenanzünder': 'a pack of charcoal lighters',
  },
  'Drogerie': {
+  'Vitamintabletten': 'a plain white supplement bottle with a few tablets in front',
   'Zahnpasta': 'a plain toothpaste tube without text', 'Zahnbürste': 'a toothbrush', 'Duschgel': 'a plain shower gel bottle without text', 'Shampoo': 'a plain shampoo bottle without text',
   'Spülung': 'a plain conditioner bottle without text', 'Deo': 'a plain deodorant spray can without text', 'Seife': 'a bar of soap', 'Handcreme': 'a plain hand cream tube without text',
   'Sonnencreme': 'a plain sunscreen bottle without text', 'Rasierer': 'a razor', 'Wattepads': 'a small stack of cotton pads', 'Pflaster': 'a few adhesive bandages',
