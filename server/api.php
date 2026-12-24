@@ -366,7 +366,7 @@ if (($parts[0] ?? '') === 'alexa-unbekannt') {
   require_once __DIR__ . '/alexa_lib.php';
   $file = $DATA . '/alexa_unbekannt.json';
   if ($m === 'GET' && count($parts) === 1) {
-    $r = []; foreach (readFileJson($file, []) as $k => $x) if (alexaCatalogItem((string)$x['name']) === null) $r[] = ['key' => (string)$k] + $x;   // inzwischen im Katalog: ausblenden
+    $r = []; foreach (readFileJson($file, []) as $k => $x) if (alexaCatalogItem((string)$x['name']) === null && !isset(alexaCatalog()['eigen'][alexaKey((string)$x['name'])])) $r[] = ['key' => (string)$k] + $x;   // inzwischen im Katalog: ausblenden
     out($r);
   }
   if ($m === 'POST' && ($parts[1] ?? '') === 'zuordnen') {

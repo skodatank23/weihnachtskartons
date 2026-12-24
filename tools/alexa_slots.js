@@ -39,7 +39,7 @@ for (const v of typ.values) {
 const ok = s => /^\p{L}[\p{L}\p{N} '&.\-]*$/u.test(s) && s.length <= 60;
 const pruefen = process.argv.includes('--pruefen');
 let neu = 0;
-for (const n of [...Object.values(kat).flat(), ...Object.keys(ali), ...komposita]) {
+for (const n of [...Object.values(kat).flat(), ...Object.keys(ali), ...Object.keys(lesen("SHOP_ERSATZ")), ...komposita]) {
   const k = n.toLowerCase();
   if (vorhanden.has(k) || !ok(n)) continue;
   typ.values.push({ name: { value: n } });

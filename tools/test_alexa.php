@@ -51,6 +51,11 @@ $FAELLE = [
   '1,5l milch'                             => ['1 Milch (1,5 l)'],
   'waldfruchtmarmelade'                    => ['1 Marmelade (Waldfrucht)'],
   'erdbeerkonfitüre'                       => ['1 Marmelade (Erdbeere)'],
+  'banane'                                 => ['1 Bananen'],
+  'eine banane und zwei zwiebel'           => ['1 Bananen', '2 Zwiebeln'],
+  'ein ei'                                 => ['1 Eier'],
+  'erdbeere'                               => ['1 Erdbeeren'],
+  'erdbeermarmelade und erdbeerjoghurt'    => ['1 Marmelade (Erdbeere)', '1 Joghurt (Erdbeere)'],
   'was'                                    => [],
   'etwas'                                  => [],
 ];
