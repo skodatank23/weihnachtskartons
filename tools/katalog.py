@@ -66,6 +66,7 @@ KATALOG = {
   'Rahmkäse': 'a wedge of soft creamy cheese',
  },
  'Fleisch & Fisch': {
+  'Filet': 'a raw beef fillet with one slice cut', 'Bierschinken': 'a fanned stack of ham sausage slices with chunks of ham',
   'Schmalz': 'a small stoneware pot of lard spread', 'Rouladen': 'two raw beef roulades tied with string', 'Haxe': 'a roasted pork knuckle', 'Knacker': 'two smoked knacker sausages', 'Kaviar': 'a small open glass jar of black caviar without label',
   'Fleisch': 'a raw beef steak on butcher paper', 'Wurst': 'a ring of sausage', 'Aufschnitt': 'a fanned arrangement of cold cuts', 'Hackfleisch': 'raw minced meat on butcher paper',
   'Hähnchenbrust': 'two raw chicken breasts on butcher paper', 'Hähnchenschenkel': 'two raw chicken legs on butcher paper', 'Putenbrust': 'raw turkey breast slices on butcher paper', 'Schnitzel': 'two raw pork cutlets on butcher paper',
@@ -93,6 +94,7 @@ KATALOG = {
   'Dorade': 'a whole sea bream',
  },
  'Nudeln, Reis & Konserven': {
+  'Bohnen': 'an open tin can filled with white beans, without label', 'Suppe': 'a white bowl of vegetable soup', 'Ananas in Dosen': 'an open tin can with pineapple rings, without label', 'Pfirsiche in Dosen': 'an open tin can with peach halves, without label',
   'Fond': 'a glass jar of brown meat stock without label',
   'Spaghetti': 'a bundle of dry spaghetti', 'Penne': 'a small pile of dry penne', 'Fusilli': 'a small pile of dry fusilli', 'Lasagneplatten': 'a stack of dry lasagna sheets',
   'Spätzle': 'a small bowl of egg spaetzle', 'Reis': 'a small bowl of uncooked white rice', 'Basmatireis': 'a small pile of uncooked basmati rice', 'Couscous': 'a small bowl of couscous',
@@ -264,6 +266,7 @@ KATALOG = {
   'TK-Burger': 'a few frozen burger patties',
  },
  'Haushalt': {
+  'Blumen': 'a small bouquet of colorful fresh flowers wrapped in plain paper', 'Zeitung': 'a folded newspaper with blurred unreadable print',
   'Schuhcreme': 'an open round tin of black shoe polish without label',
   'Spülmittel': 'a plain green dish soap bottle without text', 'Spülmaschinentabs': 'a few dishwasher tablets', 'Waschmittel': 'a plain laundry detergent bottle without text', 'Weichspüler': 'a plain light blue fabric softener bottle without text',
   'Küchenrolle': 'two rolls of kitchen paper towels', 'Toilettenpapier': 'a stack of three toilet paper rolls', 'Taschentücher': 'a plain box of tissues without text', 'Müllbeutel': 'a roll of black garbage bags',
@@ -295,6 +298,7 @@ KATALOG = {
   'Kohlenanzünder': 'a pack of charcoal lighters',
  },
  'Drogerie': {
+  'Kontaktlinsenmittel': 'a plain white contact lens solution bottle next to a lens case',
   'Vitamintabletten': 'a plain white supplement bottle with a few tablets in front',
   'Zahnpasta': 'a plain toothpaste tube without text', 'Zahnbürste': 'a toothbrush', 'Duschgel': 'a plain shower gel bottle without text', 'Shampoo': 'a plain shampoo bottle without text',
   'Spülung': 'a plain conditioner bottle without text', 'Deo': 'a plain deodorant spray can without text', 'Seife': 'a bar of soap', 'Handcreme': 'a plain hand cream tube without text',

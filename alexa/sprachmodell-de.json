@@ -11050,7 +11050,15 @@
       {"name": {"value": "Ostereier"}},
       {"name": {"value": "Federweißer"}},
       {"name": {"value": "Schuhcreme"}},
-      {"name": {"value": "Vitamintabletten"}}
+      {"name": {"value": "Vitamintabletten"}},
+      {"name": {"value": "Filet"}},
+      {"name": {"value": "Bierschinken"}},
+      {"name": {"value": "Suppe"}},
+      {"name": {"value": "Ananas in Dosen"}},
+      {"name": {"value": "Pfirsiche in Dosen"}},
+      {"name": {"value": "Blumen"}},
+      {"name": {"value": "Zeitung"}},
+      {"name": {"value": "Kontaktlinsenmittel"}}
      ]
     },
     {
