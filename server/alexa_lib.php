@@ -285,15 +285,15 @@ function alexaJoin(array $names): string {
 }
 
 // ---------- Einkaufsliste ----------
-// merkt sich, was Alexa verstanden hat, aber nicht im Katalog steht (Einstellungen -> „Alexa hat nicht erkannt“)
-function alexaUnbekannt(array $items): void {
+// merkt sich, was gesagt oder getippt wurde, aber nicht im Katalog steht (Einstellungen -> „Nicht im Katalog“)
+function alexaUnbekannt(array $items, string $via = 'alexa'): void {
   global $DATA, $EMAIL;
   $neu = array_values(array_filter($items, fn($x) => ($x['cat'] ?? '') === '' && !str_starts_with($x['name'], 'TK-')));
   if (!$neu) return;
-  withFile($DATA . '/alexa_unbekannt.json', function (&$u, &$ch) use ($neu, $EMAIL) {
+  withFile($DATA . '/alexa_unbekannt.json', function (&$u, &$ch) use ($neu, $EMAIL, $via) {
     foreach ($neu as $x) {
       $k = alexaKey($x['name']); if ($k === '') continue;
-      $u[$k] = ['name' => $x['name'], 'anzahl' => (int)($u[$k]['anzahl'] ?? 0) + 1, 'zuletzt' => now(), 'wer' => $EMAIL];
+      $u[$k] = ['name' => $x['name'], 'anzahl' => (int)($u[$k]['anzahl'] ?? 0) + 1, 'zuletzt' => now(), 'wer' => $EMAIL, 'via' => $via];
     }
     uasort($u, fn($a, $b) => strcmp($b['zuletzt'], $a['zuletzt']));
     $u = array_slice($u, 0, 100, true); $ch = true;

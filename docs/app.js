@@ -201,7 +201,7 @@ async function setupVoices(el) {
   });
 }
 
-// ---------- Alexa hat nicht erkannt: Wörter dem richtigen Katalogartikel zuordnen ----------
+// ---------- Nicht im Katalog (gesagt oder getippt): Wörter dem richtigen Katalogartikel zuordnen ----------
 async function setupUnbekannt(box) {
   let list;
   try { list = await Store.api('/alexa-unbekannt'); } catch { return; }
@@ -209,7 +209,7 @@ async function setupUnbekannt(box) {
   const render = () => {
     box.hidden = !list.length;
     ul.innerHTML = list.map(x => `<li class="unbekannt-row" data-key="${esc(x.key)}">
-      <div><span class="voice-name">${esc(x.name)}</span> <span class="voice-state">${x.anzahl > 1 ? x.anzahl + ' mal gesagt, ' : ''}zuletzt ${esc(new Date(x.zuletzt).toLocaleDateString('de-DE'))}</span></div>
+      <div><span class="voice-name">${esc(x.name)}</span> <span class="voice-state">${x.via === 'app' ? 'getippt' : 'gesagt'}, ${x.anzahl > 1 ? x.anzahl + ' mal, ' : ''}zuletzt ${esc(new Date(x.zuletzt).toLocaleDateString('de-DE'))}</span></div>
       <div class="unbekannt-acts"><input type="text" list="katalog-namen" placeholder="Artikel wählen …" aria-label="Artikel für ${esc(x.name)}" autocomplete="off">
         <button class="btn" type="button" data-zuordnen>Zuordnen</button><button class="btn btn-quiet" type="button" data-weg>Lassen</button></div></li>`).join('');
   };
@@ -328,8 +328,8 @@ async function viewSettings() {
       <p>Wer sich am Echo mit „Alexa, sag Inventar, ich bin …“ gemeldet hat, wird an der Stimme erkannt. Eine Stimme gehört fest zu einer Person; umstellen lässt sich das nur hier.</p>
       <ul id="alexa-voices" class="voice-list" aria-live="polite"><li class="sub">Wird geladen …</li></ul>
       <div id="alexa-unbekannt" hidden>
-        <h2 class="section-title">Alexa hat nicht erkannt</h2>
-        <p>Das hat Alexa verstanden, aber im Katalog gibt es nichts dazu. Ordne es dem richtigen Artikel zu, dann klappt es beim nächsten Mal. Oder lass es, wie es ist.</p>
+        <h2 class="section-title">Nicht im Katalog</h2>
+        <p>Das wurde bei Alexa gesagt oder in der App getippt, aber im Katalog gibt es nichts dazu. Ordne es dem richtigen Artikel zu, dann klappt es beim nächsten Mal. Oder lass es, wie es ist.</p>
         <ul class="voice-list unbekannt-list" aria-live="polite"></ul>
       </div>
       <h2 class="section-title">Sicherungsdatei</h2>

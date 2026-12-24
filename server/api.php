@@ -366,7 +366,7 @@ if (($parts[0] ?? '') === 'alexa-unbekannt') {
   require_once __DIR__ . '/alexa_lib.php';
   $file = $DATA . '/alexa_unbekannt.json';
   if ($m === 'GET' && count($parts) === 1) {
-    $r = []; foreach (readFileJson($file, []) as $k => $x) $r[] = ['key' => (string)$k] + $x;
+    $r = []; foreach (readFileJson($file, []) as $k => $x) if (alexaCatalogItem((string)$x['name']) === null) $r[] = ['key' => (string)$k] + $x;   // inzwischen im Katalog: ausblenden
     out($r);
   }
   if ($m === 'POST' && ($parts[1] ?? '') === 'zuordnen') {
@@ -806,18 +806,27 @@ if (($parts[0] ?? '') === 'shop') {
   if ($p1 === '' && $m === 'POST') {
     $b = body();
     $list = isset($b['items']) && is_array($b['items']) ? array_slice($b['items'], 0, 30) : [$b];
-    $added = [];
-    $state = db(function (&$d, &$ch) use ($list, &$added) {
+    $added = []; $getippt = [];
+    $state = db(function (&$d, &$ch) use ($list, &$added, &$getippt) {
       foreach ($list as $x) {
         if (!is_array($x)) continue;
         $name = str($x['name'] ?? '', 80); if ($name === '') continue;
         $before = count($d['shopping'] ?? []);
         shopAdd($d, $name, str($x['spec'] ?? '', 80), str($x['ean'] ?? '', 64), str($x['cat'] ?? '', 40));
-        if (count($d['shopping']) > $before) $added[] = $name;
+        if (count($d['shopping']) > $before) {
+          $added[] = $name;
+          if (str($x['ean'] ?? '', 64) === '') $getippt[] = ['name' => $name, 'cat' => str($x['cat'] ?? '', 40)];   // gescannte Packungen zählen nicht
+        }
       }
       $ch = true; return shopState($d);
     });
-    outThen($state, fn() => notifyShop($added));
+    outThen($state, function () use ($added, $getippt) {
+      try {
+        require_once __DIR__ . '/alexa_lib.php';
+        alexaUnbekannt(array_values(array_filter($getippt, fn($x) => alexaCatalogItem($x['name']) === null)), 'app');
+      } catch (Throwable $e) { error_log('Nicht im Katalog: ' . $e->getMessage()); }
+      notifyShop($added);
+    });
   }
   if ($p1 !== '') out(db(function (&$d, &$ch) use ($p1, $p2, $m) {
     $d['shopping'] = $d['shopping'] ?? [];
